@@ -1,0 +1,352 @@
+//ACA  VA el codigo
+#include "utils.h"
+
+
+void leer_consola(t_log* logger)
+{
+	char* leido;
+
+	
+	
+	// El resto, las vamos leyendo y logueando hasta recibir un string vacío
+	while(1){
+		// La primera te la dejo de yapa
+		log_info(logger,"Salir con exit");
+		leido = readline("> ");
+		if(strcmp(leido,"exit")==0){
+			break;
+		}
+		log_info(logger,"%s",leido);
+		free(leido);
+	}
+
+	// ¡No te olvides de liberar las lineas antes de regresar!
+
+}
+
+void liberar_ptr(void*v){
+	free(v);
+}
+
+void iterator(char* value) {
+	log_info(logger,"%s", value);
+}
+
+
+int crear_conexion(char *ip, char* puerto)
+{
+	struct addrinfo hints;
+	struct addrinfo *server_info;
+
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_family = AF_INET;
+	hints.ai_socktype = SOCK_STREAM;
+	hints.ai_flags = AI_PASSIVE;
+
+	getaddrinfo(ip, puerto, &hints, &server_info);
+
+	// Ahora vamos a crear el socket.
+	int socket_cliente = 0;
+	socket_cliente=socket(server_info->ai_family,
+                         server_info->ai_socktype,
+                         server_info->ai_protocol
+						 );
+	// Ahora que tenemos el socket, vamos a conectarlo
+	connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
+
+	freeaddrinfo(server_info);
+
+	return socket_cliente;
+}
+void enviar_mensaje(char* mensaje, int socket_cliente)
+{
+	t_paquete* paquete = malloc(sizeof(t_paquete));
+
+	paquete->codigo_operacion = MENSAJE;
+	paquete->buffer = malloc(sizeof(t_buffer));
+	paquete->buffer->size = strlen(mensaje) + 1;
+	paquete->buffer->stream = malloc(paquete->buffer->size);
+	memcpy(paquete->buffer->stream, mensaje, paquete->buffer->size);
+
+	int bytes = paquete->buffer->size + 2*sizeof(int);
+
+	void* a_enviar = serializar_paquete(paquete, bytes);
+
+	send(socket_cliente, a_enviar, bytes, 0);
+	
+	free(a_enviar);
+	eliminar_paquete(paquete);
+}
+
+void crear_buffer(t_paquete* paquete)
+{
+	paquete->buffer = malloc(sizeof(t_buffer));
+	paquete->buffer->size = 0;
+	paquete->buffer->stream = NULL;
+}
+
+t_list* recibir_paquete(int socket_cliente)
+{
+	int size;
+	int desplazamiento = 0;
+	void * buffer;
+	t_list* valores = list_create();
+	int tamanio;
+
+	buffer = recibir_buffer(&size, socket_cliente);
+	while(desplazamiento < size)
+	{
+		memcpy(&tamanio, buffer + desplazamiento, sizeof(int));
+		desplazamiento+=sizeof(int);
+		char* valor = malloc(tamanio);
+		memcpy(valor, buffer+desplazamiento, tamanio);
+		desplazamiento+=tamanio;
+		list_add(valores, valor);
+	}
+	free(buffer);
+	return valores;
+}
+
+void* recibir_buffer(int* size, int socket_cliente)
+{
+	void * buffer;
+
+	recv(socket_cliente, size, sizeof(int), MSG_WAITALL);
+	buffer = malloc(*size);
+	recv(socket_cliente, buffer, *size, MSG_WAITALL);
+
+	return buffer;
+}
+t_paquete* crear_paquete(void)
+{
+	t_paquete* paquete = malloc(sizeof(t_paquete));
+	paquete->codigo_operacion = PAQUETE;
+	crear_buffer(paquete);
+	return paquete;
+}
+
+
+void enviar_paquete(t_paquete* paquete, int socket_cliente)
+{
+	int bytes = paquete->buffer->size + 2*sizeof(int);
+	void* a_enviar = serializar_paquete(paquete, bytes);
+
+	send(socket_cliente, a_enviar, bytes, 0);
+
+	free(a_enviar);
+}
+
+//Realizar Handshake
+
+void eliminar_paquete(t_paquete* paquete)
+{
+	free(paquete->buffer->stream);
+	free(paquete->buffer);
+	free(paquete);
+}
+
+void liberar_conexion(int socket_cliente)
+{
+	close(socket_cliente);
+}
+
+void* serializar_paquete(t_paquete* paquete, int bytes)
+{
+	void * magic = malloc(bytes);
+	int desplazamiento = 0;
+
+	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
+	desplazamiento+= sizeof(int);
+	memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(int));
+	desplazamiento+= sizeof(int);
+	memcpy(magic + desplazamiento, paquete->buffer->stream, paquete->buffer->size);
+	desplazamiento+= paquete->buffer->size;
+
+	return magic;
+}
+
+int recibir_entero(int socket)
+{
+
+    int size = 0;
+    char *buffer;
+    int desp = 0;
+
+    buffer = recibir_buffer(&size, socket);
+    int entero = leer_entero(buffer, &desp);
+    
+    free(buffer);
+    return entero;
+}
+
+t_list *recibir_string_2enteros(int socket)
+{
+
+    t_list* lista = list_create();
+	char* string;
+	int entero1;
+	int entero2;
+
+    int size = 0;
+    char *buffer;
+    int desp = 0;
+
+    buffer = recibir_buffer(&size, socket);
+
+	string = leer_string(buffer, &desp);
+    entero1 = leer_entero(buffer, &desp);
+    entero2 = leer_entero(buffer, &desp);
+    list_add(lista, string);
+	list_add(lista, (void *)(uintptr_t)entero1);
+	list_add(lista, (void *)(uintptr_t)entero2);
+
+    free(buffer);
+    return lista;
+}
+
+t_list *recibir_string_3enteros(int socket)
+{
+
+    t_list* lista = list_create();
+	char* string;
+	int entero1;
+	int entero2;
+	int entero3;
+	int entero4;
+
+    int size = 0;
+    char *buffer;
+    int desp = 0;
+
+    buffer = recibir_buffer(&size, socket);
+
+	string = leer_string(buffer, &desp);
+    entero1 = leer_entero(buffer, &desp);
+    entero2 = leer_entero(buffer, &desp);
+	entero3 = leer_entero(buffer, &desp);
+	entero4 = leer_entero(buffer, &desp);
+
+    list_add(lista, string);
+	list_add(lista, (void *)(uintptr_t)entero1);
+	list_add(lista, (void *)(uintptr_t)entero2);
+	list_add(lista, (void *)(uintptr_t)entero3);
+	list_add(lista, (void *)(uintptr_t)entero4);
+
+    free(buffer);
+    return lista;
+}
+
+
+t_list *recibir_string_entero(int socket)
+{
+
+    t_list* lista = list_create();
+	char* string;
+	int entero1;
+
+
+    int size = 0;
+    char *buffer;
+    int desp = 0;
+
+    buffer = recibir_buffer(&size, socket);
+
+	string = leer_string(buffer, &desp);
+    entero1 = leer_entero(buffer, &desp);
+;
+    list_add(lista, string);
+	list_add(lista, (void *)(uintptr_t)entero1);
+
+    free(buffer);
+    return lista;
+}
+
+t_list *recibir_2enteros(int socket)
+{
+
+    t_list* lista = list_create();
+	int entero1;
+	int entero2;
+
+    int size = 0;
+    char *buffer;
+    int desp = 0;
+
+    buffer = recibir_buffer(&size, socket);
+
+    entero1 = leer_entero(buffer, &desp);
+    entero2 = leer_entero(buffer, &desp);
+    
+	list_add(lista, (void *)(uintptr_t)entero1);
+	list_add(lista, (void *)(uintptr_t)entero2);
+
+    free(buffer);
+    return lista;
+}
+
+uint32_t leer_entero_uint32(char *buffer, int *desplazamiento)
+{
+    uint32_t entero;
+    memcpy(&entero, buffer + (*desplazamiento), sizeof(uint32_t));
+    (*desplazamiento) += sizeof(uint32_t);
+    return entero;
+
+    
+}
+
+
+t_list* recibir_3enteros(int socket){
+	uint32_t entero1;
+	int entero2;
+	int entero3;
+	
+
+	int size = 0;
+    char *buffer;
+    int desp = 0;
+	t_list* lista = list_create();
+
+    buffer = recibir_buffer(&size, socket);
+
+	entero1 = leer_entero_uint32(buffer,&desp);
+	entero2 = leer_entero(buffer,&desp);
+	entero3 = leer_entero(buffer,&desp);
+	
+
+	list_add(lista, (void *)(uintptr_t)entero1);
+	list_add(lista, (void *)(uintptr_t)entero2);
+	list_add(lista, (void *)(uintptr_t)entero3);
+	
+
+	free(buffer);
+	return lista;
+}
+
+t_list* recibir_4enteros(int socket){
+	uint32_t entero1;
+	int entero2;
+	int entero3;
+	int entero4;
+	
+
+	int size = 0;
+    char *buffer;
+    int desp = 0;
+	t_list* lista = list_create();
+
+    buffer = recibir_buffer(&size, socket);
+
+	entero1 = leer_entero_uint32(buffer,&desp);
+	entero2 = leer_entero(buffer,&desp);
+	entero3 = leer_entero(buffer,&desp);
+	entero4 = leer_entero(buffer,&desp);
+
+	list_add(lista, (void *)(uintptr_t)entero1);
+	list_add(lista, (void *)(uintptr_t)entero2);
+	list_add(lista, (void *)(uintptr_t)entero3);
+	list_add(lista, (void *)(uintptr_t)entero4);
+	
+
+	free(buffer);
+	return lista;
+}

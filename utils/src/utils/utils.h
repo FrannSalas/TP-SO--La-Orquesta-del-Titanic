@@ -1,0 +1,69 @@
+//ACA va la definicion y estructuras
+#ifndef UTILS_H_
+#define UTILS_H_
+#include<stdio.h>
+#include<stdlib.h>
+#include<pthread.h>
+#include<sys/socket.h>
+#include<unistd.h>
+#include<netdb.h>
+#include<commons/temporal.h>
+#include<commons/config.h>
+#include<commons/log.h>
+#include<commons/collections/list.h>
+#include<string.h>
+#include<commons/bitarray.h>
+#include<assert.h>
+#include<sys/mman.h>
+#include<sys/stat.h>
+#include<math.h>
+#include <readline/readline.h>
+#include<errno.h>
+
+
+typedef enum
+{
+	MENSAJE,
+	PAQUETE,
+	OK
+}op_code;
+
+
+
+
+typedef struct
+{
+	op_code codigo_operacion;
+	t_buffer* buffer;
+} t_paquete;
+
+typedef struct
+{
+	int size;
+	void* stream;
+} t_buffer;
+
+extern t_log* logger;
+void* serializar_paquete(t_paquete* paquete, int bytes);
+t_paquete* crear_paquete(void);
+t_log* iniciar_logger();
+t_config* iniciar_config(char* path);
+void iterator(char* value);
+void crear_buffer(t_paquete* paquete);
+void* recibir_buffer(int*, int);
+
+int recibir_entero(int socket);
+t_list *recibir_string_2enteros(int socket);
+t_list *recibir_2enteros(int socket);
+t_list *recibir_string_entero(int socket);
+t_list* recibir_3enteros(int socket);
+t_list *recibir_string_3enteros(int socket);
+
+uint32_t leer_entero_uint32(char *buffer, int *desplazamiento);
+t_list* recibir_2enteros_contexto(int socket);
+void enviar_paquete(t_paquete* paquete, int socket_cliente);
+void eliminar_paquete(t_paquete* paquete);
+void terminar_programa(int conexion,t_log* l ,t_config* c);
+void liberar_ptr(void* v);
+t_list* recibir_4enteros(int socket);
+void liberar_conexion(int socket_cliente);
