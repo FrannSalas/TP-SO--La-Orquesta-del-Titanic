@@ -137,6 +137,12 @@ void enviar_paquete(t_paquete* paquete, int socket_cliente)
 	free(a_enviar);
 }
 
+t_config*iniciar_config(char* path){
+    t_config* c;
+    c = config_create(path);
+    return c;
+}
+
 //Realizar Handshake
 
 int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta) {
@@ -403,9 +409,32 @@ t_list* recibir_4enteros(int socket){
 	return lista;
 }
 
-t_log* iniciar_logger(char*quien){
+t_log* iniciar_logger(int quien){
 	t_log* nuevo_logger;
-	char*nuevo_quien=strcat(quien,".log");
-	nuevo_logger=log_create(nuevo_quien,quien,true,LOG_LEVEL_INFO);
+
+	switch (quien)
+	{
+	case KERNEL_PLANI:
+		nuevo_logger=log_create("kernel_scheduler.log","kernel_scheduler",true,LOG_LEVEL_INFO);
+		return nuevo_logger;
+		break;
+	case KERNEL_MEMORY:
+		nuevo_logger=log_create("kernel_memory.log","kernel_memory",true,LOG_LEVEL_INFO);
+		return nuevo_logger;
+		break;
+	case IO:
+		nuevo_logger=log_create("io.log","io",true,LOG_LEVEL_INFO);
+		return nuevo_logger;
+		break;
+	case CPU:
+		nuevo_logger=log_create("cpu.log","cpu",true,LOG_LEVEL_INFO);
+		return nuevo_logger;
+		break;
+	case MEMORY_STK:
+		nuevo_logger=log_create("memory_stick.log","memory_stick",true,LOG_LEVEL_INFO);
+		return nuevo_logger;
+		break;
+	}
 	return nuevo_logger;
+	
 }

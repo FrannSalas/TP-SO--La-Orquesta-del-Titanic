@@ -94,7 +94,7 @@ void recibir_mensaje(int socket_cliente)
 
 void paquete(int conexion)
 {
-	t_log* logger=iniciar_logger();
+	t_log* logger=iniciar_logger("server");
 	// Ahora toca lo divertido!
 	char* leido;
 	t_paquete* paquete=crear_paquete();

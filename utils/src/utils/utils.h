@@ -28,25 +28,32 @@ typedef enum
 	OK
 }op_code;
 
-
-
-
-typedef struct
+typedef enum 
 {
-	op_code codigo_operacion;
-	t_buffer* buffer;
-} t_paquete;
+	KERNEL_MEMORY,
+	KERNEL_PLANI,
+	CPU,
+	IO,SWAP,MEMORY_STK
+
+}modulo_log;
 
 typedef struct
 {
 	int size;
 	void* stream;
 } t_buffer;
+typedef struct
+{
+	op_code codigo_operacion;
+	t_buffer* buffer;
+} t_paquete;
+
+
 
 extern t_log* logger;
 void* serializar_paquete(t_paquete* paquete, int bytes);
 t_paquete* crear_paquete(void);
-t_log* iniciar_logger(char*quien);
+t_log* iniciar_logger(int);
 t_config* iniciar_config(char* path);
 void iterator(char* value);
 void crear_buffer(t_paquete* paquete);
