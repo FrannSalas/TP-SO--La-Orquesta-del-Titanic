@@ -434,7 +434,10 @@ t_log* iniciar_logger(int quien){
 		nuevo_logger=log_create("memory_stick.log","memory_stick",true,LOG_LEVEL_INFO);
 		return nuevo_logger;
 		break;
+	case SWAP:
+		nuevo_logger=log_create("swap.log","swap",true,LOG_LEVEL_INFO);
+		return nuevo_logger;
+		break;
 	}
-	return nuevo_logger;
 	
 }

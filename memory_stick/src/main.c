@@ -3,13 +3,19 @@
 
 
 t_memory_stc m_stc;
+t_log* logger;
 t_config* config;
 int main(int argc, char* argv[]) {
     saludar("memory_stick");
+    logger=iniciar_logger(MEMORY_STK);
     config=iniciar_config(argv[1]);
+    m_stc=iniciar_memory_stc();
+    int socket_cpu=iniciar_servidor(m_stc.puerto_cpu);
+    int esperar_cpu=esperar_cliente(socket_cpu);
+    int conexion_cpu=  realizar_handshake(m_stc.ip_cpu,m_stc.puerto_cpu,"MEME_STICKY","CPU");
     
-   int conexion_cpu=  realizar_handshake(m_stc.ip_cpu,m_stc.puerto_cpu,"MEME_STICKY","CPU");
-    
+
+
     return 0;
 }
 

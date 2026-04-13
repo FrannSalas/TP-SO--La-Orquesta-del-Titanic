@@ -17,11 +17,14 @@ int main(int argc, char* argv[]) {
      
     int  socket_servidor_mem=iniciar_servidor(kernel_memory.puerto_escucha);
 
-    int conexion_swap=realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"Kernel_MEME","SWAP");
+    int cliente_swap=esperar_cliente(socket_servidor_mem);
+
+   // int conexion_swap=realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"Kernel_MEME","SWAP");
+    int conexion_cpu=realizar_handshake(kernel_memory.ip_cpu,kernel_memory.puerto_cpu,"Kernel_MEME","CPU");
 
     int conexion_memory_sticky=realizar_handshake(kernel_memory.ip_memory_stick,kernel_memory.puerto_swap,"Kernel_MEME","SWAP");
 
-    int conexion_cpu=realizar_handshake(kernel_memory.ip_cpu,kernel_memory.puerto_cpu,"Kernel_MEME","SWAP");
+    
 
     return 0;
 }

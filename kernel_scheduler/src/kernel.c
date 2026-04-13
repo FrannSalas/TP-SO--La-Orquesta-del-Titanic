@@ -7,15 +7,25 @@ t_config* config;
 int main(int argc, char* argv[]) {
     saludar("kernel_scheduler");
     
-    logger=iniciar_logger("kernel_scheduler");
-
+    logger=iniciar_logger(KERNEL_PLANI);
+    config=config_create(argv[1]);
     //Aca va la t_kernel
     t_kernel kernel_scheduler=iniciar_kernel();
     
+    //int socket_servidor_varios_cpus
+    int socket_servidor_ios=iniciar_servidor(kernel_scheduler.puerto_io);
+    int socket_servidor_cpu=iniciar_servidor(kernel_scheduler.puerto_cpu);
+    //int cliente_io=esperar_cliente(socket_servidor_ios);
+
+    //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
     
-    int conexion_kernel_memory=realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel_PLANIF","KERNEL_MEMORY");
+    int cliente_cpu=esperar_cliente(socket_servidor_cpu);
+
+    int conexion_cpu=realizar_handshake(kernel_scheduler.ip_cpu,kernel_scheduler.puerto_cpu,"KERNEL PLANIF","CPU");
+
+    //int conexion_kernel_memory=realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel_PLANIF","KERNEL_MEMORY");
   
-     int nueva_conexion_fs = realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"Kernel_planif","IO");
+   
 
 
 

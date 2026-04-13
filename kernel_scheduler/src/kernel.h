@@ -15,7 +15,7 @@ typedef struct {
         *log_level,
         *puerto_memoria,
         *puerto_cpu,
-        *cola_algoritmo,ip_io,puerto_io;
+        *cola_algoritmo,*ip_io,*puerto_io;
     int quantum,suspension_timeout;
     bool queue_preemption;    
 }t_kernel;
