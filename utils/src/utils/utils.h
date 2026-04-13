@@ -46,7 +46,7 @@ typedef struct
 extern t_log* logger;
 void* serializar_paquete(t_paquete* paquete, int bytes);
 t_paquete* crear_paquete(void);
-t_log* iniciar_logger();
+t_log* iniciar_logger(char*quien);
 t_config* iniciar_config(char* path);
 void iterator(char* value);
 void crear_buffer(t_paquete* paquete);
@@ -67,3 +67,8 @@ void terminar_programa(int conexion,t_log* l ,t_config* c);
 void liberar_ptr(void* v);
 t_list* recibir_4enteros(int socket);
 void liberar_conexion(int socket_cliente);
+
+int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta);
+
+
+#endif
