@@ -14,9 +14,7 @@ typedef struct {
 
 t_memory_stc iniciar_memory_stc();
 
-
-
-
+int recibir_cpu_sticky(int conexion);
 
 
 

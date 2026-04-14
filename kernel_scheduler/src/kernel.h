@@ -22,7 +22,7 @@ typedef struct {
 
 t_kernel iniciar_kernel();
 
-
+int recibir_scheduler(int conexion);
 
 
 

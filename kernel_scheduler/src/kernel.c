@@ -25,12 +25,41 @@ int main(int argc, char* argv[]) {
 
     //int conexion_kernel_memory=realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel_PLANIF","KERNEL_MEMORY");
   
-   
+    pthread_t atiende_cpu_scheduler_ios, atiende_cpu_scheduler_cpu;
 
+    pthread_create(&atiende_cpu_scheduler_ios, NULL, (void*) recibir_scheduler, (void*) socket_servidor_ios);
+    pthread_create(&atiende_cpu_scheduler_cpu, NULL, (void*) recibir_scheduler, (void*) socket_servidor_cpu);
+    pthread_detach(atiende_cpu_scheduler_ios);
+    pthread_detach(atiende_cpu_scheduler_cpu);
 
 
     return 0;
 }
+
+int recibir_scheduler(int conexion){ //esto es el servidor
+    t_list* lista;
+    while (1) {
+		int codigo_operacion = recibir_operacion(conexion);
+		switch (codigo_operacion) {
+		case MENSAJE:
+			recibir_mensaje(conexion);
+			break;
+		case PAQUETE:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+		case -1:
+			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			return EXIT_FAILURE;
+		default:
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			break;
+		}
+	}
+}
+
+
 t_kernel iniciar_kernel(){
      t_kernel k;
     //strings

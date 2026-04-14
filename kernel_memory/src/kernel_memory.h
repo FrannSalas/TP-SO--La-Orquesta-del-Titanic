@@ -22,7 +22,7 @@ typedef struct {
 
 t_kernel_memory iniciar_kernel_memory();
 
-
+int recibir_invitados(int conexion);
 
 
 
