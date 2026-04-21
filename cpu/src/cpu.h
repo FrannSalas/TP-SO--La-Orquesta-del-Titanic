@@ -7,12 +7,28 @@
 #include <stdlib.h>
 #include <string.h>
 #include <commons/temporal.h>
+
+
 t_log* logger;
 t_config* config;
+
+typedef struct {   // REGISTRO DE CPU
+   uint32_t PC;
+   uint8_t AX, BX, CX, DX;
+   uint32_t EAX, EBX, ECX, EDX;
+   uint32_t SI, DI;
+}t_registros;
+
 typedef struct {
    char*ip_kernel_scheduler,*ip_kernel_memory,*ip_mem_stk,*puerto_kernel_scheduler,*puerto_kernel_memory,*puerto_mem_stk;
+   
+   char *puerto_escucha_dispatch;
+   char *puerto_escucha_interrupt;
+
    int identificador;
 }t_cpu;
+
+int hay_interrupcion;
 
 t_cpu iniciar_cpu();
 
