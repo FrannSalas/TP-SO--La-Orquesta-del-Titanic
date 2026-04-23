@@ -23,7 +23,6 @@ typedef struct {
    char*ip_kernel_scheduler,*ip_kernel_memory,*ip_mem_stk,*puerto_kernel_scheduler,*puerto_kernel_memory,*puerto_mem_stk;
    
    // PUERTOS PARA ESCUCHAR KERNEL
-   char *puerto_escucha_dispatch; 
    char *puerto_escucha_interrupt;
 
    int identificador;
@@ -33,8 +32,11 @@ int hay_interrupcion;
 
 t_cpu iniciar_cpu();
 
-int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH);
 int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT);
+
+int conexion_kernel_memory;
+t_contexto_ejecucion* contexto_ejecutando;
+int seguir_ejecutando;
 
 
 
