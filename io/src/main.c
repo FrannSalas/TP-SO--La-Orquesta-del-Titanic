@@ -12,6 +12,9 @@ int main(int argc, char* argv[]) {
 
     int conexion_kernel_sche=realizar_handshake(io.ip_kernel_sche,io.puerto_kernel_sche,"IO","Kernel Planif");
     
+    enviar_string(conexion_kernel_sche,io.tipo_io,TIPO_IO);
+
+
     ejecutar_segun_tipo(io.tipo_io,conexion_kernel_sche);
 
 
@@ -26,8 +29,13 @@ t_io iniciar_io(char* tipo){
 }
 
 void ejecutar_segun_tipo(char * tipo, int conexion_k_sch){
+    int tiempo_o_byts = recibir_entero(conexion_k_sch);
+
     if(strcmp(tipo,"SLEEP")==0){
-        
+        usleep(tiempo_o_byts);
+        t_paquete* paquete =crear_paquete_op(FIN_IO);
+        enviar_paquete(paquete,conexion_k_sch);
+        eliminar_paquete(paquete);
     }
     if(strcmp(tipo,"STDIN")==0){
         

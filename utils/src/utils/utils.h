@@ -25,7 +25,7 @@ typedef enum
 {
 	MENSAJE,
 	PAQUETE,
-	OK
+	OK,TIPO_IO
 }op_code;
 
 typedef enum 
