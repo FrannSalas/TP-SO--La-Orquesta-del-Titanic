@@ -342,6 +342,37 @@ t_list *recibir_2enteros(int socket)
     return lista;
 }
 
+t_list* recibir_entero_contexto(int socket){
+	t_contexto_ejecucion* contexto = malloc(sizeof(t_contexto_ejecucion));
+	int entero1;
+	int entero2;
+
+	int size = 0;
+    char *buffer;
+    int desp = 0;
+	t_list* lista = list_create();
+
+    buffer = recibir_buffer(&size, socket);
+
+	entero1 = leer_entero(buffer,&desp);
+
+	contexto->pc = leer_entero_uint32(buffer,&desp);
+	contexto->ax = leer_entero_uint32(buffer,&desp);
+	contexto->bx = leer_entero_uint32(buffer,&desp);
+	contexto->cx = leer_entero_uint32(buffer,&desp);
+	contexto->dx = leer_entero_uint32(buffer,&desp);
+	contexto->ex = leer_entero_uint32(buffer,&desp);
+	contexto->fx = leer_entero_uint32(buffer,&desp);
+	contexto->gx = leer_entero_uint32(buffer,&desp);
+	contexto->hx = leer_entero_uint32(buffer,&desp);
+	
+	list_add(lista, (void *)(uintptr_t)entero1);
+	list_add(lista, contexto);
+
+	free(buffer);
+	return lista;
+}
+
 uint32_t leer_entero_uint32(char *buffer, int *desplazamiento)
 {
     uint32_t entero;
