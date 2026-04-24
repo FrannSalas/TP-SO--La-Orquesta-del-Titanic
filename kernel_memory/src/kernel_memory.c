@@ -45,7 +45,7 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 //Esto tiene que recibir instrucciones o lo que llegue del cpu
 // que corno va aca? un struct de algo? o que corno iria?
 //De cpu recibo el codigo de Operacion y contenido ()
-
+//paquete del socket (pid, contexto de ejecucion)
     while (1) {
             int codigo_operacion = recibir_operacion(conexion_cpu);
             
@@ -53,8 +53,11 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
             case MENSAJE:
                 recibir_mensaje(conexion_cpu); //aca solo muestra el mensaje que recibe
                 break;
-            case CONTEXTO_DE_EJECUCION:
-                t_list* lista = recibir_paquete(conexion_cpu);
+            case CONTEXTO_EJECUCION:
+                t_list* lista = recibir_entero_contexto(conexion_cpu);
+                int pid = list_get(lista, 0);
+                
+                
                 log_info(logger, "Me llegaron los siguientes valores:\n");
                 list_iterate(lista, (void*) iterator);
                 break;
