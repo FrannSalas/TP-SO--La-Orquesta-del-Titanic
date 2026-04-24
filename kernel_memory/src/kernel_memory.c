@@ -17,16 +17,19 @@ int main(int argc, char* argv[]) {
 
     int cliente_swap = esperar_cliente(socket_servidor_mem);
 
-   // int conexion_swap=realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"Kernel_MEME","SWAP");
-    int conexion_cpu = realizar_handshake(kernel_memory.ip_cpu,kernel_memory.puerto_cpu,"Kernel_MEME","CPU");
+    int conexion_swap=realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"Kernel_MEMORIA","SWAP");
 
-    int conexion_memory_sticky = realizar_handshake(kernel_memory.ip_memory_stick,kernel_memory.puerto_swap,"Kernel_MEME","SWAP");
+    int conexion_cpu = realizar_handshake(kernel_memory.ip_cpu,kernel_memory.puerto_cpu,"Kernel_MEMORIA","CPU");
+
+    int conexion_memory_sticky = realizar_handshake(kernel_memory.ip_memory_stick,kernel_memory.puerto_swap,"Kernel_MEMORIA","MEMORY_STICK");
+
+    int conexion_scheduler = realizar_handshake(kernel_memory.ip_scheduler, kernel_memory.puerto_scheduler, "Kernel_MEMORIA", "KERNEL_SCHEDULER");
 
     pthread_t atiende_cpu, atiende_memory_stk, atiende_scheduler;
 
-    pthread_create(&atiende_cpu, NULL, (void*) recibir_invitados, (void*) socket_servidor_mem);
-    pthread_create(&atiende_memory_stk, NULL, (void*) recibir_invitados, (void*) socket_servidor_mem);
-    pthread_create(&atiende_scheduler, NULL, (void*) recibir_invitados, (void*) socket_servidor_mem);
+    pthread_create(&atiende_cpu, NULL, (void*) recibir_instrucciones_del_cpu, (void*) conexion_cpu);
+    pthread_create(&atiende_memory_stk, NULL, (void*) recibir_instrucciones_de_la_stick, (void*) conexion_memory_sticky);
+    pthread_create(&atiende_scheduler, NULL, (void*) recibir_instrucciones_del_planificador, (void*) conexion_scheduler);
 
     pthread_detach(atiende_cpu);
     pthread_detach(atiende_memory_stk);
@@ -35,16 +38,47 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
-int recibir_invitados(int conexion){ //esto es el servidor
+/*-----------------Funciones-------------------*/
+
+
+int recibir_instrucciones_del_cpu(int conexion_cpu){ //
+//Esto tiene que recibir instrucciones o lo que llegue del cpu
+// que corno va aca? un struct de algo? o que corno iria?
+//De cpu recibo el codigo de Operacion y contenido ()
+
+    while (1) {
+            int codigo_operacion = recibir_operacion(conexion_cpu);
+            
+            switch (codigo_operacion) {
+            case MENSAJE:
+                recibir_mensaje(conexion_cpu); //aca solo muestra el mensaje que recibe
+                break;
+            case CONTEXTO_DE_EJECUCION:
+                t_list* lista = recibir_paquete(conexion_cpu);
+                log_info(logger, "Me llegaron los siguientes valores:\n");
+                list_iterate(lista, (void*) iterator);
+                break;
+            case -1:
+                log_error(logger, "el cliente se desconecto. Terminando servidor");
+                return EXIT_FAILURE;
+            default:
+                log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+                break;
+            }
+        }
+
+}
+
+int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
     t_list* lista;
     while (1) {
-		int codigo_operacion = recibir_operacion(conexion);
+		int codigo_operacion = recibir_operacion(conexion_memory_sticky);
 		switch (codigo_operacion) {
 		case MENSAJE:
-			recibir_mensaje(conexion);
+			recibir_mensaje(conexion_memory_sticky);
 			break;
 		case PAQUETE:
-			lista = recibir_paquete(conexion);
+			lista = recibir_paquete(conexion_memory_sticky);
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
 			break;
@@ -57,6 +91,37 @@ int recibir_invitados(int conexion){ //esto es el servidor
 		}
 	}
 }
+
+int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recibo instrucciones
+
+//aca recibo syscall de que se genera un proceso
+// basicamente empiezo con la tabla
+
+    t_list* lista;
+    while (1) {
+		int codigo_operacion = recibir_operacion(conexion_scheduler);
+		switch (codigo_operacion) {
+		case MENSAJE:
+			recibir_mensaje(conexion_scheduler);
+			break;
+		case PAQUETE:
+			lista = recibir_paquete(conexion_scheduler);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+		case -1:
+			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			return EXIT_FAILURE;
+		default:
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			break;
+		}
+	}
+}
+
+
+
+
 // ------------------------------ahezthethik---------------
 
 t_kernel_memory  iniciar_kernel_memory(){
@@ -78,3 +143,4 @@ t_kernel_memory  iniciar_kernel_memory(){
 
     return k;
  }
+ 
