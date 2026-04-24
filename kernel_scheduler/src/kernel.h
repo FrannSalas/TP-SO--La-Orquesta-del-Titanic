@@ -25,12 +25,18 @@ t_kernel iniciar_kernel();
 int recibir_scheduler(int conexion);
 
 
+typedef struct {
+    uint32_t ax, bx, cx, dx;    
+    uint32_t eax, ebx, ecx, edx;
+    uint32_t si;    //Direccion lógica origen
+    uint32_t di;    //Direccion lógica destino
+}t_registros;
 
-
-
-
-
-
-
+typedef struct {
+    uint32_t pid;
+    uint32_t quantum;
+    uint32_t program_counter;
+    t_registros registros;
+}t_pcb;
 
 #endif
