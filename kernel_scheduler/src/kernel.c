@@ -8,27 +8,23 @@ int main(int argc, char* argv[]) {
     saludar("kernel_scheduler");
     
     logger=iniciar_logger(KERNEL_PLANI);
+    
     config=config_create(argv[1]);
+    
     //Aca va la t_kernel
     t_kernel kernel_scheduler=iniciar_kernel();
     
-    //int socket_servidor_varios_cpus
-    int socket_servidor_ios=iniciar_servidor(kernel_scheduler.puerto_io);
-    int socket_servidor_cpu=iniciar_servidor(kernel_scheduler.puerto_cpu);
-    //int cliente_io=esperar_cliente(socket_servidor_ios);
-
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
     
-    int cliente_cpu=esperar_cliente(socket_servidor_cpu);
 
     int conexion_cpu=realizar_handshake(kernel_scheduler.ip_cpu,kernel_scheduler.puerto_cpu,"KERNEL PLANIF","CPU");
 
-    //int conexion_kernel_memory=realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel_PLANIF","KERNEL_MEMORY");
+    
   
     pthread_t atiende_cpu_scheduler_ios, atiende_cpu_scheduler_cpu;
 
-    pthread_create(&atiende_cpu_scheduler_ios, NULL, (void*) recibir_scheduler, (void*) socket_servidor_ios);
-    pthread_create(&atiende_cpu_scheduler_cpu, NULL, (void*) recibir_scheduler, (void*) socket_servidor_cpu);
+    pthread_create(&atiende_cpu_scheduler_ios, NULL, (void*) ejecutar_entrada_salida,NULL );
+    pthread_create(&atiende_cpu_scheduler_cpu, NULL, (void*) recibir_cpu_dispacht, (void*) conexion_cpu);
     pthread_detach(atiende_cpu_scheduler_ios);
     pthread_detach(atiende_cpu_scheduler_cpu);
 
@@ -77,5 +73,65 @@ t_kernel iniciar_kernel(){
     k.ip_io=config_get_string_value(config,"IP_IO");
     k.puerto_io=config_get_string_value(config,"PUERTO_IO");
 
+    ////////
+
+    cola_new=list_create();
+    cola_new_aux=list_create();
+    cola_ready=list_create();
+    cola_exec=list_create();
+    cola_exit=list_create();
+    cola_block=list_create();
+    cola_susp_block=list_create();
+    cola_susp_ready=list_create();
+    lista_entrada_salida=list_create();
+
+    sem_init(&sem_listos_para_ready, 00, 0);
+    sem_init(&sem_listos_para_exec, 0, 0);
+    sem_init(&sem_listos_para_exit, 0, 0);
+    sem_init(&sem_esperar_finalizacion_proceso, 0, 0);
+    sem_init(&sem_hay_entrada_salida, 0, 0);
+    sem_init(&sem_esperando_en_ready, 0, 0);
+    sem_init(&sem_termina_kernel, 0, 0);
+    sem_init(&sem_probador, 0, 0);
+    
     return k;
 }
+
+
+void iniciar_planificacion(){
+    planificar_largo_plazo();
+    planificar_corto_plazo();
+}
+void planificar_largo_plazo(){
+     pthread_t manejar_new;
+
+     pthread_create(&manejar_new,NULL,(void*) ready_process,NULL);
+     pthread_detach(manejar_new);
+
+
+    pthread_t manejar_exit;
+
+     pthread_create(&manejar_exit,NULL,(void*) exit_process,NULL);
+     pthread_detach(manejar_exit);
+
+}
+void planificar_mediano_plazo(){
+    pthread_t hilo_mediano_plazo;
+    pthread_create(&hilo_mediano_plazo, NULL, (void *)block_process, NULL);
+    pthread_detach(hilo_mediano_plazo);
+}
+void planificar_corto_plazo(){
+    pthread_t hilo_corto_plazo;
+    pthread_create(&hilo_corto_plazo, NULL, (void *)exect_process, NULL);
+    pthread_detach(hilo_corto_plazo);
+}
+
+/*void ready_process(){
+    while(1){
+        
+
+
+    }
+
+}
+*/
