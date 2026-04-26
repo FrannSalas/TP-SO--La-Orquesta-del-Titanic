@@ -25,7 +25,20 @@ typedef enum
 {
 	MENSAJE,
 	PAQUETE,
-	OK
+	OK,
+	EXEC,
+	CONTEXTO_EJECUCION,
+	ARCHIVO_DE_PSEUDOCODIGO,
+	ESQUEMA_DE_MEMORIA_Y_ESTRUCTURAS,
+	DESCONEXION_DE_UN_MEMORY_STICK,
+	CREACION_DE_PROCESO,
+	CREACION_DE_SEGMENTO,
+	ELIMINACION_DE_SEGMENTO,
+	SUSPECION_DE_PROCESO,
+	DES_SUSPENCION_DE_PROCESO,
+	FINALIZACION_DE_PROCESO,
+	LECTURA_DE_DATOS,
+	ESCRITURA_DE_DATOS
 }op_code;
 
 typedef enum 
@@ -48,7 +61,24 @@ typedef struct
 	t_buffer* buffer;
 } t_paquete;
 
+typedef struct {
+	 uint32_t pc,
+			  ax,
+			  bx,
+			  cx,
+			  dx,
+			  ex,
+			  fx,
+			  gx,
+			  hx;
+}t_contexto_ejecucion;
 
+typedef struct{
+	char* parametros1;
+    char* parametros2;
+    char* parametros3;
+	char* parametros4;
+}t_instruccion;
 
 extern t_log* logger;
 void* serializar_paquete(t_paquete* paquete, int bytes);
@@ -67,7 +97,7 @@ t_list* recibir_3enteros(int socket);
 t_list *recibir_string_3enteros(int socket);
 
 uint32_t leer_entero_uint32(char *buffer, int *desplazamiento);
-t_list* recibir_2enteros_contexto(int socket);
+t_list* recibir_entero_contexto(int socket);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
 void terminar_programa(int conexion,t_log* l ,t_config* c);
