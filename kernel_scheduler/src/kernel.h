@@ -19,12 +19,7 @@ typedef struct {
     int quantum,suspension_timeout;
     bool queue_preemption;    
 }t_kernel;
-typedef struct {
-    uint32_t ax, bx, cx, dx;    
-    uint32_t eax, ebx, ecx, edx;
-    uint32_t si;    //Direccion lógica origen
-    uint32_t di;    //Direccion lógica destino
-}t_registro;
+
 
 typedef struct {
     uint32_t pid;
@@ -53,6 +48,9 @@ sem_t sem_esperar_finalizacion_proceso;
 sem_t sem_hay_entrada_salida;
 sem_t sem_esperando_en_ready;
 sem_t sem_termina_kernel;
+
+
+
 
 void crear_proceso_init(char* path_archivo);
 t_registro iniciar_registro();

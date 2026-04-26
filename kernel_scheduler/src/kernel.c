@@ -41,7 +41,7 @@ int recibir_cpu_dispacht(int conexion){ //esto es el servidor
 			char*  archivo;
             int prioridad;
 			break;
-		case PAQUETE:
+		case IO:
 			lista = recibir_paquete(conexion);
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
