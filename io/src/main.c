@@ -99,7 +99,7 @@ int exect_request_kernel_sch(int conexion){
             break;
         case STDOUT:
             
-            t_list* imprimir_pid = recibir_string_entero(conexion);
+            t_list* imprimir_pid= recibir_string_entero(conexion);
 
             char* cadena_aImprimir = list_get(imprimir_pid,0);
 
