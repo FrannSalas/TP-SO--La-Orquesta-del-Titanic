@@ -32,13 +32,14 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
-int recibir_scheduler(int conexion){ //esto es el servidor
+int recibir_cpu_dispacht(int conexion){ //esto es el servidor
     t_list* lista;
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
 		switch (codigo_operacion) {
-		case MENSAJE:
-			recibir_mensaje(conexion);
+		case PROCES_CREATE:
+			char*  archivo;
+            int prioridad;
 			break;
 		case PAQUETE:
 			lista = recibir_paquete(conexion);
@@ -100,6 +101,7 @@ t_kernel iniciar_kernel(){
 
 void iniciar_planificacion(){
     planificar_largo_plazo();
+    planificar_mediano_plazo();
     planificar_corto_plazo();
 }
 void planificar_largo_plazo(){
@@ -117,7 +119,7 @@ void planificar_largo_plazo(){
 }
 void planificar_mediano_plazo(){
     pthread_t hilo_mediano_plazo;
-    pthread_create(&hilo_mediano_plazo, NULL, (void *)block_process, NULL);
+    pthread_create(&hilo_mediano_plazo, NULL, (void *)block_process, NULL); //Suspblock
     pthread_detach(hilo_mediano_plazo);
 }
 void planificar_corto_plazo(){
@@ -126,12 +128,16 @@ void planificar_corto_plazo(){
     pthread_detach(hilo_corto_plazo);
 }
 
-/*void ready_process(){
+void ready_process(){
     while(1){
-        
+        sem_wait(&sem_listos_para_ready);
 
+        pthread_mutex_locK(&mutex_cola_new);
+        t_pcb* pcb=list_get(cola_new,0);
+        pthread_mutex_unlocK(&mutex_cola_new);
+
+        int conexion
 
     }
 
 }
-*/
