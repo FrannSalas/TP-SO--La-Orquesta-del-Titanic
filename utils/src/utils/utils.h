@@ -47,7 +47,6 @@ typedef enum
 	SUB,
 	JNZ,
 	LOG,
-	DUMP_MEMORY,
 	IO,
 	PROCESS_CREATE,
 	MUTEX_CREATE,
@@ -57,6 +56,7 @@ typedef enum
 	INTERRUPCION,
 	ACTUALIZAR_CONTEXTO,
 	PEDIR_INSTRUCCION
+	,SLEEP,STDIN,STDOUT,FIN_IO
 }op_code;
 
 typedef enum 
@@ -112,8 +112,9 @@ t_list *recibir_2enteros(int socket);
 t_list *recibir_string_entero(int socket);
 t_list* recibir_3enteros(int socket);
 t_list *recibir_string_3enteros(int socket);
-
+void agregar_contexto(t_paquete* paquete,t_contexto_ejecucion* contexto);
 uint32_t leer_entero_uint32(char *buffer, int *desplazamiento);
+uint8_t leer_entero_uint8(char *buffer, int *desplazamiento);
 t_list* recibir_entero_contexto(int socket);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
