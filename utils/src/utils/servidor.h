@@ -25,5 +25,5 @@ void agregar_a_paquete(t_paquete* paquete, void* valor, uint32_t tamanio);
 void agregar_entero_a_paquete(t_paquete *paquete, int numero);
 void agregar_enterou32_a_paquete(t_paquete *paquete, uint32_t numero);
 t_paquete* crear_paquete_op(op_code codop);
-
+void agregar_enterou8_a_paquete(t_paquete* paquete, uint8_t numero);
 #endif /* UTILS_H_ */
