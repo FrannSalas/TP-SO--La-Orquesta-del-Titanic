@@ -357,15 +357,16 @@ t_list* recibir_entero_contexto(int socket){
 	entero1 = leer_entero(buffer,&desp);
 
 	contexto->pc = leer_entero_uint32(buffer,&desp);
-	contexto->ax = leer_entero_uint32(buffer,&desp);
-	contexto->bx = leer_entero_uint32(buffer,&desp);
-	contexto->cx = leer_entero_uint32(buffer,&desp);
-	contexto->dx = leer_entero_uint32(buffer,&desp);
-	contexto->ex = leer_entero_uint32(buffer,&desp);
-	contexto->fx = leer_entero_uint32(buffer,&desp);
-	contexto->gx = leer_entero_uint32(buffer,&desp);
-	contexto->hx = leer_entero_uint32(buffer,&desp);
-	
+	contexto->ax = leer_entero_uint8(buffer,&desp);
+	contexto->bx = leer_entero_uint8(buffer,&desp);
+	contexto->cx = leer_entero_uint8(buffer,&desp);
+	contexto->dx = leer_entero_uint8(buffer,&desp);
+	contexto->si = leer_entero_uint32(buffer,&desp);
+	contexto->eax = leer_entero_uint32(buffer,&desp);
+	contexto->ebx = leer_entero_uint32(buffer,&desp);
+	contexto->ecx= leer_entero_uint32(buffer,&desp);
+	contexto->edx= leer_entero_uint32(buffer,&desp);
+	contexto->di= leer_entero_uint32(buffer,&desp);
 	list_add(lista, (void *)(uintptr_t)entero1);
 	list_add(lista, contexto);
 
@@ -381,6 +382,13 @@ uint32_t leer_entero_uint32(char *buffer, int *desplazamiento)
     return entero;
 
     
+}
+uint8_t leer_entero_uint8(char *buffer, int *desplazamiento)
+{
+    uint8_t entero;
+    memcpy(&entero, buffer + (*desplazamiento), sizeof(uint8_t));
+    (*desplazamiento) += sizeof(uint8_t);
+    return entero;    
 }
 
 
@@ -491,15 +499,17 @@ t_list *recibir_string_entero_contexto(int socket)
 	string = leer_string(buffer, &desp);
     entero1 = leer_entero(buffer, &desp);
 	contexto->pc = leer_entero_uint32(buffer,&desp);
-	contexto->ax = leer_entero_uint32(buffer,&desp);
-	contexto->bx = leer_entero_uint32(buffer,&desp);
-	contexto->cx = leer_entero_uint32(buffer,&desp);
-	contexto->dx = leer_entero_uint32(buffer,&desp);
-	contexto->ex = leer_entero_uint32(buffer,&desp);
-	contexto->fx = leer_entero_uint32(buffer,&desp);
-	contexto->gx = leer_entero_uint32(buffer,&desp);
-	contexto->hx = leer_entero_uint32(buffer,&desp);
-;
+	contexto->ax = leer_entero_uint8(buffer,&desp);
+	contexto->bx = leer_entero_uint8(buffer,&desp);
+	contexto->cx = leer_entero_uint8(buffer,&desp);
+	contexto->dx = leer_entero_uint8(buffer,&desp);
+	contexto->si = leer_entero_uint32(buffer,&desp);
+	contexto->eax = leer_entero_uint32(buffer,&desp);
+	contexto->ebx = leer_entero_uint32(buffer,&desp);
+	contexto->ecx= leer_entero_uint32(buffer,&desp);
+	contexto->edx= leer_entero_uint32(buffer,&desp);
+	contexto->di= leer_entero_uint32(buffer,&desp);
+	
     list_add(lista, string);
 	list_add(lista, (void *)(uintptr_t)entero1);
 	list_add(lista, contexto);

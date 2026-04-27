@@ -63,14 +63,13 @@ typedef struct
 
 typedef struct {
 	 uint32_t pc,
-			  ax,
-			  bx,
-			  cx,
-			  dx,
-			  ex,
-			  fx,
-			  gx,
-			  hx;
+			  di,
+			  si,
+			  edx,
+			  ecx,
+			  ebx,
+			  eax;
+	uint8_t ax,bx,cx,dx;
 }t_contexto_ejecucion;
 
 typedef struct{
