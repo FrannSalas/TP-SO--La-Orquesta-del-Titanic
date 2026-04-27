@@ -70,8 +70,13 @@ void crear_proceso_init(char*archivo){
 
     int conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
 
-    t_paquete * proceso_inicial;
+    t_paquete * proceso_inicial = crear_paquete_op(CREACION_DE_PROCESO);
 
+    agregar_a_paquete()
+
+    agregar_enterou32_a_paquete
+
+    
 
 }
 
@@ -151,7 +156,7 @@ t_kernel iniciar_kernel(){
 
 void iniciar_planificacion(){
     planificar_largo_plazo();
-    planificar_mediano_plazo();
+    planificar_mediano_plazo();// io bloqueante   mutex cola_block mutex  
     planificar_corto_plazo();
 }
 void planificar_largo_plazo(){
@@ -169,7 +174,7 @@ void planificar_largo_plazo(){
 }
 void planificar_mediano_plazo(){
     pthread_t hilo_mediano_plazo;
-    pthread_create(&hilo_mediano_plazo, NULL, (void *)block_process, NULL); //Suspblock
+    pthread_create(&hilo_mediano_plazo, NULL, (void *)block_process, NULL); //pid = 4 timer > kerne_scher.timesus Suspblock
     pthread_detach(hilo_mediano_plazo);
 }
 void planificar_corto_plazo(){
