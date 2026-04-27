@@ -472,3 +472,38 @@ t_log* iniciar_logger(int quien){
 	}
 	
 }
+
+t_list *recibir_string_entero_contexto(int socket)
+{
+
+    t_list* lista = list_create();
+	char* string;
+	int entero1;
+	t_contexto_ejecucion* contexto = malloc(sizeof(t_contexto_ejecucion));
+
+
+    int size = 0;
+    char *buffer;
+    int desp = 0;
+
+    buffer = recibir_buffer(&size, socket);
+
+	string = leer_string(buffer, &desp);
+    entero1 = leer_entero(buffer, &desp);
+	contexto->pc = leer_entero_uint32(buffer,&desp);
+	contexto->ax = leer_entero_uint32(buffer,&desp);
+	contexto->bx = leer_entero_uint32(buffer,&desp);
+	contexto->cx = leer_entero_uint32(buffer,&desp);
+	contexto->dx = leer_entero_uint32(buffer,&desp);
+	contexto->ex = leer_entero_uint32(buffer,&desp);
+	contexto->fx = leer_entero_uint32(buffer,&desp);
+	contexto->gx = leer_entero_uint32(buffer,&desp);
+	contexto->hx = leer_entero_uint32(buffer,&desp);
+;
+    list_add(lista, string);
+	list_add(lista, (void *)(uintptr_t)entero1);
+	list_add(lista, contexto);
+
+    free(buffer);
+    return lista;
+}
