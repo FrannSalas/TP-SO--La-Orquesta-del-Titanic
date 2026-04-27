@@ -3,7 +3,7 @@
 t_log* logger;
 t_log* logger_obligatorio;
 t_config* config;
-
+t_kernel kernel_scheduler;
 int main(int argc, char* argv[]) {
     saludar("kernel_scheduler");
     
@@ -12,7 +12,7 @@ int main(int argc, char* argv[]) {
     config=config_create(argv[1]);
     
     //Aca va la t_kernel
-    t_kernel kernel_scheduler=iniciar_kernel();
+    kernel_scheduler=iniciar_kernel();
     
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
     
@@ -24,13 +24,55 @@ int main(int argc, char* argv[]) {
     pthread_t atiende_cpu_scheduler_ios, atiende_cpu_scheduler_cpu;
 
     pthread_create(&atiende_cpu_scheduler_ios, NULL, (void*) ejecutar_entrada_salida,NULL );
-    pthread_create(&atiende_cpu_scheduler_cpu, NULL, (void*) recibir_cpu_dispacht, (void*) conexion_cpu);
+    
     pthread_detach(atiende_cpu_scheduler_ios);
+    
+    pthread_create(&atiende_cpu_scheduler_cpu, NULL, (void*) recibir_cpu_dispacht, (void*) conexion_cpu);
+    
     pthread_detach(atiende_cpu_scheduler_cpu);
+
+    crear_proceso_init(argv[2]);
+
+    iniciar_planificacion();
+
+    sem_wait(&sem_termina_kernel);
 
 
     return 0;
 }
+
+t_pcb* crear_pcb(char* archivo){
+   
+    t_pcb* pcb = malloc(sizeof(t_pcb));
+
+    pcb->archivo=archivo;
+    
+    pcb->pid=pid_generador;
+    
+    pid_generador++;
+    
+    pcb->registros=iniciar_registro();
+
+    
+
+}
+
+t_contexto_ejecucion iniciar_registro(){
+    t_contexto_ejecucion ce;
+    ce.ax=0,ce.bx=0,ce.dx=0,ce.pc=0
+
+
+
+}
+
+void crear_proceso_init(char*archivo){}
+
+
+
+
+
+
+
 
 int recibir_cpu_dispacht(int conexion){ //esto es el servidor
     t_list* lista;
@@ -136,7 +178,12 @@ void ready_process(){
         t_pcb* pcb=list_get(cola_new,0);
         pthread_mutex_unlocK(&mutex_cola_new);
 
-        int conexion
+        int conexion_km = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"KERNEL","MEMORIA");
+
+        t_paquete* processoInicial=crear_paquete_op(CREAR_PROCESO);
+
+
+
 
     }
 

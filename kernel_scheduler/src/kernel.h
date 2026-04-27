@@ -24,7 +24,7 @@ typedef struct {
 typedef struct {
     uint32_t pid;
     //uint32_t program_counter; No creo que se use por que el pc lo tiene en coicideracion el cpu
-    t_registro registros;
+    t_contexto_ejecucion registros;
     char*archivo;
 }t_pcb;
 int pid_generador=0;
@@ -53,7 +53,7 @@ sem_t sem_termina_kernel;
 
 
 void crear_proceso_init(char* path_archivo);
-t_registro iniciar_registro();
+t_contexto_ejecucion iniciar_registro();
 t_kernel iniciar_kernel();
 
 int recibir_scheduler(int conexion);
