@@ -1,6 +1,14 @@
 #include <utils/hello.h>
 #include <kernel_memory.h>
 
+//para el checkpoint de memoria
+//devolver lista de instruccion
+//cpu en base a un pid, la instruccion que tiene (tener en cuenta el PC y la funcion que abra el archivo y haga todo eso(? )
+//tiene que estar desarrollada el "devolver lista de instrucciones"
+//debe enviar a cpu set bx cx
+//tengo que poder enviar la direccion de memoria cuando reciba lo de stdin y stdout
+//devolver un valor..... investiguen dijo la pizza
+
 
 t_config* config;
 t_log* logger;
@@ -37,15 +45,21 @@ int main(int argc, char* argv[]) {
 
     return 0;
 }
+//Plantear posible tabla/lista auxiliar para poner ahi los procesos que vuelvan del swap en caso de que no haya espacio en los memory sticks
 
 /*-----------------Funciones-------------------*/
+
 
 
 int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 //Esto tiene que recibir instrucciones o lo que llegue del cpu
 // que corno va aca? un struct de algo? o que corno iria?
 //De cpu recibo el codigo de Operacion y contenido ()
-//paquete del socket (pid, contexto de ejecucion)
+//paquete del socket (pid, contexto de ejecucion)  
+//nos llega el paquete, tenemos el pid, buscar en el pcb 
+
+
+
     while (1) {
             int codigo_operacion = recibir_operacion(conexion_cpu);
             
@@ -54,9 +68,8 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
                 recibir_mensaje(conexion_cpu); //aca solo muestra el mensaje que recibe
                 break;
             case CONTEXTO_EJECUCION:
-                t_list* lista = recibir_entero_contexto(conexion_cpu);
-                int pid = list_get(lista, 0);
-                
+                int pid = recibir_entero(conexion_cpu);
+
                 
                 log_info(logger, "Me llegaron los siguientes valores:\n");
                 list_iterate(lista, (void*) iterator);
@@ -72,6 +85,10 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 
 }
 
+//Cada memory stick se va apilando 
+//
+
+
 int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
     t_list* lista;
     while (1) {
@@ -85,6 +102,10 @@ int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
 			break;
+        case CONECTAR_STICK:
+            //recibir tamaño del stick, y sumar a la memoria total
+            //meter el hilo? para estar pendiente de si se conecta (crear un hilo interno para chequear? aca dentro?)
+            //meter un while de tipo handshake todo el tiempo de ejecucion ? 
 		case -1:
 			log_error(logger, "el cliente se desconecto. Terminando servidor");
 			return EXIT_FAILURE;
@@ -95,11 +116,14 @@ int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
 	}
 }
 
+//Kernel nos indica cuando un proceso va a ir a swap
+
+
 int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recibo instrucciones
 
 //aca recibo syscall de que se genera un proceso
 // basicamente empiezo con la tabla
-
+list_find
     t_list* lista;
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion_scheduler);
@@ -107,8 +131,12 @@ int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recib
 		case MENSAJE:
 			recibir_mensaje(conexion_scheduler);
 			break;
-		case PAQUETE:
-			lista = recibir_paquete(conexion_scheduler);
+		case CREACION_DE_PROCESO:
+        //modificar el recibir, agregar el recibir entero contexto archivo
+			lista = recibir_entero_contexto(conexion_scheduler); //me llega un char (seria el archivo), PID, y el contexto (inicializamos en cero)
+            //tengo espacio?
+            //si tengo espacio en las memory sticks, entonces lo guardo
+            //si no, mando un paquete diciendo que no hay memoria a Kernel
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
 			break;
@@ -146,4 +174,6 @@ t_kernel_memory  iniciar_kernel_memory(){
 
     return k;
  }
+
+
  
