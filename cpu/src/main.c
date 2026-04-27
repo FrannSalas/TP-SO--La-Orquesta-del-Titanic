@@ -19,8 +19,8 @@ int main(int argc, char* argv[]) {
     int server_interrupt = iniciar_servidor(cpu.puerto_escucha_interrupt);
     log_info(logger, "INICIO SERVIDOR INTERRUPT");
 
-    int socket_kernel_dispatch = esperar_cliente(server_dispatch); // ESPERAMOS CONEXIONES
-    int socket_kernel_interrupt = esperar_cliente(server_interrupt);
+    socket_kernel_dispatch = esperar_cliente(server_dispatch); // ESPERAMOS CONEXIONES
+    socket_kernel_interrupt = esperar_cliente(server_interrupt);
 
     pthread_t thread_dispatch, thread_interrupt;
 
@@ -67,10 +67,10 @@ int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH) {
                 break;
 
             case EXEC:
-                int ejecucion = recibir_entero(SOCKET_CLIENTE_KERNEL_DISPATCH);
+                pid_ejecutando = recibir_entero(SOCKET_CLIENTE_KERNEL_DISPATCH);
 
                 t_paquete* paquete_a_memoria = crear_paquete_op(CONTEXTO_EJECUCION);
-                agregar_entero_a_paquete(paquete_a_memoria, ejecucion);
+                agregar_entero_a_paquete(paquete_a_memoria, pid_ejecutando);
                 enviar_paquete(paquete_a_memoria, conexion_kernel_memory);
                 eliminar_paquete(paquete_a_memoria);
 
@@ -79,7 +79,7 @@ int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH) {
 
                 contexto_ejecutando = recibir_entero_contexto(conexion_kernel_memory);
 
-                //ejecutar_ciclo_instruccion();
+                ejecutar_ciclo_instruccion();
 
                 break;
 
@@ -109,13 +109,12 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
                 break;
 
             case FIN_QUANTUM:
-                // solo recibo el pid y depende de mi estructura que este usando para el execute matcheo con el pid y lo ejecuto
-
 
 			    //LOGGER OBLIGATORIO
                 log_info(logger_oblig,"## Interrupción recibida");
 
-			    int interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
+                pid_interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
+			    //int interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
 			    hay_interrupcion = 1;
 			    break;
             
@@ -131,25 +130,99 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
         
     return 0;
 }
-/*
+
 void ejecutar_ciclo_instruccion(){
 	seguir_ejecutando = 1;
     while(seguir_ejecutando){
     
-    t_instruccion* instruccion = fetch(); //FALTA FETCH
+    t_instruccion* instruccion = fetch(); 
 
     //LOGGER OBLIGATORIO
-    log_info(logger_obligatorio,"## TID: <%d> - FETCH - Program Counter: <%d>", tid_ejecutando, contexto_ejecutando->pc);
+    log_info(logger_oblig,"## PID: <%d> - FETCH - Program Counter: <%d>", pid_ejecutando, contexto_ejecutando->pc);
 
-    op_code instruccion_nombre = decode(instruccion->parametros1); //FALTA DECODE
+    op_code instruccion_nombre = decode(instruccion->parametros1);
 
 	contexto_ejecutando->pc++;
 
     execute(instruccion_nombre, instruccion); //FALTA EXECUTE
 
     if(seguir_ejecutando){
-        checkInturrupt(); //FALTA checkInturrupt
+        checkInturrupt();
     }
 
     }
-}*/
+}
+
+t_instruccion* fetch() {
+    t_paquete* paquete = crear_paquete_op(PEDIR_INSTRUCCION);
+    agregar_enterou32_a_paquete(paquete, contexto_ejecutando->pc);
+    agregar_entero_a_paquete(paquete, pid_ejecutando);
+
+    enviar_paquete(paquete, conexion_kernel_memory);
+    eliminar_paquete(paquete);
+
+    int operacion_recibida = recibir_operacion(conexion_kernel_memory);
+    operacion_recibida = operacion_recibida + 0;
+
+    t_instruccion* instruccion;
+    instruccion = recibir_instruccion(conexion_kernel_memory); // se debe agregar recibir_instruccion a utils.c
+    return instruccion;
+}
+
+op_code decode(char* nombre_instruccion) {
+    if (strcmp(nombre_instruccion, "SET") == 0) {
+        return SET;
+    } else if (strcmp(nombre_instruccion, "READ_MEM") == 0) {
+        return READ_MEM;
+    } else if (strcmp(nombre_instruccion, "WRITE_MEM") == 0) {
+        return WRITE_MEM;
+    } else if (strcmp(nombre_instruccion, "SUM") == 0) {
+        return SUM;
+    } else if (strcmp(nombre_instruccion, "SUB") == 0) {
+        return SUB;
+    } else if (strcmp(nombre_instruccion, "JNZ") == 0) {
+        return JNZ;
+    } else if (strcmp(nombre_instruccion, "LOG") == 0) {
+        return LOG;
+    } else if (strcmp(nombre_instruccion, "DUMP_MEMORY") == 0) {
+        return DUMP_MEMORY;
+    } else if (strcmp(nombre_instruccion, "IO") == 0) {
+        return IO;
+    } else if (strcmp(nombre_instruccion, "PROCESS_CREATE") == 0) {
+        return PROCESS_CREATE;
+    } else if (strcmp(nombre_instruccion, "MUTEX_CREATE") == 0) {
+        return MUTEX_CREATE;
+    } else if (strcmp(nombre_instruccion, "MUTEX_LOCK") == 0) {
+        return MUTEX_LOCK;
+    } else if (strcmp(nombre_instruccion, "MUTEX_UNLOCK") == 0) {
+        return MUTEX_UNLOCK;
+    } else if (strcmp(nombre_instruccion, "PROCESS_EXIT") == 0) {
+        return PROCESS_EXIT;
+    }
+    return -1;
+}
+
+void checkInturrupt() {
+    if(hay_interrupcion){
+        hay_interrupcion = 0;
+        if(pid_ejecutando == pid_interrupcion) {
+            seguir_ejecutando = 0;
+
+            t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
+
+            agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
+            agregar_contexto(paquete_memoria, contexto_ejecutando); // agregar_contexto() en utils.c
+
+            enviar_paquete(paquete_memoria, conexion_kernel_memory);
+            eliminar_paquete(paquete_memoria);
+
+            
+            t_paquete* paquete_kernel = crear_paquete_op(INTERRUPCION);
+
+            agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
+
+            enviar_paquete(paquete_kernel, socket_kernel_dispatch);
+            eliminar_paquete(paquete_kernel);
+        }
+    }
+}

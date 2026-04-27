@@ -29,16 +29,24 @@ typedef struct {
 }t_cpu;
 
 int hay_interrupcion;
+int pid_ejecutando;
+int pid_interrupcion;
+int seguir_ejecutando;
+int socket_kernel_dispatch;
+int socket_kernel_interrupt;
+
+int conexion_kernel_memory;
 
 t_cpu iniciar_cpu();
 
 int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT);
 int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH);
+t_instruccion* fetch();
+op_code decode(char* nombre_instruccion);
+void checkInturrupt();
+void ejecutar_ciclo_instruccion();
 
-int conexion_kernel_memory;
 t_contexto_ejecucion* contexto_ejecutando;
-int seguir_ejecutando;
-
 
 
 
