@@ -342,6 +342,28 @@ t_list *recibir_2enteros(int socket)
     return lista;
 }
 
+
+void agregar_contexto(t_paquete* paquete,t_contexto_ejecucion* contexto){
+
+	agregar_enterou32_a_paquete(paquete, contexto->pc);
+	agregar_enterou8_a_paquete(paquete, contexto->ax);
+	agregar_enterou8_a_paquete(paquete, contexto->bx);
+	agregar_enterou8_a_paquete(paquete, contexto->cx);
+	agregar_enterou8_a_paquete(paquete, contexto->dx);
+	
+	agregar_enterou32_a_paquete(paquete, contexto->si);
+	agregar_enterou32_a_paquete(paquete, contexto->eax);
+	agregar_enterou32_a_paquete(paquete, contexto->ebx);
+	agregar_enterou32_a_paquete(paquete, contexto->ecx);
+	agregar_enterou32_a_paquete(paquete, contexto->edx);
+	agregar_enterou32_a_paquete(paquete, contexto->di);
+	
+	
+}
+
+
+
+
 t_list* recibir_entero_contexto(int socket){
 	t_contexto_ejecucion* contexto = malloc(sizeof(t_contexto_ejecucion));
 	int entero1;

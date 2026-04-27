@@ -152,6 +152,12 @@ void agregar_enterou32_a_paquete(t_paquete *paquete, uint32_t numero)
     paquete->buffer->size += sizeof(uint32_t);
 }
 
+void agregar_enterou8_a_paquete(t_paquete* paquete, uint8_t numero){
+    paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + paquete->buffer->size, &numero, sizeof(uint8_t));
+    paquete->buffer->size += sizeof(uint8_t);
+}
+
 void agregar_entero_a_paquete(t_paquete *paquete, int numero)
 {
 
