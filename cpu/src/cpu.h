@@ -33,6 +33,7 @@ int hay_interrupcion;
 t_cpu iniciar_cpu();
 
 int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT);
+int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH);
 
 int conexion_kernel_memory;
 t_contexto_ejecucion* contexto_ejecutando;

@@ -1,6 +1,7 @@
 #include <utils/hello.h>
 #include <cpu.h>
 t_cpu cpu;
+t_log* logger_oblig;
 int main(int argc, char* argv[]) {
     saludar("cpu");
     logger=iniciar_logger(CPU);
@@ -13,7 +14,7 @@ int main(int argc, char* argv[]) {
 //LISTO
     int conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
 
-    int server_dispatch = iniciar_servidor(cpu.puerto_escucha_dispatch);
+    int server_dispatch = iniciar_servidor(cpu.puerto_kernel_memory);
     log_info(logger, "INICIO SERVIDOR DISPATCH");
     int server_interrupt = iniciar_servidor(cpu.puerto_escucha_interrupt);
     log_info(logger, "INICIO SERVIDOR INTERRUPT");
@@ -58,11 +59,11 @@ int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH) {
     int noFinalizar = 0;
 
     while(noFinalizar =! -1){
-        int codigo_operacion = recibir_operacion(SOCKET_CLIENTE_KERNEL_DISPATCH)
+        int codigo_operacion = recibir_operacion(SOCKET_CLIENTE_KERNEL_DISPATCH);
 
         switch(codigo_operacion){
             case MENSAJE:
-                recibir_mensaje(SOCKET_CLIENTE_KERNEL_DISPATCH)
+                recibir_mensaje(SOCKET_CLIENTE_KERNEL_DISPATCH);
                 break;
 
             case EXEC:
@@ -73,12 +74,12 @@ int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH) {
                 enviar_paquete(paquete_a_memoria, conexion_kernel_memory);
                 eliminar_paquete(paquete_a_memoria);
 
-                int respuesta = recibir_operacion(conexion_memoria);
+                int respuesta = recibir_operacion(conexion_kernel_memory);
                 respuesta = respuesta + 0;
 
-                contexto_ejecutando = recibir_entero_contexto(conexion_memoria);
+                contexto_ejecutando = recibir_entero_contexto(conexion_kernel_memory);
 
-                ejecutar_ciclo_instruccion();
+                //ejecutar_ciclo_instruccion();
 
                 break;
 
@@ -100,11 +101,11 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
     int noFinalizar = 0;
 
     while(noFinalizar =! -1){
-        int codigo_operacion = recibir_operacion(SOCKET_CLIENTE_KERNEL_INTERRUPT)
+        int codigo_operacion = recibir_operacion(SOCKET_CLIENTE_KERNEL_INTERRUPT);
 
         switch(codigo_operacion){
             case MENSAJE:
-                recibir_mensaje(SOCKET_CLIENTE_KERNEL_INTERRUPT)
+                recibir_mensaje(SOCKET_CLIENTE_KERNEL_INTERRUPT);
                 break;
 
             case FIN_QUANTUM:
@@ -112,7 +113,7 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
 
 
 			    //LOGGER OBLIGATORIO
-                log_info(logger_obligatorio,"## Interrupción recibida");
+                log_info(logger_oblig,"## Interrupción recibida");
 
 			    int interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
 			    hay_interrupcion = 1;
@@ -130,7 +131,7 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
         
     return 0;
 }
-
+/*
 void ejecutar_ciclo_instruccion(){
 	seguir_ejecutando = 1;
     while(seguir_ejecutando){
@@ -151,4 +152,4 @@ void ejecutar_ciclo_instruccion(){
     }
 
     }
-}
+}*/
