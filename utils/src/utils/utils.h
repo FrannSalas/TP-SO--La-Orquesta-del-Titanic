@@ -26,8 +26,37 @@ typedef enum
 	MENSAJE,
 	PAQUETE,
 	OK,
+	FIN_QUANTUM,
 	EXEC,
-	CONTEXTO_EJECUCION
+	CONTEXTO_EJECUCION,
+	ARCHIVO_DE_PSEUDOCODIGO,
+	ESQUEMA_DE_MEMORIA_Y_ESTRUCTURAS,
+	DESCONEXION_DE_UN_MEMORY_STICK,
+	CREACION_DE_PROCESO,
+	CREACION_DE_SEGMENTO,
+	ELIMINACION_DE_SEGMENTO,
+	SUSPECION_DE_PROCESO,
+	DES_SUSPENCION_DE_PROCESO,
+	FINALIZACION_DE_PROCESO,
+	LECTURA_DE_DATOS,
+	ESCRITURA_DE_DATOS,
+	SET,
+	READ_MEM,
+	WRITE_MEM,
+	SUM,
+	SUB,
+	JNZ,
+	LOG,
+	DUMP_MEMORY,
+	IO,
+	PROCESS_CREATE,
+	MUTEX_CREATE,
+	MUTEX_LOCK,
+	MUTEX_UNLOCK,
+	PROCESS_EXIT,
+	INTERRUPCION,
+	ACTUALIZAR_CONTEXTO,
+	PEDIR_INSTRUCCION
 }op_code;
 
 typedef enum 
@@ -52,14 +81,13 @@ typedef struct
 
 typedef struct {
 	 uint32_t pc,
-			  ax,
-			  bx,
-			  cx,
-			  dx,
-			  ex,
-			  fx,
-			  gx,
-			  hx;
+			  di,
+			  si,
+			  edx,
+			  ecx,
+			  ebx,
+			  eax;
+	uint8_t ax,bx,cx,dx;
 }t_contexto_ejecucion;
 
 typedef struct{
