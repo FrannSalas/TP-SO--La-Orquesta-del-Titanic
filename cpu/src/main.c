@@ -184,8 +184,6 @@ op_code decode(char* nombre_instruccion) {
         return JNZ;
     } else if (strcmp(nombre_instruccion, "LOG") == 0) {
         return LOG;
-    } else if (strcmp(nombre_instruccion, "DUMP_MEMORY") == 0) {
-        return DUMP_MEMORY;
     } else if (strcmp(nombre_instruccion, "IO") == 0) {
         return IO;
     } else if (strcmp(nombre_instruccion, "PROCESS_CREATE") == 0) {
