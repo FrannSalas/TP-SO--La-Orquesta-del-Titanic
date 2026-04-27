@@ -74,7 +74,9 @@ int exect_request_kernel_sch(int conexion){
 
             char* teclado = readline("> ");
             uint32_t len_teclado = strlen(teclado);
-
+                // 12
+                //2>1
+                //1 /0
             if(len_teclado>tamanio){
                 len_teclado = tamanio;
             }
@@ -84,7 +86,7 @@ int exect_request_kernel_sch(int conexion){
 
             t_paquete* fin_io = crear_paquete_op(FIN_IO);
 
-            agregar_a_paquete(fin_io,teclado_recortado_o_llenado,tamanio);
+            agregar_a_paquete(fin_io,teclado_recortado_o_llenado,tamanio); // Ks read_mem => write_mem
 
             enviar_paquete(fin_io,conexion);
 
@@ -102,7 +104,7 @@ int exect_request_kernel_sch(int conexion){
             t_list* imprimir_pid= recibir_string_entero(conexion);
 
             char* cadena_aImprimir = list_get(imprimir_pid,0);
-
+                //HOLA
             uint32_t pid = list_get(imprimir_pid,1);
 
             list_destroy(imprimir_pid);
