@@ -74,7 +74,7 @@ void crear_proceso_init(char*archivo){
 
     agregar_a_paquete()
 
-    agregar_enterou32_a_paquete
+    
 
     
 
