@@ -53,19 +53,27 @@ t_pcb* crear_pcb(char* archivo){
     
     pcb->registros=iniciar_registro();
 
-    
+    return pcb;
 
 }
+
 
 t_contexto_ejecucion iniciar_registro(){
     t_contexto_ejecucion ce;
-    ce.ax=0,ce.bx=0,ce.dx=0,ce.pc=0
+    ce.ax=0,ce.bx=0,ce.dx=0,ce.pc=0,ce.di=0,ce.eax=0,ce.ebx=0,ce.ecx=0,ce.edx=0,ce.si=0;
+    return ce;
+}
 
+void crear_proceso_init(char*archivo){
+    
+    t_pcb* pcb = crear_pcb(archivo);
+
+    int conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
+
+    t_paquete * proceso_inicial;
 
 
 }
-
-void crear_proceso_init(char*archivo){}
 
 
 
