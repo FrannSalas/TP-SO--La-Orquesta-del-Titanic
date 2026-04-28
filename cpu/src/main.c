@@ -144,7 +144,7 @@ void ejecutar_ciclo_instruccion(){
 
 	contexto_ejecutando->pc++;
 
-    execute(instruccion_nombre, instruccion); //FALTA EXECUTE
+    execute(instruccion_nombre, instruccion);
 
     if(seguir_ejecutando){
         checkInturrupt();
@@ -165,37 +165,47 @@ t_instruccion* fetch() {
     operacion_recibida = operacion_recibida + 0;
 
     t_instruccion* instruccion;
-    instruccion = recibir_instruccion(conexion_kernel_memory); // se debe agregar recibir_instruccion a utils.c
+    instruccion = recibir_instruccion(conexion_kernel_memory);
     return instruccion;
 }
 
 op_code decode(char* nombre_instruccion) {
     if (strcmp(nombre_instruccion, "SET") == 0) {
         return SET;
-    } else if (strcmp(nombre_instruccion, "READ_MEM") == 0) {
-        return READ_MEM;
-    } else if (strcmp(nombre_instruccion, "WRITE_MEM") == 0) {
-        return WRITE_MEM;
+    } else if (strcmp(nombre_instruccion, "COPY_MEM") == 0) {
+        return COPY_MEM;
     } else if (strcmp(nombre_instruccion, "SUM") == 0) {
         return SUM;
     } else if (strcmp(nombre_instruccion, "SUB") == 0) {
         return SUB;
     } else if (strcmp(nombre_instruccion, "JNZ") == 0) {
         return JNZ;
-    } else if (strcmp(nombre_instruccion, "LOG") == 0) {
-        return LOG;
-    } else if (strcmp(nombre_instruccion, "IO") == 0) {
-        return IO;
-    } else if (strcmp(nombre_instruccion, "PROCESS_CREATE") == 0) {
-        return PROCESS_CREATE;
     } else if (strcmp(nombre_instruccion, "MUTEX_CREATE") == 0) {
         return MUTEX_CREATE;
     } else if (strcmp(nombre_instruccion, "MUTEX_LOCK") == 0) {
         return MUTEX_LOCK;
     } else if (strcmp(nombre_instruccion, "MUTEX_UNLOCK") == 0) {
         return MUTEX_UNLOCK;
-    } else if (strcmp(nombre_instruccion, "PROCESS_EXIT") == 0) {
-        return PROCESS_EXIT;
+    } else if (strcmp(nombre_instruccion, "NOOP") == 0) {
+        return NOOP;
+    } else if (strcmp(nombre_instruccion, "MOV_IN") == 0) {
+        return MOV_IN;
+    } else if (strcmp(nombre_instruccion, "MOV_OUT") == 0) {
+        return MOV_OUT;
+    } else if (strcmp(nombre_instruccion, "MEM_ALLOC") == 0) {
+        return MEM_ALLOC;
+    } else if (strcmp(nombre_instruccion, "MEM_FREE") == 0) {
+        return MEM_FREE;
+    } else if (strcmp(nombre_instruccion, "SLEEP") == 0) {
+        return SLEEP;
+    } else if (strcmp(nombre_instruccion, "STDOUT") == 0) {
+        return STDOUT;
+    } else if (strcmp(nombre_instruccion, "STDIN") == 0) {
+        return STDIN;
+    } else if (strcmp(nombre_instruccion, "INIT_PROC") == 0) {
+        return INIT_PROC;
+    } else if (strcmp(nombre_instruccion, "EXIT") == 0) {
+        return EXIT;
     }
     return -1;
 }
@@ -209,7 +219,7 @@ void checkInturrupt() {
             t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
 
             agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
-            agregar_contexto(paquete_memoria, contexto_ejecutando); // agregar_contexto() en utils.c
+            agregar_contexto(paquete_memoria, contexto_ejecutando);
 
             enviar_paquete(paquete_memoria, conexion_kernel_memory);
             eliminar_paquete(paquete_memoria);
@@ -223,4 +233,122 @@ void checkInturrupt() {
             eliminar_paquete(paquete_kernel);
         }
     }
+}
+
+//FALTAN TODAS LAS FUNCIONES
+void execute(op_code instruccion_nombre, t_instruccion* instruccion){
+	switch (instruccion_nombre)
+	{
+	case SET:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+		ejecutar_SET(instruccion->parametros2, instruccion->parametros3);
+		break;
+    
+    case COPY_MEM:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s>", pid_ejecutando, instruccion->parametros2);
+		ejecutar_COPY_MEM(instruccion->parametros2);
+		break;
+        
+	case SUM:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        ejecutar_SUM(instruccion->parametros2, instruccion->parametros3);
+		break;
+
+	case SUB:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+		ejecutar_SUB(instruccion->parametros2, instruccion->parametros3);
+		break;
+
+	case JNZ:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        ejecutar_JNZ(instruccion->parametros2, instruccion->parametros3);
+		break;
+
+	case MUTEX_CREATE:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s>", pid_ejecutando, instruccion->parametros2);
+        ejecutar_MUTEX_CREATE(instruccion->parametros2);
+		break;
+
+	case MUTEX_LOCK:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s>", pid_ejecutando, instruccion->parametros2);
+		ejecutar_MUTEX_LOCK(instruccion->parametros2);
+		break;
+
+	case MUTEX_UNLOCK:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s>", pid_ejecutando, instruccion->parametros2);
+		ejecutar_MUTEX_UNLOCK(instruccion->parametros2);
+		break;
+
+    case NOOP:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d>", pid_ejecutando);
+		ejecutar_NOOP();
+		break;
+
+    case MOV_IN:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s>", pid_ejecutando, instruccion->parametros2);
+		ejecutar_MOV_IN(instruccion->parametros2);
+		break;
+
+    case MOV_OUT:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s>", pid_ejecutando, instruccion->parametros2);
+		ejecutar_MOV_OUT(instruccion->parametros2);
+		break;
+
+    case MEM_ALLOC:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        ejecutar_MEM_ALLOC(instruccion->parametros2, instruccion->parametros3);
+		break;
+
+    case MEM_FREE:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s>", pid_ejecutando, instruccion->parametros2);
+		ejecutar_MEM_FREE(instruccion->parametros2);
+		break;
+
+    case SLEEP:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s>", pid_ejecutando, instruccion->parametros2);
+		ejecutar_SLEEP(instruccion->parametros2);
+		break;
+
+    case STDOUT:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        ejecutar_STDOUT(instruccion->parametros2, instruccion->parametros3);
+		break;
+    
+    case STDIN
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        ejecutar_STDIN(instruccion->parametros2, instruccion->parametros3);
+		break;
+
+    case INIT_PROC:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        ejecutar_INIT_PROC(instruccion->parametros2, instruccion->parametros3);
+		break;
+
+    case EXIT:
+        //LOGGER OBLIGATORIO
+        log_info(logger_obligatorio, "## PID: <%d>", pid_ejecutando);
+		ejecutar_EXIT();
+		break;
+
+	default:
+		log_info(logger, "Instrucción desconocida\n");
+		break;
+	}
 }
