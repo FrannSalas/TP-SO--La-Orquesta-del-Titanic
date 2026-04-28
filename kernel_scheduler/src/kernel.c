@@ -8,7 +8,7 @@ int main(int argc, char* argv[]) {
     saludar("kernel_scheduler");
     
     logger=iniciar_logger(KERNEL_PLANI);
-    
+    logger_obligatorio=iniciar_logger(KERNEL_PLANI);
     config=config_create(argv[1]);
     
     //Aca va la t_kernel
@@ -42,17 +42,21 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
-t_pcb* crear_pcb(char* archivo){
+t_pcb* crear_pcb(char* archivo, uint prioridad){
    
     t_pcb* pcb = malloc(sizeof(t_pcb));
 
-    pcb->archivo=archivo;
+    pcb->archivo=strdup(archivo);
     
     pcb->pid=pid_generador;
     
     pid_generador++;
     
     pcb->registros=iniciar_registro();
+
+    pcb->prioridad=prioridad;
+
+    log_info(logger_obligatorio,"## (< %d >) Se crea el Proceso - Estad : New",pcb->pid);
 
     return pcb;
 
@@ -67,8 +71,7 @@ t_contexto_ejecucion iniciar_registro(){
 
 void crear_proceso_init(char*archivo){
     
-    t_pcb* pcb = crear_pcb(archivo);
-
+    t_pcb* pcb = crear_pcb(archivo,0);
 
     t_paquete * proceso_inicial = crear_paquete_op(CREACION_DE_PROCESO);
 
@@ -79,21 +82,16 @@ void crear_proceso_init(char*archivo){
     enviar_paquete(proceso_inicial,conexion_memoria);
 
     eliminar_paquete(proceso_inicial);
-    
-    liberar_conexion(conexion_memoria);
+   
 
     pthread_mutex_lock(&mutex_cola_ready);
     list_add(cola_ready,pcb);
     pthread_mutex_unlock(&mutex_cola_ready);
+
+    log_info(logger_obligatorio,"## (<%d>) Pasa del estado NEW al estado READY",pcb->pid);
+
     sem_post(&sem_esperando_en_ready);
 }
-
-
-
-
-
-
-
 
 int recibir_cpu_dispacht(int conexion){ //esto es el servidor
     t_list* lista;
@@ -148,7 +146,9 @@ t_kernel iniciar_kernel(){
     cola_susp_block=list_create();
     cola_susp_ready=list_create();
     lista_entrada_salida=list_create();
+    lista_de_cpu=list_create();
 
+    sem_init(&sem_cpu_libre,0,0);
     sem_init(&sem_procesos_en_new, 0, 0);
     sem_init(&sem_listos_para_exec, 0, 0);
     sem_init(&sem_listos_para_exit, 0, 0);
@@ -212,3 +212,76 @@ void ready_process(){
     }
 
 }
+
+void exect_process(){
+    while(1){
+         sem_wait(&sem_esperando_en_ready);
+         sem_wait(&sem_cpu_libre);
+    }
+   
+
+}
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

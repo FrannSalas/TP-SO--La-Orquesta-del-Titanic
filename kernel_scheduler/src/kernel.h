@@ -27,6 +27,7 @@ typedef struct {
     //uint32_t program_counter; No creo que se use por que el pc lo tiene en coicideracion el cpu
     t_contexto_ejecucion registros;
     char*archivo;
+    uint prioridad;
 }t_pcb;
 int pid_generador=0;
 
@@ -62,7 +63,20 @@ pthread_mutex_t mutex_entrada_salida;
 
 int conexion_memoria;
 
-void crear_proceso_init(char* path_archivo);
+typedef struct t_cpu
+{
+   int conexion_ks;
+   uint32_t id;
+   bool ocupada;
+   uint32_t pid_actual;
+   time_t t_iniciado;
+};
+
+t_list * lista_de_cpu;
+pthread_mutex_t mutex_cpu;
+sem_t sem_cpu_libre;
+
+void crear_proceso_init(char* path_archivo,uint prioridad);
 t_contexto_ejecucion iniciar_registro();
 t_kernel iniciar_kernel();
 void crear_proceso_init(char*archivo);
