@@ -342,6 +342,64 @@ t_list *recibir_2enteros(int socket)
     return lista;
 }
 
+t_instruccion* recibir_instruccion(int socket){
+
+    t_instruccion *inst = malloc(sizeof(t_instruccion));
+
+    inst->parametros1 = NULL;
+    inst->parametros2 = NULL;
+    inst->parametros3 = NULL;
+    inst->parametros4 = NULL;
+
+    int size = 0;
+    int desp = 0;
+
+    char *buffer = recibir_buffer(&size, socket);
+
+    if(buffer == NULL){
+        log_error(logger, "Error recibiendo instrucción (buffer NULL)");
+        free(inst);
+        return NULL;
+    }
+
+    inst->parametros1 = leer_string(buffer, &desp);
+
+    if ((strcmp(inst->parametros1, "SET") == 0) || 
+        (strcmp(inst->parametros1, "SUM") == 0) || 
+        (strcmp(inst->parametros1, "SUB") == 0) || 
+        (strcmp(inst->parametros1, "JNZ") == 0) ||
+		(strcmp(inst->parametros1, "MEM_ALLOC") == 0) ||
+		(strcmp(inst->parametros1, "STDOUT") == 0) || 
+		(strcmp(inst->parametros1, "STDIN") == 0) || 
+		(strcmp(inst->parametros1, "INIT_PROC") == 0)) 
+    {
+        inst->parametros2 = leer_string(buffer, &desp);
+        inst->parametros3 = leer_string(buffer, &desp);
+    }
+    else if ((strcmp(inst->parametros1, "COPY_MEM") == 0) || 
+	     	(strcmp(inst->parametros1, "MUTEX_CREATE") == 0) ||
+	     	(strcmp(inst->parametros1, "MUTEX_LOCK") == 0) || 
+	     	(strcmp(inst->parametros1, "MUTEX_UNLOCK") == 0) ||
+	     	(strcmp(inst->parametros1, "MOV_IN") == 0) || 
+	     	(strcmp(inst->parametros1, "MOV_OUT") == 0) || 
+	     	(strcmp(inst->parametros1, "MEM_FREE") == 0) || 
+	     	(strcmp(inst->parametros1, "SLEEP") == 0))
+    {
+        inst->parametros2 = leer_string(buffer, &desp);
+    }
+    else if ((strcmp(inst->parametros1, "EXIT") == 0) ||  
+	     	(strcmp(inst->parametros1, "NOOP") == 0)) 
+    {
+    }
+    else
+    {
+        log_warning(logger, "Instrucción desconocida: %s", inst->parametros1);
+    }
+
+    free(buffer);
+
+    return inst;
+}
 
 void agregar_contexto(t_paquete* paquete,t_contexto_ejecucion* contexto){
 

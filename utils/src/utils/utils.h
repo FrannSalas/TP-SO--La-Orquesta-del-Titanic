@@ -41,22 +41,30 @@ typedef enum
 	LECTURA_DE_DATOS,
 	ESCRITURA_DE_DATOS,
 	SET,
-	READ_MEM,
-	WRITE_MEM,
 	SUM,
 	SUB,
 	JNZ,
-	LOG,
-	IO,
-	PROCESS_CREATE,
 	MUTEX_CREATE,
 	MUTEX_LOCK,
 	MUTEX_UNLOCK,
-	PROCESS_EXIT,
 	INTERRUPCION,
 	ACTUALIZAR_CONTEXTO,
-	PEDIR_INSTRUCCION
-	,SLEEP,STDIN,STDOUT,FIN_IO
+	PEDIR_INSTRUCCION,
+	SLEEP,
+	STDIN,
+	STDOUT,
+	FIN_IO,
+	COPY_MEM,
+	NOOP,
+	MOV_IN,
+	MOV_OUT,
+	MEM_ALLOC,
+	MEM_FREE,
+	SLEEP,
+	STDOUT,
+	STDIN,
+	INIT_PROC,
+	EXIT
 }op_code;
 
 typedef enum 
@@ -122,6 +130,7 @@ void terminar_programa(int conexion,t_log* l ,t_config* c);
 void liberar_ptr(void* v);
 t_list* recibir_4enteros(int socket);
 void liberar_conexion(int socket_cliente);
+t_instruccion* recibir_instruccion(int socket);
 
 int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta);
 
