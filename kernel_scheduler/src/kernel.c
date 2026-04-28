@@ -15,7 +15,8 @@ int main(int argc, char* argv[]) {
     kernel_scheduler=iniciar_kernel();
     
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
-    
+    conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
+
 
     int conexion_cpu=realizar_handshake(kernel_scheduler.ip_cpu,kernel_scheduler.puerto_cpu,"KERNEL PLANIF","CPU");
 
@@ -68,16 +69,23 @@ void crear_proceso_init(char*archivo){
     
     t_pcb* pcb = crear_pcb(archivo);
 
-    int conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
 
     t_paquete * proceso_inicial = crear_paquete_op(CREACION_DE_PROCESO);
 
-    agregar_a_paquete()
+    agregar_a_paquete(proceso_inicial,pcb->archivo,strlen(pcb->archivo)+1);
+    agregar_entero_a_paquete(proceso_inicial,pcb->pid);
+    agregar_contexto(proceso_inicial,pcb->registros);
 
+    enviar_paquete(proceso_inicial,conexion_memoria);
+
+    eliminar_paquete(proceso_inicial);
     
+    liberar_conexion(conexion_memoria);
 
-    
-
+    pthread_mutex_lock(&mutex_cola_ready);
+    list_add(cola_ready,pcb);
+    pthread_mutex_unlock(&mutex_cola_ready);
+    sem_post(&sem_esperando_en_ready);
 }
 
 
@@ -141,7 +149,7 @@ t_kernel iniciar_kernel(){
     cola_susp_ready=list_create();
     lista_entrada_salida=list_create();
 
-    sem_init(&sem_listos_para_ready, 00, 0);
+    sem_init(&sem_procesos_en_new, 0, 0);
     sem_init(&sem_listos_para_exec, 0, 0);
     sem_init(&sem_listos_para_exit, 0, 0);
     sem_init(&sem_esperar_finalizacion_proceso, 0, 0);
@@ -185,17 +193,20 @@ void planificar_corto_plazo(){
 
 void ready_process(){
     while(1){
-        sem_wait(&sem_listos_para_ready);
+        sem_wait(&sem_procesos_en_new);
 
         pthread_mutex_locK(&mutex_cola_new);
-        t_pcb* pcb=list_get(cola_new,0);
+        t_pcb* pcb=list_remove(cola_new,0);
         pthread_mutex_unlocK(&mutex_cola_new);
 
-        int conexion_km = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"KERNEL","MEMORIA");
-
-        t_paquete* processoInicial=crear_paquete_op(CREAR_PROCESO);
+        log_info(logger,"## %d Pasa del Estado New al estado Ready",pcb->pid);
 
 
+        pthread_mutex_lock(&mutex_cola_ready);
+        list_add(cola_ready,pcb);
+        pthread_mutex_unlock(&mutex_cola_ready);
+
+        sem_post(&sem_esperando_en_ready);
 
 
     }

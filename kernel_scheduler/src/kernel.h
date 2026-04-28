@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <commons/temporal.h>
+#include <semaphore.h>
 
 typedef struct {
     char*ip_kernel_memory,
@@ -48,13 +49,22 @@ sem_t sem_esperar_finalizacion_proceso;
 sem_t sem_hay_entrada_salida;
 sem_t sem_esperando_en_ready;
 sem_t sem_termina_kernel;
+sem_t sem_procesos_en_new;
 
+pthread_mutex_t mutex_cola_new;
+pthread_mutex_t mutex_probador;
+pthread_mutex_t mutex_cola_new_aux;
+pthread_mutex_t mutex_cola_ready;
+pthread_mutex_t mutex_cola_exec;
+pthread_mutex_t mutex_cola_exit;
+pthread_mutex_t mutex_cola_block;
+pthread_mutex_t mutex_entrada_salida;
 
-
+int conexion_memoria;
 
 void crear_proceso_init(char* path_archivo);
 t_contexto_ejecucion iniciar_registro();
 t_kernel iniciar_kernel();
-
+void crear_proceso_init(char*archivo);
 int recibir_scheduler(int conexion);
 #endif
