@@ -63,19 +63,20 @@ pthread_mutex_t mutex_entrada_salida;
 
 int conexion_memoria;
 
-typedef struct t_cpu
+typedef struct 
 {
    int conexion_ks;
    uint32_t id;
    bool ocupada;
    uint32_t pid_actual;
    time_t t_iniciado;
-};
+}t_cpu_k;
 
 t_list * lista_de_cpu;
 pthread_mutex_t mutex_cpu;
 sem_t sem_cpu_libre;
 
+void iniciar_serv_cpu();
 void crear_proceso_init(char* path_archivo,uint prioridad);
 t_contexto_ejecucion iniciar_registro();
 t_kernel iniciar_kernel();

@@ -16,21 +16,14 @@ int main(int argc, char* argv[]) {
     
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
     conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
-
-
-    int conexion_cpu=realizar_handshake(kernel_scheduler.ip_cpu,kernel_scheduler.puerto_cpu,"KERNEL PLANIF","CPU");
-
-    
   
-    pthread_t atiende_cpu_scheduler_ios, atiende_cpu_scheduler_cpu;
+    pthread_t atiende_ios;
 
-    pthread_create(&atiende_cpu_scheduler_ios, NULL, (void*) ejecutar_entrada_salida,NULL );
+    pthread_create(&atiende_ios, NULL, (void*) ejecutar_entrada_salida,NULL );
     
-    pthread_detach(atiende_cpu_scheduler_ios);
-    
-    pthread_create(&atiende_cpu_scheduler_cpu, NULL, (void*) recibir_cpu_dispacht, (void*) conexion_cpu);
-    
-    pthread_detach(atiende_cpu_scheduler_cpu);
+    pthread_detach(atiende_ios);
+
+    iniciar_serv_cpu();
 
     crear_proceso_init(argv[2]);
 
@@ -41,6 +34,68 @@ int main(int argc, char* argv[]) {
 
     return 0;
 }
+void iniciar_serv_cpu(){
+    int socket_cpu=iniciar_servidor(kernel_scheduler.puerto_cpu);
+
+    pthread_t hilo_cpu_acepct;
+    pthread_create(&hilo_cpu_acepct,NULL,(void*) aceptar_cpu,(void*) socket_cpu);
+    pthread_detach(&hilo_cpu_acepct);
+}
+void* aceptar_cpu(int sockete){
+    while(1){
+        int conexion_cpu_n=esperar_cliente(sockete,NULL,NULL);
+        int r = recibir_operacion(conexion_cpu_n);
+        uint32_t id_cpu = recibir_entero(conexion_cpu_n);
+        t_cpu_k* cpu_conectada = malloc(sizeof(t_cpu_k));
+        cpu_conectada->conexion_ks=conexion_cpu_n;
+        cpu_conectada->id=id_cpu;
+        cpu_conectada->ocupada=false;
+        cpu_conectada->pid_actual=0;
+
+        pthread_mutex_lock(&mutex_cpu);
+        list_add(lista_de_cpu,cpu_conectada);
+        pthread_mutex_lock(&mutex_cpu);
+
+        log_info(logger_obligatorio,"## CPU %d conectada",id_cpu);
+
+        sem_post(&sem_cpu_libre);
+
+        pthread_t hilo_atiende_cpu_dispach;
+        pthread_create(&hilo_atiende_cpu_dispach,null,(void*)recibir_cpu_dispacht,(void*) cpu_conectada);
+        pthread_detach(&hilo_atiende_cpu_dispach);
+
+    }
+
+}
+
+int recibir_cpu_dispacht(void* arg){ //esto es el servidor
+    
+    t_cpu_k* cpu=(t_cpu *) arg;
+    int conexion=cpu->conexion_ks;
+    
+    while (1) {
+		int codigo_operacion = recibir_operacion(conexion);
+		switch (codigo_operacion) {
+		case PROCES_CREATE:
+			char*  archivo;
+            int prioridad;
+			break;
+		case IO:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+		case -1:
+			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			return EXIT_FAILURE;
+		default:
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			break;
+		}
+	}
+}
+
+
 
 t_pcb* crear_pcb(char* archivo, uint prioridad){
    
@@ -93,29 +148,6 @@ void crear_proceso_init(char*archivo){
     sem_post(&sem_esperando_en_ready);
 }
 
-int recibir_cpu_dispacht(int conexion){ //esto es el servidor
-    t_list* lista;
-    while (1) {
-		int codigo_operacion = recibir_operacion(conexion);
-		switch (codigo_operacion) {
-		case PROCES_CREATE:
-			char*  archivo;
-            int prioridad;
-			break;
-		case IO:
-			lista = recibir_paquete(conexion);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
-			break;
-		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
-		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
-	}
-}
 
 
 t_kernel iniciar_kernel(){
