@@ -146,6 +146,7 @@ void crear_proceso_init(char*archivo){
     log_info(logger_obligatorio,"## (<%d>) Pasa del estado NEW al estado READY",pcb->pid);
 
     sem_post(&sem_esperando_en_ready);
+    sem_post(&sem_listos_para_exec);
 }
 
 
@@ -239,7 +240,7 @@ void ready_process(){
         pthread_mutex_unlock(&mutex_cola_ready);
 
         sem_post(&sem_esperando_en_ready);
-
+        sem_post(&sem_listos_para_exec);
 
     }
 
@@ -248,12 +249,34 @@ void ready_process(){
 void exect_process(){
     while(1){
          sem_wait(&sem_esperando_en_ready);
+         sem_wait(&sem_listos_para_exec);
          sem_wait(&sem_cpu_libre);
+         
+         t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
+
+         t_cpu_k* cpu_libre=obtener_cpu_libre();
+         cpu_libre->ocupada=true;
+         cpu_libre->pid_actual=proceso_exect->pid;
+         
+
     }
    
 
 }
-    
+
+t_pcb* obtener_proceso_segunPlanificador(){
+    t_pcb* proceso_a_elegir;
+    if(strcmp(kernel_scheduler.algoritmo_planificador,"FIFO")==0){
+        proceso_a_elegir=buscar_primero_ready();
+    }
+    if(strcmp(kernel_scheduler.algoritmo_planificador,"RR")==0){
+        proceso_a_elegir=buscar_RR_ready();
+    }
+    if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0){
+        proceso_a_elegir=buscar_segunCMN_ready();
+    }
+    return proceso_a_elegir;
+}
     
 
 
