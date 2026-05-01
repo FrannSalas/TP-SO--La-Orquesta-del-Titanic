@@ -25,6 +25,8 @@ int main(int argc, char* argv[]) {
 
     iniciar_serv_cpu();
 
+    iniciar_serv_io();
+
     crear_proceso_init(argv[2]);
 
     iniciar_planificacion();
@@ -34,6 +36,31 @@ int main(int argc, char* argv[]) {
 
     return 0;
 }
+void iniciar_serv_io(){
+    int socket_io=iniciar_servidor(kernel_scheduler.puerto_io);
+
+    pthread_t hilo_io_acepct;
+    pthread_create(&hilo_io_acepct,NULL,(void*) aceptar_io,(void*) socket_io);
+    pthread_detach(&hilo_io_acepct);
+}
+void* aceptar_io(socket_io){
+
+    while(1){
+        t_io_k* io_a_conectada;
+        int conexion_io_n=esperar_cliente(socket_io,NULL,NULL);
+        int r =recibir_operacion(conexion_io_n);
+        io_a_conectada->tipo_io =recibir_string(conexion_io_n,logger);
+        io_a_conectada->conexion_io_k=conexion_io_n;
+
+        pthread_mutex_lock(&mutex_entrada_salida);
+        list_add(lista_entrada_salida,io_a_conectada);
+        pthread_mutex_unlock(&mutex_entrada_salida);
+
+    }
+
+}
+
+
 void iniciar_serv_cpu(){
     int socket_cpu=iniciar_servidor(kernel_scheduler.puerto_cpu);
 
@@ -110,9 +137,17 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 			list_iterate(lista, (void*) iterator);
 			break;    
         case SLEEP:
-			lista = recibir_paquete(conexion);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+            
+            t_io_k io = buscar_io_sleep();
+
+            int tiempo = recibir_entero(conexion);
+
+            t_paquete* paquete_sleep = crear_paquete_op(SLEEP);
+
+            agregar_entero_a_paquete();
+
+
+
 			break; 
         case STDIN:
 			lista = recibir_paquete(conexion);

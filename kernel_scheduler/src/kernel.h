@@ -28,6 +28,13 @@ typedef struct {
    uint32_t pid_actual;
    t_temporal t_iniciado;
 }t_cpu_k;
+typedef struct 
+{
+    int conexion_io_k;
+    char* tipo_io;
+}t_io_k;
+
+
 
 typedef struct {
     uint32_t pid;
@@ -39,7 +46,6 @@ typedef struct {
 int pid_generador=0;
 
 t_list* cola_new;
-t_list* cola_new_aux;
 t_list* cola_ready;
 t_list* cola_exec;
 t_list* cola_exit;
@@ -52,7 +58,6 @@ t_list* lista_entrada_salida;
 sem_t sem_listos_para_ready;
 sem_t sem_listos_para_exec;
 sem_t sem_listos_para_exit;
-sem_t sem_probador;
 sem_t sem_esperar_finalizacion_proceso;
 sem_t sem_hay_entrada_salida;
 sem_t sem_esperando_en_ready;
@@ -61,7 +66,6 @@ sem_t sem_procesos_en_new;
 
 pthread_mutex_t mutex_cola_new;
 pthread_mutex_t mutex_probador;
-pthread_mutex_t mutex_cola_new_aux;
 pthread_mutex_t mutex_cola_ready;
 pthread_mutex_t mutex_cola_exec;
 pthread_mutex_t mutex_cola_exit;
@@ -81,4 +85,10 @@ t_contexto_ejecucion iniciar_registro();
 t_kernel iniciar_kernel();
 void crear_proceso_init(char*archivo);
 int recibir_scheduler(int conexion);
+
+void iniciar_serv_io();
+
+void* aceptar_io(int socket_io);
+
+
 #endif
