@@ -21,6 +21,13 @@ typedef struct {
     bool queue_preemption;    
 }t_kernel;
 
+typedef struct {
+   int conexion_ks;
+   uint32_t id;
+   bool ocupada;
+   uint32_t pid_actual;
+   t_temporal t_iniciado;
+}t_cpu_k;
 
 typedef struct {
     uint32_t pid;
@@ -63,14 +70,6 @@ pthread_mutex_t mutex_entrada_salida;
 
 int conexion_memoria;
 
-typedef struct 
-{
-   int conexion_ks;
-   uint32_t id;
-   bool ocupada;
-   uint32_t pid_actual;
-   time_t t_iniciado;
-}t_cpu_k;
 
 t_list * lista_de_cpu;
 pthread_mutex_t mutex_cpu;

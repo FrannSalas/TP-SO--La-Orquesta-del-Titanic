@@ -51,7 +51,7 @@ void* aceptar_cpu(int sockete){
         cpu_conectada->id=id_cpu;
         cpu_conectada->ocupada=false;
         cpu_conectada->pid_actual=0;
-
+    
         pthread_mutex_lock(&mutex_cpu);
         list_add(lista_de_cpu,cpu_conectada);
         pthread_mutex_lock(&mutex_cpu);
@@ -76,18 +76,59 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
 		switch (codigo_operacion) {
-		case PROCES_CREATE:
+		case INIT_PROC:
 			char*  archivo;
             int prioridad;
 			break;
-		case IO:
+        case EXIT:
+			char*  archivo;
+            int prioridad;
+			break;
+        case MUTEX_CREATE:
 			lista = recibir_paquete(conexion);
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
 			break;
-		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
+        case MUTEX_LOCK:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+        case MUTEX_UNLOCK:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+        case MEM_ALLOC:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;     
+        case MEM_FREE:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;    
+        case SLEEP:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break; 
+        case STDIN:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+        case STDOUT:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+        case STDOUT:
+			lista = recibir_paquete(conexion);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
 		default:
 			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
 			break;
@@ -229,7 +270,7 @@ void ready_process(){
         sem_wait(&sem_procesos_en_new);
 
         pthread_mutex_locK(&mutex_cola_new);
-        t_pcb* pcb=list_remove(cola_new,0);
+        t_pcb* pcb=list_get(cola_new,0);
         pthread_mutex_unlocK(&mutex_cola_new);
 
         log_info(logger,"## %d Pasa del Estado New al estado Ready",pcb->pid);
@@ -253,11 +294,7 @@ void exect_process(){
          sem_wait(&sem_cpu_libre);
          
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
-
-         t_cpu_k* cpu_libre=obtener_cpu_libre();
-         cpu_libre->ocupada=true;
-         cpu_libre->pid_actual=proceso_exect->pid;
-         
+         ejecutar_proceso(proceso_exect);
 
     }
    
@@ -277,9 +314,47 @@ t_pcb* obtener_proceso_segunPlanificador(){
     }
     return proceso_a_elegir;
 }
-    
+
+t_pcb* buscar_primero_ready(){
+    pthread_mutex_lock(&mutex_cola_ready);
+    t_pcb* proceso_f=list_remove(cola_ready,0);
+    pthread_mutex_lock(&mutex_cola_ready);
+    return proceso_f;
+}
 
 
+t_cpu_k* obtener_cpu_libre(){
+    t_cpu_k* cpu;
+
+    bool cpu_l(t_cpu_k* c){
+        return c->ocupada==false;
+    }
+ 
+    pthread_mutex_lock(&mutex_cpu);
+    cpu = list_find(lista_de_cpu,cpu_l);
+
+    pthread_mutex_unlock(&mutex_cpu);
+    return cpu;
+}
+
+void ejecutar_proceso(t_pcb* proceso){
+
+        t_cpu_k* cpu_libre=obtener_cpu_libre();
+        cpu_libre->ocupada=true;
+        cpu_libre->pid_actual=proceso->pid;
+        cpu_libre->t_iniciado=temporal_create();
+        t_paquete* paquete=crear_paquete_op(EXEC);
+        agregar_entero_a_paquete(paquete,proceso->pid);
+        enviar_paquete(paquete,cpu_libre->conexion_ks);
+
+        eliminar_paquete(paquete);
+
+
+
+
+
+
+}
 
 
 
