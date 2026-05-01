@@ -40,6 +40,7 @@ typedef enum
 	FINALIZACION_DE_PROCESO,
 	LECTURA_DE_DATOS,
 	ESCRITURA_DE_DATOS,
+	RESPUESTA_LECTURA_DATOS,
 	SET,
 	SUM,
 	SUB,
@@ -114,6 +115,7 @@ void iterator(char* value);
 void crear_buffer(t_paquete* paquete);
 void* recibir_buffer(int*, int);
 
+t_list* recibir_paquete(int socket_cliente);
 int recibir_entero(int socket);
 t_list *recibir_string_2enteros(int socket);
 t_list *recibir_2enteros(int socket);
