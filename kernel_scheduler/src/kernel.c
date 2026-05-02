@@ -19,13 +19,13 @@ int main(int argc, char* argv[]) {
   
     pthread_t atiende_ios;
 
-    pthread_create(&atiende_ios, NULL, (void*) ejecutar_entrada_salida,NULL );
-    
-    pthread_detach(atiende_ios);
-
     iniciar_serv_cpu();
 
     iniciar_serv_io();
+
+    pthread_create(&atiende_ios, NULL, (void*) ejecutar_entrada_salida,NULL );
+    
+    pthread_detach(atiende_ios);
 
     crear_proceso_init(argv[2]);
 
@@ -36,6 +36,8 @@ int main(int argc, char* argv[]) {
 
     return 0;
 }
+//================================== SERVIDORES 
+
 void iniciar_serv_io(){
     int socket_io=iniciar_servidor(kernel_scheduler.puerto_io);
 
@@ -43,6 +45,7 @@ void iniciar_serv_io(){
     pthread_create(&hilo_io_acepct,NULL,(void*) aceptar_io,(void*) socket_io);
     pthread_detach(&hilo_io_acepct);
 }
+
 void* aceptar_io(socket_io){
 
     while(1){
@@ -60,7 +63,6 @@ void* aceptar_io(socket_io){
 
 }
 
-
 void iniciar_serv_cpu(){
     int socket_cpu=iniciar_servidor(kernel_scheduler.puerto_cpu);
 
@@ -68,6 +70,7 @@ void iniciar_serv_cpu(){
     pthread_create(&hilo_cpu_acepct,NULL,(void*) aceptar_cpu,(void*) socket_cpu);
     pthread_detach(&hilo_cpu_acepct);
 }
+
 void* aceptar_cpu(int sockete){
     while(1){
         int conexion_cpu_n=esperar_cliente(sockete,NULL,NULL);
@@ -95,6 +98,8 @@ void* aceptar_cpu(int sockete){
 
 }
 
+//====================Atender CPU=====
+
 int recibir_cpu_dispacht(void* arg){ //esto es el servidor
     
     t_cpu_k* cpu=(t_cpu *) arg;
@@ -106,10 +111,17 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 		case INIT_PROC:
 			char*  archivo;
             int prioridad;
+            t_list * archivo_prioridad= recibir_string_entero(conexion);
+            archivo=list_get(archivo_prioridad,0);
+            prioridad=list_get(archivo_prioridad,1);
+            t_pcb* proceso=crear_pcb(archivo,prioridad);
+            pthread_mutex_lock(&mutex_cola_new);
+            list_add(cola_new,proceso);    
+            pthread_mutex_unlock(&mutex_cola_new);
+            sem_post(&sem_procesos_en_new);
 			break;
         case EXIT:
-			char*  archivo;
-            int prioridad;
+			
 			break;
         case MUTEX_CREATE:
 			lista = recibir_paquete(conexion);
@@ -138,15 +150,27 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 			break;    
         case SLEEP:
             
-            t_io_k io = buscar_io_sleep();
+            pthread_mutex_lock(&mutex_cola_exec);
+            t_pcb* proceso_a_bloquear = list_remove(cola_exec,0);
+            pthread_mutex_unlock(&mutex_cola_exec);
+
+            
+            
+            t_io_k* io = buscar_io_sleep();
 
             int tiempo = recibir_entero(conexion);
+            proceso_a_bloquear->tiempo_b=temporal_create();
+            pthread_mutex_lock(&mutex_cola_block);
+            list_add(cola_block,proceso_a_bloquear);
+            pthread_mutex_unlock(&mutex_cola_block);
 
             t_paquete* paquete_sleep = crear_paquete_op(SLEEP);
 
-            agregar_entero_a_paquete();
+            agregar_entero_a_paquete(paquete_sleep,tiempo);
 
+            enviar_paquete(paquete_sleep,io->conexion_io_k);
 
+            eliminar_paquete(paquete_sleep);
 
 			break; 
         case STDIN:
@@ -172,6 +196,35 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 }
 
 
+// FUN AUx
+t_io_k* buscar_io_sleep(){
+
+    bool es_tipoSleep(t_io_k* io){
+
+        return strcmp(io->tipo_io,"SLEEP");
+    }
+    pthread_mutex_lock(&mutex_entrada_salida);
+    t_io_k* io_sle = list_find(lista_entrada_salida,es_tipoSleep);
+    pthread_mutex_lock(&mutex_entrada_salida);
+
+    return io_sle;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//====================INIT Procesos
 
 t_pcb* crear_pcb(char* archivo, uint prioridad){
    
@@ -192,7 +245,6 @@ t_pcb* crear_pcb(char* archivo, uint prioridad){
     return pcb;
 
 }
-
 
 t_contexto_ejecucion iniciar_registro(){
     t_contexto_ejecucion ce;
@@ -224,8 +276,6 @@ void crear_proceso_init(char*archivo){
     sem_post(&sem_esperando_en_ready);
     sem_post(&sem_listos_para_exec);
 }
-
-
 
 t_kernel iniciar_kernel(){
      t_kernel k;
@@ -270,12 +320,14 @@ t_kernel iniciar_kernel(){
     return k;
 }
 
+//==================PLANIFICADORES
 
 void iniciar_planificacion(){
     planificar_largo_plazo();
     planificar_mediano_plazo();// io bloqueante   mutex cola_block mutex  
     planificar_corto_plazo();
 }
+
 void planificar_largo_plazo(){
      pthread_t manejar_new;
 
@@ -289,11 +341,13 @@ void planificar_largo_plazo(){
      pthread_detach(manejar_exit);
 
 }
+
 void planificar_mediano_plazo(){
     pthread_t hilo_mediano_plazo;
     pthread_create(&hilo_mediano_plazo, NULL, (void *)block_process, NULL); //pid = 4 timer > kerne_scher.timesus Suspblock
     pthread_detach(hilo_mediano_plazo);
 }
+
 void planificar_corto_plazo(){
     pthread_t hilo_corto_plazo;
     pthread_create(&hilo_corto_plazo, NULL, (void *)exect_process, NULL);
@@ -304,9 +358,9 @@ void ready_process(){
     while(1){
         sem_wait(&sem_procesos_en_new);
 
-        pthread_mutex_locK(&mutex_cola_new);
-        t_pcb* pcb=list_get(cola_new,0);
-        pthread_mutex_unlocK(&mutex_cola_new);
+        pthread_mutex_lock(&mutex_cola_new);
+        t_pcb* pcb=list_remove(cola_new,0);
+        pthread_mutex_unlock(&mutex_cola_new);
 
         log_info(logger,"## %d Pasa del Estado New al estado Ready",pcb->pid);
 
@@ -354,9 +408,13 @@ t_pcb* buscar_primero_ready(){
     pthread_mutex_lock(&mutex_cola_ready);
     t_pcb* proceso_f=list_remove(cola_ready,0);
     pthread_mutex_lock(&mutex_cola_ready);
+
+    pthread_mutex_lock(&mutex_cola_exec);
+    list_add(cola_exec,proceso_f);
+    pthread_mutex_lock(&mutex_cola_exec);
+
     return proceso_f;
 }
-
 
 t_cpu_k* obtener_cpu_libre(){
     t_cpu_k* cpu;
@@ -373,7 +431,6 @@ t_cpu_k* obtener_cpu_libre(){
 }
 
 void ejecutar_proceso(t_pcb* proceso){
-
         t_cpu_k* cpu_libre=obtener_cpu_libre();
         cpu_libre->ocupada=true;
         cpu_libre->pid_actual=proceso->pid;
@@ -381,19 +438,26 @@ void ejecutar_proceso(t_pcb* proceso){
         t_paquete* paquete=crear_paquete_op(EXEC);
         agregar_entero_a_paquete(paquete,proceso->pid);
         enviar_paquete(paquete,cpu_libre->conexion_ks);
-
         eliminar_paquete(paquete);
-
-
-
-
-
-
 }
 
+void block_process(){
+    while(1){
+        for (int i = 0; i < list_size(cola_block); i++)
+        {
+            t_pcb* proceso =list_get(cola_block,i);
+            temporal_stop(proceso->tiempo_b);
+        
+            if( temporal_gettime(proceso->tiempo_b)>kernel_scheduler.suspension_timeout){
+                //PASA A SUPSblock
 
-
-
+            }
+            else{
+                temporal_resume(proceso->tiempo_b);
+            }
+        }
+    }
+}
 
 
 
