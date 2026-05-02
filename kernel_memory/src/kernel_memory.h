@@ -25,6 +25,13 @@ typedef struct {
         *puerto_scheduler;
 }t_kernel_memory;
 
+typedef struct
+{
+    int socket;
+    int tama_stk;
+}stk_estructura;
+
+
 t_kernel_memory iniciar_kernel_memory();
 
 int recibir_instrucciones_del_cpu(int conexion_cpu);
@@ -32,7 +39,7 @@ int recibir_instrucciones_de_la_stick(int conexion_memory_sticky);
 int recibir_instrucciones_del_planificador(int conexion_scheduler);
 
 
-
+void manejo_de_stick();
 
 
 

@@ -61,9 +61,6 @@ typedef enum
 	MOV_OUT,
 	MEM_ALLOC,
 	MEM_FREE,
-	SLEEP,
-	STDOUT,
-	STDIN,
 	INIT_PROC,
 	EXIT
 }op_code;
@@ -133,6 +130,8 @@ void liberar_ptr(void* v);
 t_list* recibir_4enteros(int socket);
 void liberar_conexion(int socket_cliente);
 t_instruccion* recibir_instruccion(int socket);
+void enviar_entero(int entero, int socket_cliente);
+int recibir_tamanio_stk(int socket);
 
 int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta);
 

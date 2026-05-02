@@ -118,6 +118,13 @@ void* recibir_buffer(int* size, int socket_cliente)
 
 	return buffer;
 }
+
+void enviar_entero(int entero, int socket_cliente)
+{
+	send(socket_cliente, &entero, sizeof(int), 0);
+
+}
+
 t_paquete* crear_paquete(void)
 {
 	t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -235,6 +242,14 @@ int recibir_entero(int socket)
     
     free(buffer);
     return entero;
+}
+int recibir_tamanio_stk(int socket)
+{
+
+    int *size = malloc(sizeof(int));
+	recv(socket, size, sizeof(int), MSG_WAITALL);
+    
+    return *size;
 }
 
 t_list *recibir_string_2enteros(int socket)

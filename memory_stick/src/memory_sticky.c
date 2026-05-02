@@ -1,0 +1,128 @@
+#include <utils/hello.h>
+#include <memory_sticky.h>
+
+
+t_memory_stc memory_stk;
+t_log* logger;
+t_config* config;
+char* tamanio_stk;
+
+int main(int argc, char* argv[]) {
+    saludar("memory_stick");
+    logger = iniciar_logger(MEMORY_STK);
+    config = iniciar_config(argv[1]);
+    tamanio_stk = argv[2];
+    memory_stk = iniciar_memory_stc();
+
+    // int socket_cpu = iniciar_servidor(memory_stk.puerto_cpu);
+    // int esperar_cpu = esperar_cliente(socket_cpu);
+    // int conexion_cpu = realizar_handshake(memory_stk.ip_cpu, memory_stk.puerto_cpu, "MEME_STICKY","CPU");
+
+    // int socket_memoria = iniciar_servidor(memory_stk.puerto_memoria);
+
+    printf("Puerto escucha <%d>", memory_stk.puerto_memoria);
+
+    int conexion_memoria = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria, "Memory_stick", "Kernel memory");
+
+    printf("El tamaño es: <%s>", tamanio_stk);
+
+    printf("El tamaño con atoi es: <%d>", atoi(tamanio_stk));
+
+    enviar_entero(atoi(tamanio_stk), conexion_memoria);
+
+    pthread_t atiende_cpu_stk, atiende_memoria_stk;
+
+    // pthread_create(&atiende_cpu_stk, NULL, (void*) recibir_sticky, (void*) socket_cpu);
+    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_sticky, (void*) conexion_memoria);
+    // pthread_detach(atiende_cpu_stk);
+    pthread_detach(atiende_memoria_stk);
+
+
+    return 0;
+}
+
+int recibir_sticky(int conexion){ //aca estuvo el zorro
+    t_list* lista;
+    while (1) {
+		int codigo_operacion = recibir_operacion(conexion);
+        int posicion;
+        int tamanio;
+		switch (codigo_operacion) {
+		case MENSAJE:
+			recibir_mensaje(conexion);
+			break;
+
+		case ESCRITURA_DE_DATOS:
+			lista = recibir_paquete(conexion);
+            posicion = list_get(lista, 0);
+            tamanio = list_get(lista, 1);
+            int dato = list_get(lista, 2);
+
+            log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+
+            escribir_datos(posicion, tamanio, dato);
+			
+			break;
+
+        case LECTURA_DE_DATOS:
+			lista = recibir_paquete(conexion);
+            posicion = list_get(lista, 0);
+            tamanio = list_get(lista, 1);
+
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+
+            void* dato_leido = leer_dato(posicion, tamanio);
+
+            t_paquete* el_paquete = crear_paquete_op(RESPUESTA_LECTURA_DATOS);
+            agregar_a_paquete(el_paquete, dato_leido, tamanio);
+            enviar_paquete(el_paquete, conexion);
+
+            eliminar_paquete(el_paquete);
+            free(dato_leido);//toda cosa creada debe ser eliminada :3
+			break;
+
+		case -1:
+			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			return EXIT_FAILURE;
+
+		default:
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			break;
+
+		}
+	}
+}
+
+//el indice (cual memory stick), la posicion inicial donde se guardaria , el dato y el tamaño del dato
+void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
+
+    memcpy(posicion, dato, tamanio_del_dato);
+    log_info(logger,"##Escritura de <%d> bytes", tamanio_del_dato);
+    
+}
+
+void* leer_dato(int posicion, int tamanio_de_lectura){
+    
+    void* dato = malloc(tamanio_de_lectura);
+
+    memcpy(dato, posicion, tamanio_de_lectura);
+    log_info(logger, "## Lectura de <%d> bytes", tamanio_de_lectura);
+    return dato;
+}
+
+
+    
+t_memory_stc iniciar_memory_stc(){
+   t_memory_stc mt;
+    
+    mt.memory_delay = config_get_string_value(config,"MEMORY_DELAY");
+    mt.puerto_cpu = config_get_string_value(config,"PUERTO_CPU");
+    mt.ip_cpu = config_get_string_value(config,"IP_CPU");
+    mt.ip_memoria = config_get_string_value(config, "IP_KERNEL_MEMORY");
+    mt.puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+
+    return mt;
+}
+

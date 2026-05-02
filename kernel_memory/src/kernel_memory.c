@@ -12,36 +12,40 @@
 
 t_config* config;
 t_log* logger;
+t_list* sticks;
+t_kernel_memory kernel_memory;
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
     logger=iniciar_logger(KERNEL_MEMORY);
     config=iniciar_config(argv[1]);
 
+    kernel_memory = iniciar_kernel_memory();
 
-    t_kernel_memory kernel_memory = iniciar_kernel_memory();
-     
-    int  socket_servidor_mem = iniciar_servidor(kernel_memory.puerto_escucha);
+    sticks = list_create();
 
-    int cliente_swap = esperar_cliente(socket_servidor_mem);
 
-    int conexion_swap=realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"Kernel_MEMORIA","SWAP");
+    // int conexion_swap=realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"Kernel_MEMORIA","SWAP");
 
-    int conexion_cpu = realizar_handshake(kernel_memory.ip_cpu,kernel_memory.puerto_cpu,"Kernel_MEMORIA","CPU");
+    // int conexion_cpu = realizar_handshake(kernel_memory.ip_cpu,kernel_memory.puerto_cpu,"Kernel_MEMORIA","CPU");
 
-    int conexion_memory_sticky = realizar_handshake(kernel_memory.ip_memory_stick,kernel_memory.puerto_swap,"Kernel_MEMORIA","MEMORY_STICK");
+    // int conexion_memory_sticky = realizar_handshake(kernel_memory.ip_memory_stick,kernel_memory.puerto_swap,"KERNEL_MEMORY","MEMORY_STICK");
 
-    int conexion_scheduler = realizar_handshake(kernel_memory.ip_scheduler, kernel_memory.puerto_scheduler, "Kernel_MEMORIA", "KERNEL_SCHEDULER");
+    // int conexion_scheduler = realizar_handshake(kernel_memory.ip_scheduler, kernel_memory.puerto_scheduler, "Kernel_MEMORIA", "KERNEL_SCHEDULER");
 
     pthread_t atiende_cpu, atiende_memory_stk, atiende_scheduler;
 
-    pthread_create(&atiende_cpu, NULL, (void*) recibir_instrucciones_del_cpu, (void*) conexion_cpu);
-    pthread_create(&atiende_memory_stk, NULL, (void*) recibir_instrucciones_de_la_stick, (void*) conexion_memory_sticky);
-    pthread_create(&atiende_scheduler, NULL, (void*) recibir_instrucciones_del_planificador, (void*) conexion_scheduler);
+    // pthread_create(&atiende_cpu, NULL, (void*) recibir_instrucciones_del_cpu, (void*) conexion_cpu);
 
-    pthread_detach(atiende_cpu);
-    pthread_detach(atiende_memory_stk);
-    pthread_detach(atiende_scheduler);
+    pthread_create(&atiende_memory_stk, NULL, (void*) manejo_de_stick, NULL);
+    int  socket_servidor_mem = iniciar_servidor(string_itoa(5000));
+    int cliente_swap = esperar_cliente(socket_servidor_mem);
+
+    // pthread_create(&atiende_scheduler, NULL, (void*) recibir_instrucciones_del_planificador, (void*) conexion_scheduler);
+
+    // pthread_detach(atiende_cpu);
+    // pthread_detach(atiende_memory_stk);
+    // pthread_detach(atiende_scheduler);
 
     return 0;
 }
@@ -49,7 +53,26 @@ int main(int argc, char* argv[]) {
 
 /*-----------------Funciones-------------------*/
 
+void manejo_de_stick(){
 
+    int socket_servidor_mem = iniciar_servidor(kernel_memory.puerto_memoria_sticky);
+
+    while(1){
+        int cliente_stk = esperar_cliente(socket_servidor_mem);
+        printf("Puerto escucha <%s>", kernel_memory.puerto_memoria_sticky);
+
+        int tamanio_memory_stick;
+        tamanio_memory_stick = recibir_tamanio_stk(cliente_stk);
+        printf("El tamanio del memory stick es: <%d>",tamanio_memory_stick);
+
+        stk_estructura sticky;
+        sticky.socket = cliente_stk;
+        sticky.tama_stk = tamanio_memory_stick;
+        list_add(sticks, &sticky);
+
+        log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", cliente_stk, tamanio_memory_stick);
+    }
+}
 
 int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 //Esto tiene que recibir instrucciones o lo que llegue del cpu
@@ -59,7 +82,6 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 //nos llega el paquete, tenemos el pid, buscar en el pcb 
 
 
-
     while (1) {
             int codigo_operacion = recibir_operacion(conexion_cpu);
             
@@ -67,16 +89,21 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
             case MENSAJE:
                 recibir_mensaje(conexion_cpu); //aca solo muestra el mensaje que recibe
                 break;
-            case CONTEXTO_EJECUCION:
-                int pid = recibir_entero(conexion_cpu);
 
+            // case CONTEXTO_EJECUCION:
+            //     int pid = recibir_entero(conexion_cpu);
+            //     t_list* lista;
                 
-                log_info(logger, "Me llegaron los siguientes valores:\n");
-                list_iterate(lista, (void*) iterator);
-                break;
+            //     log_info(logger, "Me llegaron los siguientes valores:\n");
+            //     list_iterate(lista, (void*) iterator);
+
+            //     free(lista);
+            //     break;
+
             case -1:
                 log_error(logger, "el cliente se desconecto. Terminando servidor");
                 return EXIT_FAILURE;
+
             default:
                 log_warning(logger,"Operacion desconocida. No quieras meter la pata");
                 break;
@@ -97,18 +124,22 @@ int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
 		case MENSAJE:
 			recibir_mensaje(conexion_memory_sticky);
 			break;
+
 		case PAQUETE:
 			lista = recibir_paquete(conexion_memory_sticky);
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
 			break;
-        case CONECTAR_STICK:
+
+        // case CONECTAR_STICK:
             //recibir tamaño del stick, y sumar a la memoria total
             //meter el hilo? para estar pendiente de si se conecta (crear un hilo interno para chequear? aca dentro?)
             //meter un while de tipo handshake todo el tiempo de ejecucion ? 
+
 		case -1:
 			log_error(logger, "el cliente se desconecto. Terminando servidor");
 			return EXIT_FAILURE;
+
 		default:
 			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
 			break;
@@ -123,7 +154,7 @@ int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recib
 
 //aca recibo syscall de que se genera un proceso
 // basicamente empiezo con la tabla
-list_find
+// list_find
     t_list* lista;
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion_scheduler);
