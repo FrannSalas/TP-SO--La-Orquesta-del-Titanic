@@ -441,16 +441,32 @@ void ejecutar_proceso(t_pcb* proceso){
         eliminar_paquete(paquete);
 }
 
+bool ordenar_segun_prioridad(t_pcb* p1,t_pcb* p2){
+            return p1->prioridad > p2->prioridad;
+}
+
 void block_process(){
     while(1){
+
+        pthread_mutex_lock(&mutex_cola_block);
+        list_sort(cola_block,ordenar_segun_prioridad);
+        pthread_mutex_unlock(&mutex_cola_block);
+        
         for (int i = 0; i < list_size(cola_block); i++)
         {
+             pthread_mutex_lock(&mutex_cola_block);
             t_pcb* proceso =list_get(cola_block,i);
+            pthread_mutex_unlock(&mutex_cola_block);
+
             temporal_stop(proceso->tiempo_b);
         
             if( temporal_gettime(proceso->tiempo_b)>kernel_scheduler.suspension_timeout){
                 //PASA A SUPSblock
-
+                t_paquete* pasar_sus=crear_paquete_op(SUSPECION_DE_PROCESO);
+                agregar_entero_a_paquete(pasar_sus,proceso->pid);
+                enviar_paquete(pasar_sus,conexion_memoria);
+                eliminar_paquete(pasar_sus);
+                
             }
             else{
                 temporal_resume(proceso->tiempo_b);
