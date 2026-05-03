@@ -154,16 +154,17 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             t_pcb* proceso_a_bloquear = list_remove(cola_exec,0);
             pthread_mutex_unlock(&mutex_cola_exec);
 
+            log_info(logger_obligatorio,"## %d - Solicitó syscall: SLEEP",proceso_a_bloquear->pid);
             
-            
-            t_io_k* io = buscar_io_sleep();
+            t_io_k* io = buscar_io_tipo("SLEEP");
 
             int tiempo = recibir_entero(conexion);
+            
             proceso_a_bloquear->tiempo_b=temporal_create();
             pthread_mutex_lock(&mutex_cola_block);
             list_add(cola_block,proceso_a_bloquear);
             pthread_mutex_unlock(&mutex_cola_block);
-
+            log_info(logger_obligatorio,"## (<%d>) Pasa del estado EXECT al estado BLOCK",proceso_a_bloquear->pid);
             t_paquete* paquete_sleep = crear_paquete_op(SLEEP);
 
             agregar_entero_a_paquete(paquete_sleep,tiempo);
@@ -174,19 +175,65 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 
 			break; 
         case STDIN:
-			lista = recibir_paquete(conexion);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+
+			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
+            
+            uint8_t tam_leer=list_get(tam_leer_y_dr_log,0);
+            uint8_t dr_log=list_get(tam_leer_y_dr_log,1);
+            ///PROCESO DE EXECT TO BOLOCK
+            pthread_mutex_lock(&mutex_cola_exec);
+            t_pcb* proceso_a_bloquear = list_remove(cola_exec,0);
+            pthread_mutex_unlock(&mutex_cola_exec);
+
+            log_info(logger_obligatorio,"## %d - Solicitó syscall: STDIN",proceso_a_bloquear->pid);
+
+            proceso_a_bloquear->tiempo_b=temporal_create();
+            pthread_mutex_lock(&mutex_cola_block);
+            list_add(cola_block,proceso_a_bloquear);
+            pthread_mutex_unlock(&mutex_cola_block);
+            
+            log_info(logger_obligatorio,"## (<%d>) Pasa del estado EXECT al estado BLOCK",proceso_a_bloquear->pid);
+            
+            //GESTION IO
+            t_io_k* io = buscar_io("STDIN");
+
+            t_paquete* paquete_io = crear_paquete_op(STDIN);
+  
+            agregar_enterou8_a_paquete(paquete_io,dr_log);
+            agregar_enterou8_a_paquete(paquete_io,tam_leer);
+            enviar_paquete(paquete_io,io->conexion_io_k);
+            eliminar_paquete(paquete_io);
+
 			break;
         case STDOUT:
-			lista = recibir_paquete(conexion);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
-			break;
-        case STDOUT:
-			lista = recibir_paquete(conexion);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
+            
+            uint8_t tam_leer=list_get(tam_leer_y_dr_log,0);
+            uint8_t dr_log=list_get(tam_leer_y_dr_log,1);
+            ///PROCESO DE EXECT TO BOLOCK
+            pthread_mutex_lock(&mutex_cola_exec);
+            t_pcb* proceso_a_bloquear = list_remove(cola_exec,0);
+            pthread_mutex_unlock(&mutex_cola_exec);
+
+            log_info(logger_obligatorio,"## %d - Solicitó syscall: STDIN",proceso_a_bloquear->pid);
+
+            proceso_a_bloquear->tiempo_b=temporal_create();
+            pthread_mutex_lock(&mutex_cola_block);
+            list_add(cola_block,proceso_a_bloquear);
+            pthread_mutex_unlock(&mutex_cola_block);
+            
+            log_info(logger_obligatorio,"## (<%d>) Pasa del estado EXECT al estado BLOCK",proceso_a_bloquear->pid);
+  
+            //GESTION IO
+            t_io_k* io = buscar_io("STDOUT");
+
+            t_paquete* paquete_io = crear_paquete_op(STDOUT);
+  
+            agregar_entero_a_paquete(paquete_io,dr_log);
+            agregar_enterou8_a_paquete(paquete_io,tam_leer);
+            enviar_paquete(paquete_io,io->conexion_io_k);
+            eliminar_paquete(paquete_io);
+
 			break;
 		default:
 			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
@@ -197,17 +244,19 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 
 
 // FUN AUx
-t_io_k* buscar_io_sleep(){
+t_io_k* buscar_io(char* tipo){
 
-    bool es_tipoSleep(t_io_k* io){
+    bool es_tipo_x(t_io_k* io){
 
-        return strcmp(io->tipo_io,"SLEEP");
+        return strcmp(io->tipo_io,tipo);
     }
+
+
     pthread_mutex_lock(&mutex_entrada_salida);
-    t_io_k* io_sle = list_find(lista_entrada_salida,es_tipoSleep);
+    t_io_k* io_tipo = list_find(lista_entrada_salida,es_tipo_x);
     pthread_mutex_lock(&mutex_entrada_salida);
 
-    return io_sle;
+    return io_tipo;
 }
 
 
@@ -315,7 +364,6 @@ t_kernel iniciar_kernel(){
     sem_init(&sem_hay_entrada_salida, 0, 0);
     sem_init(&sem_esperando_en_ready, 0, 0);
     sem_init(&sem_termina_kernel, 0, 0);
-    sem_init(&sem_probador, 0, 0);
     
     return k;
 }
