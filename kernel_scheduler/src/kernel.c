@@ -18,8 +18,11 @@ int main(int argc, char* argv[]) {
     //int cliente_io=esperar_cliente(socket_servidor_ios);
 
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
+ 
     
-    int cliente_cpu=esperar_cliente(socket_servidor_cpu);
+
+
+|   int cliente_cpu=esperar_cliente(socket_servidor_cpu);
 
     int conexion_cpu=realizar_handshake(kernel_scheduler.ip_cpu,kernel_scheduler.puerto_cpu,"KERNEL PLANIF","CPU");
 
@@ -27,8 +30,8 @@ int main(int argc, char* argv[]) {
   
     pthread_t atiende_cpu_scheduler_ios, atiende_cpu_scheduler_cpu;
 
-    pthread_create(&atiende_cpu_scheduler_ios, NULL, (void*) recibir_scheduler, (void*) socket_servidor_ios);
-    pthread_create(&atiende_cpu_scheduler_cpu, NULL, (void*) recibir_scheduler, (void*) socket_servidor_cpu);
+    pthread_create(&atiende_cpu_scheduler_ios, NULL, (void*) ejecutar_ios ,(void*) socket_servidor_ios);
+    pthread_create(&atiende_cpu_scheduler_cpu, NULL, (void*) recibir_cpu_dispatch, (void*) socket_servidor_cpu);
     pthread_detach(atiende_cpu_scheduler_ios);
     pthread_detach(atiende_cpu_scheduler_cpu);
 
@@ -36,7 +39,7 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
-int recibir_scheduler(int conexion){ //esto es el servidor
+int ejecutar_ios(int conexion){ //esto es el servidor
     t_list* lista;
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
