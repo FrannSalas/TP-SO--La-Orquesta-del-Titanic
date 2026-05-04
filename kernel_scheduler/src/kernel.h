@@ -43,6 +43,7 @@ typedef struct {
     char*archivo;
     uint prioridad;
     t_temporal tiempo_block;
+    int dir_log;
 }t_pcb;
 int pid_generador=0;
 

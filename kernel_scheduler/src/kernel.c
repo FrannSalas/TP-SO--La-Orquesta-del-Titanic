@@ -194,6 +194,7 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             
             uint8_t dr_log=list_get(tam_leer_y_dr_log,1);
             
+
             ///PROCESO DE EXECT TO BOLOCK
             bool buscar_pcb_x_pid(t_pcb* p1){
                 return p1->pid==pid_ejecutando;
@@ -205,9 +206,9 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             
             pthread_mutex_unlock(&mutex_cola_exec);
 
+            proceso_a_bloquear->dir_log=dr_log;
+
             cpu->ocupada=false;
-            
-            cpu->pid_actual=null;
             
             cpu->t_iniciado=0;
 
@@ -225,14 +226,13 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             
             log_info(logger_obligatorio,"## (<%d>) Pasa del estado EXECT al estado BLOCK",pid_ejecutando);
 
-            pid_ejecutando=nullptr;
-            
+         
             //GESTION IO
             t_io_k* io = buscar_io("STDIN");
 
             t_paquete* paquete_io = crear_paquete_op(STDIN);
   
-            agregar_enterou8_a_paquete(paquete_io,dr_log);
+            agregar_entero_a_paquete(paquete_io,pid_ejecutando);
             
             agregar_enterou8_a_paquete(paquete_io,tam_leer);
             
@@ -240,36 +240,72 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             
             eliminar_paquete(paquete_io);
 
-            
 			break;
         case STDOUT:
 			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
             
-            uint8_t tam_leer=list_get(tam_leer_y_dr_log,0);
-            uint8_t dr_log=list_get(tam_leer_y_dr_log,1);
+            uint8_t tam_leer=list_get(tam_leer_y_dr_log,1);
+            uint8_t dr_log=list_get(tam_leer_y_dr_log,0);
             ///PROCESO DE EXECT TO BOLOCK
+
+
+            //BUSCA el procseso a parti de la cpu
+
+            bool buscar_pcb_x_pid(t_pcb* p1){
+                return p1->pid==pid_ejecutando;
+            }
+            
             pthread_mutex_lock(&mutex_cola_exec);
-            t_pcb* proceso_a_bloquear = list_remove(cola_exec,0);
+            t_pcb* proceso_a_bloquear = list_remove_by_condition(cola_exec,buscar_pcb_x_pid);
             pthread_mutex_unlock(&mutex_cola_exec);
 
-            log_info(logger_obligatorio,"## %d - Solicitó syscall: STDIN",proceso_a_bloquear->pid);
+            log_info(logger_obligatorio,"## %d - Solicitó syscall: STDIN",pid_ejecutando);
 
             proceso_a_bloquear->tiempo_b=temporal_create();
             pthread_mutex_lock(&mutex_cola_block);
             list_add(cola_block,proceso_a_bloquear);
             pthread_mutex_unlock(&mutex_cola_block);
             
+            
+
             log_info(logger_obligatorio,"## (<%d>) Pasa del estado EXECT al estado BLOCK",proceso_a_bloquear->pid);
-  
+            
+            
+            //
+
+            t_paquete* paquete_mem=crear_paquete_op(READ_MEM);
+
+            agregar_entero_a_paquete( paquete_mem,proceso_a_bloquear->pid);
+            
+            agregar_enterou8_a_paquete(paquete_mem,dr_log);
+
+            agregar_enterou8_a_paquete(paquete_mem,tam_leer);
+
+            enviar_paquete(paquete_mem,conexion_memoria);
+
+            eliminar_paquete(paquete_mem);
+
+            int r =recibir_operacion(conexion_memoria);
+
+            uint dir_l=recibir_entero(conexion_memoria);
+            
             //GESTION IO
+            
+            
             t_io_k* io = buscar_io("STDOUT");
 
             t_paquete* paquete_io = crear_paquete_op(STDOUT);
   
-            agregar_entero_a_paquete(paquete_io,dr_log);
+            agregar_entero_a_paquete(paquete_io,pid_ejecutando);
             agregar_enterou8_a_paquete(paquete_io,tam_leer);
+            agregar_enterou8_a_paquete(paquete_io,dir_l);
             enviar_paquete(paquete_io,io->conexion_io_k);
-            eliminar_paquete(paquete_io);
+            eliminar_paquete(paquete_io);   
+            cpu->ocupada=false;
+                        
+            cpu->t_iniciado=0;
+            
+            sem_post(&sem_cpu_libre);
 
 			break;
 		default:
