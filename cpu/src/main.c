@@ -107,9 +107,7 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
             case MENSAJE:
                 recibir_mensaje(SOCKET_CLIENTE_KERNEL_INTERRUPT);
                 break;
-
             case FIN_QUANTUM:
-
 			    //LOGGER OBLIGATORIO
                 log_info(logger_oblig,"## Interrupción recibida");
 
@@ -206,7 +204,7 @@ op_code decode(char* nombre_instruccion) {
         return INIT_PROC;
     } else if (strcmp(nombre_instruccion, "EXIT") == 0) {
         return EXIT;
-    }
+    } 
     return -1;
 }
 
@@ -329,7 +327,7 @@ void execute(op_code instruccion_nombre, t_instruccion* instruccion){
         ejecutar_STDOUT(instruccion->parametros2, instruccion->parametros3);
 		break;
     
-    case STDIN
+    case STDIN:
         //LOGGER OBLIGATORIO
         log_info(logger_obligatorio, "## PID: <%d> - Ejecutando: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_STDIN(instruccion->parametros2, instruccion->parametros3);
@@ -351,4 +349,84 @@ void execute(op_code instruccion_nombre, t_instruccion* instruccion){
 		log_info(logger, "Instrucción desconocida\n");
 		break;
 	}
+}
+
+uint32_t obtener_valor_registro (char* parametro) {
+    uint32_t valor_registro;
+    if (strcmp(parametro, "AX") == 0) {
+        valor_registro = contexto_ejecutando->ax;
+    } else if (strcmp(parametro, "BX") == 0) {
+        valor_registro = contexto_ejecutando->bx;
+    } else if (strcmp(parametro, "CX") == 0) {
+        valor_registro = contexto_ejecutando->cx;
+    } else if (strcmp(parametro, "DX") == 0) {
+        valor_registro = contexto_ejecutando->dx;
+    } else if (strcmp(parametro, "EAX") == 0) {
+        valor_registro = contexto_ejecutando->eax;
+    } else if (strcmp(parametro, "EBX") == 0) {
+        valor_registro = contexto_ejecutando->ebx;
+    } else if (strcmp(parametro, "ECX") == 0) {
+        valor_registro = contexto_ejecutando->ecx;
+    } else if (strcmp(parametro, "EDX") == 0) {
+        valor_registro = contexto_ejecutando->edx;
+    } else {
+        printf("Registro desconocido: %s\n", parametro);
+        return 0;
+    } 
+    return valor_registro;
+}
+
+void setear_registro (char* registro, uint32_t valor) {
+    if (strcmp(registro, "AX") == 0) {
+        contexto_ejecutando->ax = (uint8_t) valor;
+    } else if (strcmp(parametro, "BX") == 0) {
+        contexto_ejecutando->bx = (uint8_t) valor;
+    } else if (strcmp(parametro, "CX") == 0) {
+        contexto_ejecutando->cx = (uint8_t) valor;
+    } else if (strcmp(parametro, "DX") == 0) {
+        contexto_ejecutando->dx = (uint8_t) valor;
+    } else if (strcmp(parametro, "EAX") == 0) {
+        contexto_ejecutando->eax = valor;
+    } else if (strcmp(parametro, "EBX") == 0) {
+        contexto_ejecutando->ebx = valor;
+    } else if (strcmp(parametro, "ECX") == 0) {
+        contexto_ejecutando->ecx = valor;
+    } else if (strcmp(parametro, "EDX") == 0) {
+        contexto_ejecutando->edx = valor;
+    } else {
+        printf("Registro desconocido: %s\n", registro);
+        return 0;
+    } 
+}
+
+void ejecutar_SET (char* parametro1, char* parametro2) { // hecho
+    uint32_t valor = atoi(parametro2);
+    setear_registro(parametro1, valor);
+    if (strcpm (parametro1, "PC") == 0) {
+        contexto_ejecutando->pc = atoi(parametro2);
+    } else {
+        printf("Registro desconocido: %s\n", parametro2);
+    }
+}
+void ejecutar_SUM(char* reg_destino, char* reg_origen) { // hecho
+    uint32_t valor_origen = obtener_valor_registro (reg_origen);
+    uint32_t valor_destino = obtener_valor_registro (reg_destino);
+    setear_registro (reg_destino, valor_origen + valor_destino);
+}
+
+void ejecutar_SUB (char* reg_destino, char* reg_origen) { // hecho
+    uint32_t valor_origen = obtener_valor_registro (reg_origen);
+    uint32_t valor_destino = obtener_valor_registro (reg_destino);
+    setear_registro (reg_destino, valor_destino - valor_origen);
+}
+
+void ejecutar_JNZ (char* registro, char* instruccion) { // hecho
+    uint32_t reg_valor = obtener_valor_registro (registro);
+    if (reg_valor != 0) {
+        contexto_ejecutando->pc = atoi(instruccion);
+    }
+}
+
+void ejecutar_NOOP () { // hecho
+    // no hace nada
 }
