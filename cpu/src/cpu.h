@@ -13,10 +13,10 @@ t_log* logger;
 t_config* config;
 
 typedef struct {   // REGISTRO DE CPU
-   uint32_t PC;
-   uint8_t AX, BX, CX, DX;
-   uint32_t EAX, EBX, ECX, EDX;
-   uint32_t SI, DI;
+   uint32_t pc;
+   uint8_t ax, bx, cx, dx;
+   uint32_t eax, ebx, ecx, edx;
+   uint32_t si, di;
 }t_registros;
 
 typedef struct {
@@ -47,15 +47,5 @@ void checkInturrupt();
 void ejecutar_ciclo_instruccion();
 
 t_contexto_ejecucion* contexto_ejecutando;
-
-
-
-
-
-
-
-
-
-
 
 #endif
