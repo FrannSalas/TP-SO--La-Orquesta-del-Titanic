@@ -17,15 +17,10 @@ int main(int argc, char* argv[]) {
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
     conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
   
-    pthread_t atiende_ios;
 
     iniciar_serv_cpu();
 
     iniciar_serv_io();
-
-    pthread_create(&atiende_ios, NULL, (void*) ejecutar_entrada_salida,NULL );
-    
-    pthread_detach(atiende_ios);
 
     crear_proceso_init(argv[2]);
 
@@ -59,6 +54,12 @@ void* aceptar_io(socket_io){
         list_add(lista_entrada_salida,io_a_conectada);
         pthread_mutex_unlock(&mutex_entrada_salida);
 
+
+         pthread_t atiende_ios;
+    
+        pthread_create(&atiende_ios, NULL, (void*) ejecutar_entrada_salida,(void* ) io_a_conectada );
+    
+        pthread_detach(atiende_ios);
     }
 
 }
@@ -178,6 +179,8 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             pid_ejecutando=nullptr;
 
             t_paquete* paquete_sleep = crear_paquete_op(SLEEP);
+            
+            agregar_entero_a_paquete(paquete_sleep,pid_ejecutando);
 
             agregar_entero_a_paquete(paquete_sleep,tiempo);
 
@@ -297,7 +300,6 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             t_paquete* paquete_io = crear_paquete_op(STDOUT);
   
             agregar_entero_a_paquete(paquete_io,pid_ejecutando);
-            agregar_enterou8_a_paquete(paquete_io,tam_leer);
             agregar_enterou8_a_paquete(paquete_io,dir_l);
             enviar_paquete(paquete_io,io->conexion_io_k);
             eliminar_paquete(paquete_io);   
@@ -419,7 +421,7 @@ t_kernel iniciar_kernel(){
     ////////
 
     cola_new=list_create();
-    cola_new_aux=list_create();
+   
     cola_ready=list_create();
     cola_exec=list_create();
     cola_exit=list_create();
@@ -442,6 +444,25 @@ t_kernel iniciar_kernel(){
 }
 
 //==================PLANIFICADORES
+
+void* ejecutar_entrada_salida(void* arg){
+    t_io_k* io=(t_io_k*)arg;
+    int conexion_io = io->conexion_io_k;
+    while (1)
+    {   int operacion=recibir_operacion(conexion_io);
+        switch (operacion)
+        {
+        case FIN_IO_SLEEP:
+            /* code */
+            break;
+        
+        default:
+            break;
+        }
+    }
+    
+}
+
 
 void iniciar_planificacion(){
     planificar_largo_plazo();
@@ -467,6 +488,9 @@ void planificar_mediano_plazo(){
     pthread_t hilo_mediano_plazo;
     pthread_create(&hilo_mediano_plazo, NULL, (void *)block_process, NULL); //pid = 4 timer > kerne_scher.timesus Suspblock
     pthread_detach(hilo_mediano_plazo);
+     pthread_t hilo_mediano_plazo_sus;
+    pthread_create(&hilo_mediano_plazo_sus, NULL, (void *)suspReady, NULL); //pid = 4 timer > kerne_scher.timesus Suspblock
+    pthread_detach(hilo_mediano_plazo_sus);
 }
 
 void planificar_corto_plazo(){
@@ -596,7 +620,9 @@ void block_process(){
     }
 }
 
+void suspReady(){
 
+}
 
 
 

@@ -53,7 +53,9 @@ int exect_request_kernel_sch(int conexion){
                 
                 log_info(logger,"## PID : <%d> - Fin de IO",pid);
 
-                t_paquete fin_io = crear_paquete_op(FIN_IO);
+                t_paquete fin_io = crear_paquete_op(FIN_IO_SLEEP);
+                
+                agregar_entero_a_paquete(fin_io,pid);
                 
                 enviar_paquete(fin_io,conexion);
                 
@@ -86,6 +88,8 @@ int exect_request_kernel_sch(int conexion){
 
             t_paquete* fin_io = crear_paquete_op(FIN_IO);
 
+            agregar_entero_a_paquete(fin_io,pid);
+
             agregar_a_paquete(fin_io,teclado_recortado_o_llenado,tamanio); // Ks read_mem => write_mem
 
             enviar_paquete(fin_io,conexion);
@@ -101,24 +105,31 @@ int exect_request_kernel_sch(int conexion){
             break;
         case STDOUT:
             
-            t_list* imprimir_pid= recibir_string_entero(conexion);
+            t_list* imprimir_pid= recibir_2enteros(conexion);
 
-            char* cadena_aImprimir = list_get(imprimir_pid,0);
+            uint32_t pid = list_get(imprimir_pid,0);
+            
+            int cadena_aImprimir = list_get(imprimir_pid,1);
                 //HOLA
-            uint32_t pid = list_get(imprimir_pid,1);
+            
 
             list_destroy(imprimir_pid);
 
             log_info(logger,"## PID : <%d> - Inicio de IO",pid);            
 
-            log_info(logger,"## PID: <%d> - <%s>",pid,cadena_aImprimir);
+            log_info(logger,"## PID: <%d> - <%d>",pid,cadena_aImprimir);
 
-            printf("%s",cadena_aImprimir);
+            printf("%d",cadena_aImprimir);
+
 
             fflush(stdout);
 
-            free(cadena_aImprimir);
+            t_paquete* fin_io= crear_paquete_op(FIN_IO_STDOUT);
 
+            agregar_entero_a_paquete(fin_io,pid);
+
+            enviar_paquete(fin_io,conexion);
+            eliminar_paquete(fin_io);
             log_info(logger,"## PID : <%d> - Fin de IO",pid);
             
             break;
