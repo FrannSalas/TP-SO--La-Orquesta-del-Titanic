@@ -57,11 +57,11 @@ int recibir_instrucciones_del_planificador(int conexion_scheduler);
 
 
 void manejo_de_stick();
-int buscar_mayor_espacio(int tamanio, t_list* lista_tamanios);
-int buscar_menor_espacio(int tamanio, t_list* lista_tamanios);
-int buscar_espacio(int tamanio);
+estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios);
+estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios);
+estructura_tamanios* buscar_espacio(int tamanio);
 void* recibir_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir);
-
+void toca_escribir(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes);
 
 
 
