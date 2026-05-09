@@ -6,7 +6,7 @@ t_memory_stc memory_stk;
 t_log* logger;
 t_config* config;
 char* tamanio_stk;
-
+//falta chequear el como alojar los procesos acá al final
 int main(int argc, char* argv[]) {
     saludar("memory_stick");
     logger = iniciar_logger(MEMORY_STK);

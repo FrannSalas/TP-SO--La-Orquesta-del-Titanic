@@ -31,6 +31,23 @@ typedef struct
     int tama_stk;
 }stk_estructura;
 
+typedef struct{
+    int pid_proceso;
+    t_list* segmentosss; 
+}estructura_del_proceso;
+
+typedef struct{
+    int id_segmento;
+    int base_direccion;
+    int tamanio_segmento;
+
+}estructura_del_segmento;
+
+typedef struct{
+    int direccion_memoria_disp;
+    int tamanio_espacio_disp;
+}estructura_tamanios;
+
 
 t_kernel_memory iniciar_kernel_memory();
 
@@ -40,8 +57,10 @@ int recibir_instrucciones_del_planificador(int conexion_scheduler);
 
 
 void manejo_de_stick();
-
-
+int buscar_mayor_espacio(int tamanio, t_list* lista_tamanios);
+int buscar_menor_espacio(int tamanio, t_list* lista_tamanios);
+int buscar_espacio(int tamanio);
+void* recibir_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir);
 
 
 
