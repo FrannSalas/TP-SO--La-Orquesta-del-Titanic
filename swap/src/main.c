@@ -60,7 +60,7 @@ int main(int argc, char* argv[]) {
             
             enviar_paquete( p, conexion_kernel_memory);
             
-            eliminar_paquete( p);
+            eliminar_paquete( p)43;
             
             free(buffer);
             break;
