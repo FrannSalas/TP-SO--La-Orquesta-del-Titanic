@@ -86,7 +86,7 @@ int crear_dirs_recursivo(char* path){
 
     if (stat(dir_solo,&st)==-1)
     {
-        if(crear_dir(dir_solo)==-1){
+        if(crear_dirs_recursivo(dir_solo)==-1){
             free(dir_solo);
             return -1;
         }
@@ -101,7 +101,7 @@ int crear_dirs_recursivo(char* path){
 
 int open_file(char* rt_completa,int tamanio){
 
-    char*dir_solo=dirname(strdup(rt_completa));
+    char*dir_solo=dirname(rt_completa);
 
     if(crear_dirs_recursivo(dir_solo)==-1){
         return -1;

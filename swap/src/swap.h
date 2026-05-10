@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/types.h>
+#include <libgen.h>
 typedef struct {
    char*swap_file_path,*ip_kernel_memory,*puerto_kernel_memory;
    int block_size,swap_file_size;
