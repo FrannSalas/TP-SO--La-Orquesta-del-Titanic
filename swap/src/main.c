@@ -31,11 +31,11 @@ int main(int argc, char* argv[]) {
         switch (op)
         {
         case READ_BLOCK:
-            uint32_t bloque = recibir_entero(conexion_kernel_memory);
+            uint32_t bloque_r = recibir_entero(conexion_kernel_memory);
 
             void* buffer = malloc(swapy.block_size);
             
-            pread(file,buffer,swapy.block_size,bloque*swapy.block_size);
+            pread(file,buffer,swapy.block_size,bloque_r*swapy.block_size);
 
             t_paquete* p = crear_paquete_op(FIN_READ_BLOCK);
 
@@ -56,11 +56,11 @@ int main(int argc, char* argv[]) {
 
             pwrite(file,data,swapy.block_size,bloque*swapy.block_size);
 
-            t_paquete* p = crear_paquete_op(OK);
+            t_paquete* p_ = crear_paquete_op(OK);
             
-            enviar_paquete( p, conexion_kernel_memory);
+            enviar_paquete( p_, conexion_kernel_memory);
             
-            eliminar_paquete( p);
+            eliminar_paquete( p_);
             
             free(buffer);
             break;
@@ -80,11 +80,11 @@ int main(int argc, char* argv[]) {
 
 int crear_dirs_recursivo(char* path){
 
-    char*dir_solo=dirname(strdup(path));
+    char*dir_solo=dirname(path);
 
     struct stat st;
 
-    if (stat(dir,&st)==-1)
+    if (stat(dir_solo,&st)==-1)
     {
         if(crear_dir(dir_solo)==-1){
             free(dir_solo);
@@ -117,17 +117,6 @@ int open_file(char* rt_completa,int tamanio){
 }
 
 
-void* iniciar_archivo(int tamanio,char* dir){
-    
-    FILE* arch=fopen(dir,"a+");
-
-    int fildes=fileno(arch);
-
-    ftruncate(fildes,tamanio);
-
-    fclose(arch);
-
-}
 
  t_swap iniciar_swap(){
     t_swap s;
