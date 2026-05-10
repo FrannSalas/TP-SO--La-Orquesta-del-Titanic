@@ -12,6 +12,14 @@ typedef struct {
    char*swap_file_path,*ip_kernel_memory,*puerto_kernel_memory;
    int block_size,swap_file_size;
 }t_swap;
+typedef enum
+{
+   WRITE_BLOCK,
+   READ_BLOCK
+} poner_enUtils;
+void* iniciar_archivo(int tam ,char* dir);
+void crear_dirs();
+void crear_dir(char * path);
 
 t_swap iniciar_swap();
 
