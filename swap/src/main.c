@@ -16,15 +16,15 @@ int main(int argc, char* argv[]) {
 
     t_paquete* paquete=crear_paquete_op(SWAP);
 
-    agregar_entero_a_paquete(conexion_kernel_memory,swapy.block_size);
+    agregar_entero_a_paquete(paquete,swapy.block_size);
 
-    agregar_entero_a_paquete(conexion_kernel_memory,swapy.swap_file_size);
+    agregar_entero_a_paquete(paquete,swapy.swap_file_size);
 
     enviar_paquete(paquete,conexion_kernel_memory);
 
     eliminar_paquete(paquete);
 
-    crear_dirs();
+   int file = open_file(swapy.swap_file_path,swapy.swap_file_size);
 
     while(1){
         int op = recibir_operacion(conexion_kernel_memory);
@@ -34,16 +34,35 @@ int main(int argc, char* argv[]) {
             uint32_t bloque = recibir_entero(conexion_kernel_memory);
 
             void* buffer = malloc(swapy.block_size);
+            
+            pread(file,buffer,swapy.block_size,bloque*swapy.block_size);
 
+            t_paquete* p = crear_paquete_op(FIN_READ_BLOCK);
 
-            pread()
+            agregar_a_paquete(p,buffer,swapy.block_size);
+
+            enviar_paquete(p,conexion_kernel_memory);
+
+            eliminar_paquete(p);
 
             break;
         case WRITE_BLOCK:
 
             uint32_t bloque = recibir_entero(conexion_kernel_memory);
 
+            int data_size;
 
+            void*data = recibir_buffer(&data_size,conexion_kernel_memory);
+
+            pwrite(file,data,swapy.block_size,bloque*swapy.block_size);
+
+            t_paquete* p = crear_paquete_op(OK);
+            
+            enviar_paquete( p, conexion_kernel_memory);
+            
+            eliminar_paquete( p);
+            
+            free(buffer);
             break;
         
         default:
@@ -54,28 +73,49 @@ int main(int argc, char* argv[]) {
     }
 
 
-
+     close(file);
     return 0;
 }
 
-void crear_dir(char* path) {
 
-    if(mkdir(path,0755)&& errno!=EEXIST){
-        perror("): Este perrro culon no anduvo XD");
-        exit(0);
+int crear_dirs_recursivo(char* path){
+
+    char*dir_solo=dirname(strdup(path));
+
+    struct stat st;
+
+    if (stat(dir,&st)==-1)
+    {
+        if(crear_dir(dir_solo)==-1){
+            free(dir_solo);
+            return -1;
+        }
+        if(mkdir(dir_solo,0755)==-1 &&errno!=EEXIST){
+            free(dir_solo);
+            return -1;
+        }
     }
+    free(dir_solo);
+    return 0;
+}
+
+int open_file(char* rt_completa,int tamanio){
+
+    char*dir_solo=dirname(strdup(rt_completa));
+
+    if(crear_dirs_recursivo(dir_solo)==-1){
+        return -1;
+    }
+    free(dir_solo);
+
+    int file=open(rt_completa,O_RDWR | O_CREAT, 0666);
+
+    ftruncate(tamanio,file);
+
+    return file;
 
 }
 
-
-void crear_dirs(){
-
-    crear_dir(swapy.swap_file_path);
-
-    iniciar_archivo(swapy.swap_file_size,swapy.swap_file_path);
-
-
-}
 
 void* iniciar_archivo(int tamanio,char* dir){
     

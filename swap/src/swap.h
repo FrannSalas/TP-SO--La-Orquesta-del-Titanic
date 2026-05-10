@@ -15,11 +15,11 @@ typedef struct {
 typedef enum
 {
    WRITE_BLOCK,
-   READ_BLOCK
+   READ_BLOCK,FIN_READ_BLOCK
 } poner_enUtils;
 void* iniciar_archivo(int tam ,char* dir);
-void crear_dirs();
-void crear_dir(char * path);
+int crear_dirs_recursivo(char * path);
+int open_file(char * path,int tamanio);
 
 t_swap iniciar_swap();
 
