@@ -33,6 +33,8 @@ int main(int argc, char* argv[]) {
         case READ_BLOCK:
             uint32_t bloque_r = recibir_entero(conexion_kernel_memory);
 
+            log_info(logger,"## Lectura del Bloque: < %d >",bloque_r);
+
             void* buffer = malloc(swapy.block_size);
             
             pread(file,buffer,swapy.block_size,bloque_r*swapy.block_size);
@@ -49,6 +51,8 @@ int main(int argc, char* argv[]) {
         case WRITE_BLOCK:
 
             uint32_t bloque = recibir_entero(conexion_kernel_memory);
+
+            log_info(logger,"## Escritura del Bloque: < %d >",bloque);
 
             int data_size;
 
