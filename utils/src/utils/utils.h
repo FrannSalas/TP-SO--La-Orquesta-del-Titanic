@@ -22,7 +22,7 @@
 
 
 typedef enum
-{
+{	TIPO_IO,
 	MENSAJE,
 	PAQUETE,
 	OK,
