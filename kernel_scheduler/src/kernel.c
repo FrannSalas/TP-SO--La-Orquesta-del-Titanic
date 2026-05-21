@@ -467,7 +467,13 @@ void* ejecutar_entrada_salida(void* arg){
         {
         case FIN_IO_SLEEP:
             /* code */
-        
+            
+            break;
+        case FIN_IO_STDIN:
+            t_list* entero_string=recibir_string_entero()
+
+            break;
+        case FIN_IO_STDOUT:
             break;
         
         default:
