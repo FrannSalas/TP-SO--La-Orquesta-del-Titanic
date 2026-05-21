@@ -41,7 +41,7 @@ int main(int argc, char* argv[]) {
 
             t_paquete* p = crear_paquete_op(FIN_READ_BLOCK);
 
-            agregar_a_paquete(p,buffer,swapy.block_size);
+            agregar_a_paquete(p,buffer,swapy.block_size); 
 
             enviar_paquete(p,conexion_kernel_memory);
 
