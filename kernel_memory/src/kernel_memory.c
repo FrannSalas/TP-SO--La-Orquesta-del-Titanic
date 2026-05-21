@@ -168,7 +168,7 @@ estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios){
     }
     list_iterator_destroy(iterador);
     return menor_tamanio;
-}
+} 
 
 estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios){
     t_list_iterator* iterador = list_iterator_create(lista_tamanios);
