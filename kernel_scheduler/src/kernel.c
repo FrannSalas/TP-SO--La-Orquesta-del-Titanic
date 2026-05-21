@@ -470,7 +470,60 @@ void* ejecutar_entrada_salida(void* arg){
             
             break;
         case FIN_IO_STDIN:
-            t_list* entero_string=recibir_string_entero()
+            t_list* entero_string=recibir_string_entero(conexion_io);
+            
+            char* caracter_leer= list_get(entero_string,0);
+            
+            int pid = list_get(entero_string,1);
+
+            bool es_estePid(t_pcb* p){
+
+                return pid==p->pid;
+            }
+
+            pthread_mutex_lock(&mutex_cola_susp_block);
+
+            bool esta_suspBLOCK=list_any_satisfy(cola_susp_block,es_estePid);
+
+            if(esta_suspBLOCK==true){
+                t_pcb* proceso_des_susp = list_remove_by_condition(cola_susp_block,es_estePid);
+                sem_post(&sem_hay_block_a_suspReady);
+            }
+            pthread_mutex_unlock(&mutex_cola_susp_block);
+
+            
+
+
+            pthread_mutex_lock(&mutex_cola_block);
+
+            bool esta_BLOCK = list_any_satisfy(cola_block,es_estePid);
+
+            if(esta_BLOCK==true){
+                t_pcb* proceso_des_block = list_remove_by_condition(cola_block,es_estePid);
+            }
+
+            pthread_mutex_unlock(&mutex_cola_block);
+            
+
+
+            //logger_obligatorio
+
+            t_paquete * p_meme=crear_paquete_op(STDIN);
+
+            agregar_a_paquete(p_meme,caracter_leer,strlen(caracter_leer)+1);
+            
+            agregar_entero_a_paquete(p_meme,pid);
+
+            enviar_paquete(p_meme,conexion_memoria);
+
+            eliminar_paquete(p_meme);
+
+            free(caracter_leer);
+
+            list_remove(entero_string,0);
+
+            list_destroy_and_destroy_elements(entero_string,liberar_ptr);
+
 
             break;
         case FIN_IO_STDOUT:
