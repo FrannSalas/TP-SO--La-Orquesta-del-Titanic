@@ -93,8 +93,10 @@ int exect_request_kernel_sch(int conexion){
 
             agregar_a_paquete(fin_iost,teclado_recortado_o_llenado,tamanio); // Ks read_mem => write_mem
 
-            enviar_paquete(fin_iost,conexion);
+            agregar_entero_a_paquete(fin_iost,pid);
 
+            enviar_paquete(fin_iost,conexion);
+            
             eliminar_paquete(fin_iost);
 
             free(teclado);
