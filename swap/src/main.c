@@ -114,7 +114,7 @@ int open_file(char* rt_completa,int tamanio){
 
     int file=open(rt_completa,O_RDWR | O_CREAT, 0666);
 
-    ftruncate(tamanio,file);
+    ftruncate(file,tamanio);
 
     return file;
 
