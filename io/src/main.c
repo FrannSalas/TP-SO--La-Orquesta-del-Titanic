@@ -93,8 +93,10 @@ int exect_request_kernel_sch(int conexion){
 
             agregar_a_paquete(fin_iost,teclado_recortado_o_llenado,tamanio); // Ks read_mem => write_mem
 
-            enviar_paquete(fin_iost,conexion);
+            agregar_entero_a_paquete(fin_iost,pid);
 
+            enviar_paquete(fin_iost,conexion);
+            
             eliminar_paquete(fin_iost);
 
             free(teclado);
@@ -126,12 +128,15 @@ int exect_request_kernel_sch(int conexion){
 
             eliminar_paquete(fin_iosto);
 
-            printf("%s",cadena_aImprimir);
 
             fflush(stdout);
 
-            free(cadena_aImprimir);
+            t_paquete* fin_io= crear_paquete_op(FIN_IO_STDOUT);
 
+            agregar_entero_a_paquete(fin_io,pid);
+
+            enviar_paquete(fin_io,conexion);
+            eliminar_paquete(fin_io);
             log_info(logger,"## PID : <%d> - Fin de IO",pid);
             
             break;
