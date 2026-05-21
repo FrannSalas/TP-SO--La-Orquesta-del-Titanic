@@ -42,8 +42,8 @@ typedef struct {
     t_contexto_ejecucion registros;
     char*archivo;
     uint prioridad;
+    uint prioridad_anterior;
     t_temporal tiempo_block;
-    int dir_log;
 }t_pcb;
 int pid_generador=0;
 

@@ -111,19 +111,31 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 		int codigo_operacion = recibir_operacion(conexion);
 		switch (codigo_operacion) {
 		case INIT_PROC:
-			char*  archivo;
+
+            char*  archivo;
+
             int prioridad;
+            
             t_list * archivo_prioridad= recibir_string_entero(conexion);
+            
             archivo=list_get(archivo_prioridad,0);
+            
             prioridad=list_get(archivo_prioridad,1);
+            
             t_pcb* proceso=crear_pcb(archivo,prioridad);
+
             pthread_mutex_lock(&mutex_cola_new);
+            
             list_add(cola_new,proceso);    
+            
             pthread_mutex_unlock(&mutex_cola_new);
+
             sem_post(&sem_procesos_en_new);
-			break;
+
+            break;
         case EXIT:
-			
+			//Franquito
+            
 			break;
         case MUTEX_CREATE:
 			lista = recibir_paquete(conexion);
@@ -151,15 +163,18 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 			list_iterate(lista, (void*) iterator);
 			break;    
         case SLEEP:
-        log_info(logger_obligatorio,"## %d - Solicitó syscall: SLEEP",pid_ejecutando);
+            
+            log_info(logger_obligatorio,"## %d - Solicitó syscall: SLEEP",pid_ejecutando);
+            
             bool buscar_pcb_x_pid(t_pcb* p1){
                 return p1->pid==pid_ejecutando;
             }
+            
             pthread_mutex_lock(&mutex_cola_exec);
             t_pcb* proceso_a_bloquear = list_remove_by_condition(cola_exec,buscar_pcb_x_pid);
             pthread_mutex_unlock(&mutex_cola_exec);
 
-            t_io_k* io = buscar_io_tipo("SLEEP");
+            t_io_k* io = buscar_io("SLEEP");
 
             int tiempo = recibir_entero(conexion);
             
@@ -176,8 +191,6 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 
             log_info(logger_obligatorio,"## (<%d>) Pasa del estado EXECT al estado BLOCK",pid_ejecutando);
             
-            pid_ejecutando=nullptr;
-
             t_paquete* paquete_sleep = crear_paquete_op(SLEEP);
             
             agregar_entero_a_paquete(paquete_sleep,pid_ejecutando);
@@ -209,7 +222,7 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             
             pthread_mutex_unlock(&mutex_cola_exec);
 
-            proceso_a_bloquear->dir_log=dr_log;
+            proceso_a_bloquear->registros.si=dr_log;
 
             cpu->ocupada=false;
             
@@ -454,6 +467,7 @@ void* ejecutar_entrada_salida(void* arg){
         {
         case FIN_IO_SLEEP:
             /* code */
+        
             break;
         
         default:
@@ -592,31 +606,34 @@ bool ordenar_segun_prioridad(t_pcb* p1,t_pcb* p2){
 
 void block_process(){
     while(1){
-
+        
         pthread_mutex_lock(&mutex_cola_block);
         list_sort(cola_block,ordenar_segun_prioridad);
         pthread_mutex_unlock(&mutex_cola_block);
         
-        for (int i = 0; i < list_size(cola_block); i++)
-        {
-             pthread_mutex_lock(&mutex_cola_block);
-            t_pcb* proceso =list_get(cola_block,i);
-            pthread_mutex_unlock(&mutex_cola_block);
+        if( list_size(cola_block)>1){
+            for (int i = 0; i < list_size(cola_block); i++)
+                {
+                    pthread_mutex_lock(&mutex_cola_block);
+                    t_pcb* proceso =list_get(cola_block,i);
+                    pthread_mutex_unlock(&mutex_cola_block);
 
-            temporal_stop(proceso->tiempo_b);
-        
-            if( temporal_gettime(proceso->tiempo_b)>kernel_scheduler.suspension_timeout){
-                //PASA A SUPSblock
-                t_paquete* pasar_sus=crear_paquete_op(SUSPECION_DE_PROCESO);
-                agregar_entero_a_paquete(pasar_sus,proceso->pid);
-                enviar_paquete(pasar_sus,conexion_memoria);
-                eliminar_paquete(pasar_sus);
+                    temporal_stop(proceso->tiempo_b);
                 
-            }
-            else{
-                temporal_resume(proceso->tiempo_b);
-            }
+                    if( temporal_gettime(proceso->tiempo_b)>kernel_scheduler.suspension_timeout){
+                        //PASA A SUPSblock
+                        t_paquete* pasar_sus=crear_paquete_op(SUSPECION_DE_PROCESO);
+                        agregar_entero_a_paquete(pasar_sus,proceso->pid);
+                        enviar_paquete(pasar_sus,conexion_memoria);
+                        eliminar_paquete(pasar_sus);
+                        
+                    }
+                    else{
+                        temporal_resume(proceso->tiempo_b);
+                    }
+                }
         }
+        else{continue;}
     }
 }
 
