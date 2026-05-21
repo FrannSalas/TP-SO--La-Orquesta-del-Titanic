@@ -17,17 +17,9 @@ typedef struct {
 t_log*logger;
 t_config* config;
 t_io iniciar_io(char* tipo);
-typedef enum
-{
-	SLEEP,
-	STDIN,
-	STDOUT,
-   FIN_IO
-}state_of_io;
 
 
-
-
+int exect_request_kernel_sch(int con);
 
 
 
