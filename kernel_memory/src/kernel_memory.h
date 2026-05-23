@@ -60,10 +60,16 @@ void manejo_de_stick();
 estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios);
 estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios);
 estructura_tamanios* buscar_espacio(int tamanio);
-void* recibir_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir);
+void* crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir);
+void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_escribir, estructura_tamanios* espacio_disponible);
 void toca_escribir(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes);
-
-
+void agregar_procesos_a_lista(t_list* lista_de_procesos, int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_espacio, int tamanio_espacio);
+void* eliminar_segmento(int pid_proceso, int id_seg);
+void gestion_eliminar_segmentos(estructura_del_segmento* segmento);
+void compactacion();
+bool menor_direccion(void* seg1, void* seg2);
+void leer_segmento(estructura_del_segmento* segmento);
+void* leer_datos(int direccion, int tamanio_segmento, int conexion);
 
 
 #endif

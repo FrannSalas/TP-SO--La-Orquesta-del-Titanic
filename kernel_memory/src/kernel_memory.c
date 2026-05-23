@@ -16,6 +16,7 @@ t_list* sticks;
 t_kernel_memory kernel_memory;
 int memoria_Total = 0;
 t_list* estructura_de_tamanios; 
+t_list* lista_de_procesos;
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
@@ -25,6 +26,8 @@ int main(int argc, char* argv[]) {
     kernel_memory = iniciar_kernel_memory();
 
     sticks = list_create();
+    estructura_de_tamanios = list_create();
+    lista_de_procesos = list_create();
 
 
     // int conexion_swap=realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"Kernel_MEMORIA","SWAP");
@@ -41,7 +44,7 @@ int main(int argc, char* argv[]) {
 
     pthread_create(&atiende_memory_stk, NULL, (void*) manejo_de_stick, NULL);
     int  socket_servidor_mem = iniciar_servidor(string_itoa(5000));
-    int cliente_swap = esperar_cliente(socket_servidor_mem);
+    int cliente_stick = esperar_cliente(socket_servidor_mem);
 
     // pthread_create(&atiende_scheduler, NULL, (void*) recibir_instrucciones_del_planificador, (void*) conexion_scheduler);
 
@@ -78,15 +81,16 @@ void manejo_de_stick(){
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", cliente_stk, tamanio_memory_stick);
     }
 }
-
-
 // esto ya ta solo recibir segmento, falta chequear (todo funciona en nuestra imaginación)
 //checkpoints internos
 //inicializar la estructura de la lista de los espacios libres
 //liberar los espacios
 //manejar los sticks
-void* recibir_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir){
-    estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);  
+
+//Segmentos
+void* crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir){
+    estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);
+    agregar_procesos_a_lista(lista_de_procesos, pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, espacio_disponible -> direccion_memoria_disp);
     //tomar desde el inicio del espacio hasta el limite del segmento, modificando estructura_de_tamanios
     //escribir en ese espacio 
     //if(espacio_disponible->tamanio_espacio_disp == tamanioDelNuevoSegmento){
@@ -98,43 +102,69 @@ void* recibir_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevo
     //    }
     //    list_remove_and_destroy_element(estructura_de_tamanios,)
     //} terminar esto, es para borrar el caso de que el tamaño y el espacio disponible sea el mismo, dando que al restar, de el tamaño disponible = 0, y esto en la teoría nunca decrese y está mal
+    escribir_segmento_en_memoria(tamanioDelNuevoSegmento, bytes_a_escribir, espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
+   
+    espacio_disponible->direccion_memoria_disp += tamanioDelNuevoSegmento;
+    espacio_disponible->tamanio_espacio_disp -= tamanioDelNuevoSegmento; 
+    
+}
 
-    t_list_iterator* iterador = list_iterador_create(sticks);
+void agregar_procesos_a_lista(t_list* lista_de_procesos, int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_memoria){
+    
+    bool pid_proceso(void* ptr){
+        estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
+        return proceso0->pid_proceso == pidDelProceso;
+    };
+
+    estructura_del_proceso* proceso = list_find(lista_de_procesos, pid_proceso);
+    estructura_del_segmento* segmento = malloc(sizeof(estructura_del_segmento));
+
+    if(proceso == NULL){
+        proceso = malloc(sizeof(estructura_del_proceso));
+        proceso->pid_proceso = pidDelProceso;
+        proceso->segmentosss = list_create();
+        list_add(lista_de_procesos, proceso);
+    }
+
+    segmento->id_segmento = idDelSegmento;
+    segmento->tamanio_segmento = tamanioDelNuevoSegmento;
+    segmento->base_direccion = direccion_memoria;
+
+    list_add(proceso->segmentosss, segmento);
+}
+
+void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_escribir, int direccion_espacio, int tamanio_espacio){
+    t_list_iterator* iterador = list_iterator_create(sticks);
     stk_estructura* el_estick = list_iterator_next(iterador); 
     int suma_sticks = 0;
     while(list_iterator_has_next(iterador)){
         suma_sticks += el_estick->tama_stk;
-        if(suma_sticks > espacio_disponible-> direccion_memoria_disp){
+        if(suma_sticks > direccion_espacio){
 
-            if(suma_sticks >= espacio_disponible->direccion_memoria_disp + tamanioDelNuevoSegmento){
-                toca_escribir(espacio_disponible->direccion_memoria_disp - (suma_sticks - espacio_disponible-> tamanio_espacio_disp), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
+            if(suma_sticks >= direccion_espacio + tamanioDelNuevoSegmento){
+                toca_escribir(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
                 log_info(logger, "enviando data desde primera mano :)");
             }
             else{
                 int bytes_enviados = 0;
-                while (bytes_enviados < tamanioDelNuevoSegmento)
-                {                                //tamaño del espacio de LA memoria stick 
-                    int tamanio_a_enviar =  fmin(suma_sticks - (espacio_disponible->direccion_memoria_disp + bytes_enviados), tamanioDelNuevoSegmento - bytes_enviados);
-                    toca_escribir(espacio_disponible->direccion_memoria_disp + bytes_enviados - (suma_sticks - espacio_disponible-> tamanio_espacio_disp), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
+                while (bytes_enviados < tamanioDelNuevoSegmento){   
+                    //tamaño del espacio de LA memoria stick 
+                    int tamanio_a_enviar =  fmin(suma_sticks - (direccion_espacio + bytes_enviados), tamanioDelNuevoSegmento - bytes_enviados);
+                    toca_escribir(direccion_espacio + bytes_enviados - (suma_sticks - tamanio_espacio), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
                     log_info(logger, "enviando data desde el deep loop :D");
                     bytes_enviados += tamanio_a_enviar;
-                    if(memoria_Total == espacio_disponible->direccion_memoria_disp + bytes_enviados){
+                    if(memoria_Total == direccion_espacio + bytes_enviados){
                         el_estick = list_iterator_next(iterador);
                         suma_sticks += el_estick->tama_stk;
                         log_info(logger, "se agregó stick :3");
                     }
                 }
-                
             }
         }
         el_estick = list_iterator_next(iterador);
     }
 
     list_iterator_destroy(iterador);
-   
-    espacio_disponible->direccion_memoria_disp += tamanioDelNuevoSegmento;
-    espacio_disponible->tamanio_espacio_disp -= tamanioDelNuevoSegmento; 
-    
 }
 
 void toca_escribir(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes){
@@ -183,13 +213,151 @@ estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios){
     return mayor_tamanio;
 }
 
+void* eliminar_segmento(int pid_proceso, int id_seg) {
+    bool pid_del_proceso(void* ptr){
+        estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
+        return proceso0->pid_proceso == pidDelProceso;
+    };
+
+    estructura_del_proceso* proceso = list_find(lista_de_procesos, pid_del_proceso);
+
+    bool id_del_segmento(void* ptr){
+        estructura_del_segmento* segmento0 = (estructura_del_segmento*) ptr;
+        return segmento0->id_segmento == id_seg;
+    };
+
+    estructura_del_segmento* segmento = list_remove_by_condition(proceso->segmentosss, id_del_segmento);
+
+    gestion_eliminar_segmentos(segmento);
+
+    free(segmento);
+}
+
+void gestion_eliminar_segmentos(estructura_del_segmento* segmento){
+
+    t_list_iterator* iterador = list_iterator_create(estructura_de_tamanios);
+    estructura_tamanios* espacio_actual = list_iterator_next(iterador);
+    estructura_tamanios* espacio_anterior = NULL;
+    int i = 0;
+
+    while (list_iterator_has_next(iterador)){
+        if (segmento->base_direccion < espacio_actual->base_direccion){
+            if (espacio_anterior == NULL){ //el segmento esta antes del primer espacio_vacio
+                //CASO 2
+                if(segmento->base_direccion + segmento->tamanio_segmento == espacio_actual->base_direccion){ //esto significa que el segmento esta contiguo a espacio_actual
+                    espacio_actual->base_direccion -= segmento->tamanio_segmento; //espacio_actual empieza donde estaba el segmento
+                    espacio_actual->tamanio_segmento += segmento->tamanio_segmento; //espacio_actual recupera espacio del segmento
+                }
+                //CASO 4
+                else{ //segmento esta antes del primer espacio_vacio + no estan contiguos
+                    estructura_tamanios* nuevo_espacio = malloc(sizeof(estructura_tamanios)); //creas nuevo espacio
+                    nuevo_espacio->base_direccion = segmento->base_direccion;
+                    nuevo_espacio->tamanio_espacio_disp = segmento->tamanio_segmento;
+                    list_add_in_index(estructura_de_tamanios, i, nuevo_espacio); //insertas espacio en posicion anterior a espacio_actual
+                }
+            }
+            else{ //segmento esta entre espacios vacios
+                //CASO 1
+                if(segmento->base_direccion + segmento->tamanio_segmento == espacio_actual->base_direccion){ //esto significa que el segmento esta contiguo a espacio_actual
+                    espacio_anterior->tamanio_segmento += segmento->tamanio_segmento + espacio_actual->tamanio_segmento; //espacio_anterior recupera el espacio de segmento y espacio_actual
+                    list_remove_and_destroy_element(estructura_de_tamanios, i+1, free); //eliminas espacio actual
+                }
+                else{//segmento no esta contiguo a espacio_actual
+                    //CASO 3
+                    if(segmento->base_direccion == espacio_anterior->base_direccion + espacio_anterior->tamanio_segmento){ //espacio_anterior contiguo al segmento
+                        espacio_anterior->tamanio_segmento += segmento->tamanio_segmento; //recuperas espacio segmento
+                        //eliminar el segmento
+                    }
+                    //CASO 5
+                    else{ //espacio_anterior no es contiguo a segmento, se tiene que crear un nuevo espacio
+                        estructura_tamanios* nuevo_espacio = malloc(sizeof(estructura_tamanios));
+                        nuevo_espacio->base_direccion = segmento->base_direccion;
+                        nuevo_espacio->tamanio_espacio_disp = segmento->tamanio_segmento;
+                        list_add_in_index(estructura_de_tamanios, i, nuevo_espacio);
+                    }
+                }
+            }
+        }
+        i++;
+        espacio_anterior = espacio_actual;
+        espacio_actual = list_iterator_next(iterador);
+    }
+    list_iterator_destroy(iterador);
+}
+
+void compactacion(){
+    t_list* segmentos_totales;
+    
+    t_list_iterator* iterador = list_iterator_create(lista_de_procesos);
+    estructura_del_proceso* proceso = list_iterator_next(iterador);
+
+    while(list_iterator_has_next(iterador)){
+        list_add_all(segmentos_totales, proceso->segmentosss);
+        proceso = list_iterator_next(iterador);
+    }
+
+    list_iterator_destroy(iterador);
+    list_sort(segmentos_totales, menor_direccion);
+
+    t_list_iterator* iterador = list_iterator_create(segmentos_totales);
+    estructura_del_segmento* segmento_actual = list_iterator_next(iterador);
+    estructura_del_segmento* segmento_anterior = NULL;
+
+    while(list_iterator_has_next(iterador)){
+        if(segmento_anterior == NULL){
+            if(segmento_actual->base_direccion != 0){
+                void* bytes_a_escribir = leer_segmento(segmento_actual); // To do: Lectura del segmento (parecido a lectura de datos)
+                escribir_segmento_en_memoria(segmento_actual->tamanio_segmento, bytes_a_escribir, 0, (segmento_actual->tamanio_segmento + segmento_actual->base_direccion));
+            }
+        } else {
+                void* bytes_a_escribir = leer_segmento(segmento_actual); // To do: Lectura del segmento (parecido a lectura de datos)
+                int posicion_a_escribir = segmento_anterior->tamanio_segmento + segmento_anterior->base_direccion;
+                escribir_segmento_en_memoria(segmento_actual->tamanio_segmento, bytes_a_escribir, posicion_a_escribir, (segmento_actual->tamanio_segmento + (segmento_actual->base_direccion - posicion_a_escribir)));
+        }
+        segmento_anterior = segmento_actual;
+        segmento_actual = list_iterator_next(iterador);
+    }
+    list_clean_and_destroy_elements(estructura_de_tamanios, free);
+    estructura_tamanios* nuevo_espacio_disponible = malloc(sizeof(estructura_tamanios));
+    nuevo_espacio_disponible->direccion_memoria_disp = segmento_actual->base_direccion + segmento_actual->tamanio_segmento;
+    nuevo_espacio_disponible->tamanio_espacio_disp = memoria_Total - nuevo_espacio_disponible->direccion_memoria_disp;
+    list_add(estructura_de_tamanios, nuevo_espacio_disponible);
+
+    list_iterator_destroy(iterador);
+}
+ 
+bool menor_direccion(void* seg1, void* seg2) {
+    estructura_del_segmento* segmento1 = (estructura_del_segmento*) seg1;
+    estructura_del_segmento* segmento2 = (estructura_del_segmento*) seg2;
+    return segmento1->base_direccion <= segmento2->base_direccion;
+}
+
+void* leer_datos(int direccion, int tamanio, int conexion){
+    t_paquete* datos_a_leer = crear_paquete_op(LECTURA_DE_DATOS);
+    agregar_entero_a_paquete(datos_a_leer, direccion);
+    agregar_entero_a_paquete(datos_a_leer, tamanio);
+    enviar_paquete(datos_a_leer, conexion);
+    log_info(logger, "paquete de datos que queremos leer a memory stick :b");
+    eliminar_paquete(datos_a_leer);
+
+    t_list* elementos_paquete = recibir_paquete(conexion);
+    void* bytes_recibidos = list_get(elementos_paquete, 0);
+    void* bytes = malloc(tamanio);
+    memcpy(bytes, bytes_recibidos, tamanio);
+    list_clean_and_destroy_elements(elementos_paquete, free);
+    list_destroy(elementos_paquete);
+
+    return bytes;
+}
+
+//To do: hacer funcion que lea esos bytes y los traduzca
+
 int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 //Esto tiene que recibir instrucciones o lo que llegue del cpu
 // que corno va aca? un struct de algo? o que corno iria?
 //De cpu recibo el codigo de Operacion y contenido ()
 //paquete del socket (pid, contexto de ejecucion)  
 //nos llega el paquete, tenemos el pid, buscar en el pcb 
-
 
     while (1) {
             int codigo_operacion = recibir_operacion(conexion_cpu);
@@ -222,8 +390,6 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 }
 
 //Cada memory stick se va apilando 
-//
-
 
 int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
     t_list* lista;
@@ -290,9 +456,6 @@ int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recib
 	}
 }
 
-
-
-
 // ------------------------------ahezthethik---------------
 
 t_kernel_memory  iniciar_kernel_memory(){
@@ -314,6 +477,3 @@ t_kernel_memory  iniciar_kernel_memory(){
 
     return k;
  }
-
-
- 
