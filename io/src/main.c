@@ -8,17 +8,17 @@ int main(int argc, char* argv[]) {
     logger= iniciar_logger(IO);
     config= iniciar_config(argv[1]);
     io= iniciar_io(argv[2]);
-    io.tipo_io
+
 
     int conexion_kernel_sche= realizar_handshake(io.ip_kernel_sche,io.puerto_kernel_sche,"IO","Kernel Planif");
     
-    log_info(logger,"## Conectado a Kernel Scheduler")
+    log_info(logger,"## Conectado a Kernel Scheduler");
 
 
     enviar_string(conexion_kernel_sche,io.tipo_io,TIPO_IO);
 
     pthread_t ejecutar_kernel_scheduler;
-    pthread_create(&ejecutar_kernel_scheduler,null,(void*)exect_request_kernel_sch,(void*)conexion_kernel_sche);
+    pthread_create(&ejecutar_kernel_scheduler,NULL,(void*)exect_request_kernel_sch,(void*)conexion_kernel_sche);
     pthread_detach(&ejecutar_kernel_scheduler);
    
 
@@ -35,17 +35,20 @@ t_io iniciar_io(char* tipo){
 
 int exect_request_kernel_sch(int conexion){
     while(1){
-        //AGREGAR EN EL UTILS SLEEP;STDIN;STDOUT
+        
+        uint32_t pid =0;
+        
         op_code operacion=recibir_operacion(conexion);
+        
         switch (operacion)
         {
             case SLEEP:
-                t_list* pid_sleep=recibir_2entero(conexion);
-                uint pid=list_get(pid_sleep,0);
+                t_list* pid_sleep=recibir_2enteros(conexion);
+                pid=(uint32_t)list_get(pid_sleep,0);
 
                 log_info(logger,"## PID : <%d> - Inicio de IO",pid);
                 
-                uint ejecutar_sleep=list_get(pid_sleep,1);
+                uint ejecutar_sleep=(uint)list_get(pid_sleep,1);
 
                 log_info(logger,"## PID : <%d> - Haciendo sleep por <%d> milisegundos",pid,ejecutar_sleep);
 
@@ -53,7 +56,7 @@ int exect_request_kernel_sch(int conexion){
                 
                 log_info(logger,"## PID : <%d> - Fin de IO",pid);
 
-                t_paquete fin_io = crear_paquete_op(FIN_IO);
+                t_paquete* fin_io = crear_paquete_op(FIN_IO_SLEEP);
                 
                 enviar_paquete(fin_io,conexion);
                 
@@ -64,7 +67,9 @@ int exect_request_kernel_sch(int conexion){
 
             t_list * pid_conTam = recibir_2enteros(conexion);
 
-            uint32_t pid = list_get(pid_conTam,0), tamanio = list_get(pid_conTam,1);
+            pid =(uint32_t) list_get(pid_conTam,0);
+
+            uint32_t  tamanio = (uint32_t)list_get(pid_conTam,1);
 
             log_info(logger,"## PID : <%d> - Inicio de IO",pid);
 
@@ -84,13 +89,15 @@ int exect_request_kernel_sch(int conexion){
             //lo que esta en teclado lo paso al recordado 
             memcpy(teclado_recortado_o_llenado,teclado,len_teclado);
 
-            t_paquete* fin_io = crear_paquete_op(FIN_IO);
+            t_paquete* fin_iost = crear_paquete_op(FIN_IO_STDIN);
 
-            agregar_a_paquete(fin_io,teclado_recortado_o_llenado,tamanio); // Ks read_mem => write_mem
+            agregar_a_paquete(fin_iost,teclado_recortado_o_llenado,tamanio); // Ks read_mem => write_mem
 
-            enviar_paquete(fin_io,conexion);
+            agregar_entero_a_paquete(fin_iost,pid);
 
-            eliminar_paquete(fin_io);
+            enviar_paquete(fin_iost,conexion);
+            
+            eliminar_paquete(fin_iost);
 
             free(teclado);
 
@@ -103,9 +110,9 @@ int exect_request_kernel_sch(int conexion){
             
             t_list* imprimir_pid= recibir_string_entero(conexion);
 
-            char* cadena_aImprimir = list_get(imprimir_pid,0);
+            char* cadena_aImprimir = (char*)list_get(imprimir_pid,0);
                 //HOLA
-            uint32_t pid = list_get(imprimir_pid,1);
+            pid = (uint32_t) list_get(imprimir_pid,1);
 
             list_destroy(imprimir_pid);
 
@@ -113,12 +120,23 @@ int exect_request_kernel_sch(int conexion){
 
             log_info(logger,"## PID: <%d> - <%s>",pid,cadena_aImprimir);
 
-            printf("%s",cadena_aImprimir);
+            t_paquete* fin_iosto = crear_paquete_op(FIN_IO_STDOUT);
+
+            agregar_entero_a_paquete(fin_iosto,pid); // Ks read_mem => write_mem
+
+            enviar_paquete(fin_iosto,conexion);
+
+            eliminar_paquete(fin_iosto);
+
 
             fflush(stdout);
 
-            free(cadena_aImprimir);
+            t_paquete* fin_io= crear_paquete_op(FIN_IO_STDOUT);
 
+            agregar_entero_a_paquete(fin_io,pid);
+
+            enviar_paquete(fin_io,conexion);
+            eliminar_paquete(fin_io);
             log_info(logger,"## PID : <%d> - Fin de IO",pid);
             
             break;
