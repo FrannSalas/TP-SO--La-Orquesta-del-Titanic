@@ -138,9 +138,23 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
             
 			break;
         case MUTEX_CREATE:
-			lista = recibir_paquete(conexion);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+            
+            char* recurso_create = recibir_string(conexion);
+
+            t_mutex_k * n_mutex=malloc(sizeof(t_mutex_k));
+            n_mutex->mutex=recurso_create;
+            n_mutex->mutex=1;
+            n_mutex->p_blocked=nullptr;
+
+            pthread_mutex_lock(&mutex_lista_mutex);
+
+            list_add(lista_mutex,n_mutex);
+
+            pthread_mutex_unlock(&mutex_lista_mutex);
+
+
+
+
 			break;
         case MUTEX_LOCK:
 			lista = recibir_paquete(conexion);
@@ -443,6 +457,17 @@ t_kernel iniciar_kernel(){
     cola_susp_ready=list_create();
     lista_entrada_salida=list_create();
     lista_de_cpu=list_create();
+    lista_mutex=list_create();
+
+    pthread_mutex_init( &mutex_cola_new,NULL);
+    pthread_mutex_init( &mutex_probador,NULL);
+    pthread_mutex_init( &mutex_cola_ready,NULL);
+    pthread_mutex_init( &mutex_cola_exec,NULL);
+    pthread_mutex_init( &mutex_cola_exit,NULL);
+    pthread_mutex_init( &mutex_cola_block,NULL);
+    pthread_mutex_init( &mutex_entrada_salida,NULL);
+    pthread_mutex_init(&mutex_cola_susp_block,NULL);
+    pthread_mutex_init(&mutex_cpu,NULL);
 
     sem_init(&sem_cpu_libre,0,0);
     sem_init(&sem_procesos_en_new, 0, 0);
@@ -452,7 +477,8 @@ t_kernel iniciar_kernel(){
     sem_init(&sem_hay_entrada_salida, 0, 0);
     sem_init(&sem_esperando_en_ready, 0, 0);
     sem_init(&sem_termina_kernel, 0, 0);
-    
+    sem_init(&sem_hay_block_a_suspReady,0,0);
+
     return k;
 }
 

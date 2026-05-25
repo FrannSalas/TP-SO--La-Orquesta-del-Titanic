@@ -34,6 +34,12 @@ typedef struct
     char* tipo_io;
 }t_io_k;
 
+typedef struct {
+char* mutex;
+int mutex;
+t_list* p_blocked;
+t_pcb* proceso_block_pid;
+}t_mutex_k;
 
 
 typedef struct {
@@ -55,7 +61,7 @@ t_list* cola_block;
 t_list* cola_susp_block;
 t_list* cola_susp_ready;
 t_list* lista_entrada_salida;
-
+t_list* lista_mutex;
 
 sem_t sem_listos_para_ready;
 sem_t sem_listos_para_exec;
@@ -65,6 +71,7 @@ sem_t sem_hay_entrada_salida;
 sem_t sem_esperando_en_ready;
 sem_t sem_termina_kernel;
 sem_t sem_procesos_en_new;
+sem_t sem_hay_block_a_suspReady;
 
 pthread_mutex_t mutex_cola_new;
 pthread_mutex_t mutex_probador;
@@ -73,6 +80,8 @@ pthread_mutex_t mutex_cola_exec;
 pthread_mutex_t mutex_cola_exit;
 pthread_mutex_t mutex_cola_block;
 pthread_mutex_t mutex_entrada_salida;
+pthread_mutex_t mutex_cola_susp_block;
+pthread_mutex_t mutex_cpu;
 
 int conexion_memoria;
 
