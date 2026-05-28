@@ -88,7 +88,7 @@ void manejo_de_stick(){
 //manejar los sticks
 
 //Segmentos
-void* crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir){
+void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir){
     estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);
     agregar_procesos_a_lista(lista_de_procesos, pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, espacio_disponible -> direccion_memoria_disp);
     //tomar desde el inicio del espacio hasta el limite del segmento, modificando estructura_de_tamanios
@@ -103,10 +103,11 @@ void* crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSe
     //    list_remove_and_destroy_element(estructura_de_tamanios,)
     //} terminar esto, es para borrar el caso de que el tamaño y el espacio disponible sea el mismo, dando que al restar, de el tamaño disponible = 0, y esto en la teoría nunca decrese y está mal
     escribir_segmento_en_memoria(tamanioDelNuevoSegmento, bytes_a_escribir, espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
-   
+    
     espacio_disponible->direccion_memoria_disp += tamanioDelNuevoSegmento;
     espacio_disponible->tamanio_espacio_disp -= tamanioDelNuevoSegmento; 
-    
+
+    log_info(logger,"## PID: <%d> - Segmento Creado <%d> - Tamaño: <%d>\n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);
 }
 
 void agregar_procesos_a_lista(t_list* lista_de_procesos, int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_memoria){
@@ -136,7 +137,7 @@ void agregar_procesos_a_lista(t_list* lista_de_procesos, int pidDelProceso, int 
 void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_escribir, int direccion_espacio, int tamanio_espacio){
     t_list_iterator* iterador = list_iterator_create(sticks);
     stk_estructura* el_estick = list_iterator_next(iterador); 
-    int suma_sticks = 0;
+    int suma_sticks = 0; //sumando tamaños para saber en qué sticks estoy
     while(list_iterator_has_next(iterador)){
         suma_sticks += el_estick->tama_stk;
         if(suma_sticks > direccion_espacio){
@@ -153,7 +154,7 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
                     toca_escribir(direccion_espacio + bytes_enviados - (suma_sticks - tamanio_espacio), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
                     log_info(logger, "enviando data desde el deep loop :D");
                     bytes_enviados += tamanio_a_enviar;
-                    if(memoria_Total == direccion_espacio + bytes_enviados){
+                    if(suma_sticks == direccion_espacio + bytes_enviados){
                         el_estick = list_iterator_next(iterador);
                         suma_sticks += el_estick->tama_stk;
                         log_info(logger, "se agregó stick :3");
@@ -332,7 +333,55 @@ bool menor_direccion(void* seg1, void* seg2) {
     return segmento1->base_direccion <= segmento2->base_direccion;
 }
 
-void* leer_datos(int direccion, int tamanio, int conexion){
+void* leer_segmento(estructura_del_segmento* segmento){
+    t_list_iterator* iterador = list_iterator_create(sticks);
+    stk_estructura* el_estick = list_iterator_next(iterador); 
+    int suma_sticks = 0; //sumando tamaños para saber en qué sticks estoy
+    void* en_la_bolsa_de_doraemon;
+    while(list_iterator_has_next(iterador)){
+        suma_sticks += el_estick->tama_stk;
+        if(suma_sticks > segmento->base_direccion){
+
+            if(suma_sticks >= segmento->base_direccion + segmento->tamanio_segmento){
+                //toca_escribir(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
+                
+                en_la_bolsa_de_doraemon = auxiliar_leer_datos(segmento->base_direccion,segmento->tamanio_segmento, el_estick->socket);
+                log_info(logger, "recibiendo data del segmento desde primera mano :)");
+            }
+            else{
+                int bytes_leidos_de_a_poquito = 0;
+                en_la_bolsa_de_doraemon = malloc(segmento->tamanio_segmento);
+                
+                while (bytes_leidos_de_a_poquito < segmento->tamanio_segmento){   
+                    int bytes_a_leer =  fmin(suma_sticks - (segmento->base_direccion + bytes_leidos_de_a_poquito), segmento->tamanio_segmento - bytes_leidos_de_a_poquito);
+                    int bytes_lecturizados = auxiliar_leer_datos(segmento->base_direccion + bytes_leidos_de_a_poquito, bytes_a_leer, el_estick->socket);
+                    memcpy(en_la_bolsa_de_doraemon + bytes_leidos_de_a_poquito, bytes_lecturizados, bytes_a_leer);// + bytes leidos de a poquito para no pisar los datos
+                    free(bytes_lecturizados);
+                    log_info(logger, "data leída del segmento hasta el momento antes del loop");
+                    bytes_leidos_de_a_poquito += bytes_a_leer;
+                    if(suma_sticks == segmento->base_direccion + bytes_leidos_de_a_poquito){
+                        el_estick = list_iterator_next(iterador);
+                        suma_sticks += el_estick->tama_stk;
+                        log_info(logger, "se agregó stick (en la lectura de segmento):3");
+                    }
+                }
+            }
+        }
+        el_estick = list_iterator_next(iterador);
+    }
+
+    list_iterator_destroy(iterador);
+
+    return en_la_bolsa_de_doraemon;
+}
+//to do: leer_datos(el oficial)
+void* leer_datos(int direccion, int tamanio_a_leer){
+
+}
+
+//eto no e letura de datos del scheduler eh
+//si, direccion fisica
+void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
     t_paquete* datos_a_leer = crear_paquete_op(LECTURA_DE_DATOS);
     agregar_entero_a_paquete(datos_a_leer, direccion);
     agregar_entero_a_paquete(datos_a_leer, tamanio);
@@ -350,7 +399,7 @@ void* leer_datos(int direccion, int tamanio, int conexion){
     return bytes;
 }
 
-//To do: hacer funcion que lea esos bytes y los traduzca
+//To do: hacer funcion que lea esos bytes y los traduzca //eto de cpu tío
 
 int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 //Esto tiene que recibir instrucciones o lo que llegue del cpu
