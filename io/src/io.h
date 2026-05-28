@@ -9,7 +9,9 @@
 #include <commons/temporal.h>
 
 typedef struct {
-   char*tipo_io,*ip_kernel_sche,*puerto_kernel_sche;
+   char*tipo_io,
+   *ip_kernel_sche,
+   *puerto_kernel_sche;
    
 }t_io;
 t_log*logger;
@@ -17,9 +19,7 @@ t_config* config;
 t_io iniciar_io(char* tipo);
 
 
-
-
-
+int exect_request_kernel_sch(int con);
 
 
 

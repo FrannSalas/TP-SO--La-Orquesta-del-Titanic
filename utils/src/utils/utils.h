@@ -22,7 +22,7 @@
 
 
 typedef enum
-{
+{	TIPO_IO,
 	MENSAJE,
 	PAQUETE,
 	OK,
@@ -51,10 +51,9 @@ typedef enum
 	INTERRUPCION,
 	ACTUALIZAR_CONTEXTO,
 	PEDIR_INSTRUCCION,
-	SLEEP,
-	STDIN,
-	STDOUT,
-	FIN_IO,
+	FIN_IO_SLEEP,
+	FIN_IO_STDIN,
+	FIN_IO_STDOUT,
 	COPY_MEM,
 	NOOP,
 	MOV_IN,
@@ -65,7 +64,11 @@ typedef enum
 	STDOUT,
 	STDIN,
 	INIT_PROC,
-	EXIT
+	EXIT,
+	READ_BLOCK,
+	FIN_READ_BLOCK,
+	WRITE_BLOCK,
+	FIN_WRITE_BLOCK
 }op_code;
 
 typedef enum 

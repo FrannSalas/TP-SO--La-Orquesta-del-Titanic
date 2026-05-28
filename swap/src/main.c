@@ -12,11 +12,116 @@ int main(int argc, char* argv[]) {
     swapy=iniciar_swap();
 
     int conexion_kernel_memory=realizar_handshake(swapy.ip_kernel_memory,swapy.puerto_kernel_memory,"SWAP","KERNEL_MEMORY");
-    
+    log_info(logger,"## Contecado a Kernel Memory");
+
+    t_paquete* paquete=crear_paquete_op(SWAP);
+
+    agregar_entero_a_paquete(paquete,swapy.block_size);
+
+    agregar_entero_a_paquete(paquete,swapy.swap_file_size);
+
+    enviar_paquete(paquete,conexion_kernel_memory);
+
+    eliminar_paquete(paquete);
+
+   int file = open_file(swapy.swap_file_path,swapy.swap_file_size);
+
+    while(1){
+        int op = recibir_operacion(conexion_kernel_memory);
+        switch (op)
+        {
+        case READ_BLOCK:
+            uint32_t bloque_r = recibir_entero(conexion_kernel_memory);
+
+            log_info(logger,"## Lectura del Bloque: < %d >",bloque_r);
+
+            void* buffer = malloc(swapy.block_size);
+            
+            pread(file,buffer,swapy.block_size,bloque_r*swapy.block_size);
+
+            t_paquete* p = crear_paquete_op(FIN_READ_BLOCK);
+
+            agregar_a_paquete(p,buffer,swapy.block_size); 
+
+            enviar_paquete(p,conexion_kernel_memory);
+
+            eliminar_paquete(p);
+
+            break;
+        case WRITE_BLOCK:
+
+            uint32_t bloque = recibir_entero(conexion_kernel_memory);
+
+            log_info(logger,"## Escritura del Bloque: < %d >",bloque);
+
+            int data_size;
+
+            void*data = recibir_buffer(&data_size,conexion_kernel_memory);
+
+            pwrite(file,data,swapy.block_size,bloque*swapy.block_size);
+
+            t_paquete* p_ = crear_paquete_op(OK);
+            
+            enviar_paquete( p_, conexion_kernel_memory);
+            
+            eliminar_paquete( p_);
+            
+            free(buffer);
+            break;
+        
+        default:
+            break;
+        }
 
 
+    }
+
+
+     close(file);
     return 0;
 }
+
+
+int crear_dirs_recursivo(char* path){
+
+    char*dir_solo=dirname(path);
+
+    struct stat st;
+
+    if (stat(dir_solo,&st)==-1)
+    {
+        if(crear_dirs_recursivo(dir_solo)==-1){
+            free(dir_solo);
+            return -1;
+        }
+        if(mkdir(dir_solo,0755)==-1 &&errno!=EEXIST){
+            free(dir_solo);
+            return -1;
+        }
+    }
+    free(dir_solo);
+    return 0;
+}
+
+int open_file(char* rt_completa,int tamanio){
+
+    char*dir_solo=dirname(rt_completa);
+
+    if(crear_dirs_recursivo(dir_solo)==-1){
+        return -1;
+    }
+    free(dir_solo);
+
+    int file=open(rt_completa,O_RDWR | O_CREAT, 0666);
+
+    ftruncate(file,tamanio);
+
+    return file;
+
+}
+
+
+
  t_swap iniciar_swap(){
     t_swap s;
 
