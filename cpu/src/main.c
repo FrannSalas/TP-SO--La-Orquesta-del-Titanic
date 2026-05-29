@@ -2,6 +2,8 @@
 #include <cpu.h>
 t_cpu cpu;
 t_log* logger_obligatorio;
+
+
 int main(int argc, char* argv[]) {
     saludar("cpu");
     logger=iniciar_logger(CPU);
@@ -510,3 +512,38 @@ void ejecutar_EXIT(){
     enviar_syscall_a_kernel(EXIT, NULL, 0);
 }
 
+uint32_t mmu_traducir_direccion (uint32_t dir_logica, uint32_t tam_max_segmento, uint32_t tamanio_a_operar) {
+
+    uint32_t num_segmento = floor(dir_logica/tam_max_segmento);
+    uint32_t desplazamiento_segmento = dir_logica % tam_max_segmento;
+    
+    estructura_del_segmento* segmento = NULL;
+    int tam_lista = list_size(contexto_ejecutando->tabla_segmentos);
+
+    for (int i = 0; i < tam_lista; i++) { // Buscamos segmento
+        estructura_del_segmento* seg = list_get(contexto_ejecutando->tabla_segmentos, i);
+        if (seg->id_segmento == num_segmento) {
+            segmento = seg;
+            break; // encontramos el segmento y salimos del bucle
+        }
+    }    
+
+    if(segmento == NULL) {
+        log_error(logger_obligatorio, "## PID: <%d> - Error: Segmento %d no existe", pid_ejecutando, num_segmento);
+        enviar_syscall_a_kernel(EXIT, NULL, 0);
+        seguir_ejecutando = 0;
+        return (uint32_t)-1;
+    }
+
+
+    if(desplazamiento_segmento + tamanio_a_operar > segmento->tamanio_segmento ) {
+        log_error(logger_obligatorio, "## PID: <%d> - Error: Segmentation Fault(SEG_FAULT)", pid_ejecutando);
+        enviar_syscall_a_kernel(EXIT, NULL, 0);
+        seguir_ejecutando = 0;
+        return (uint32_t)-1;
+    }
+
+    uint32_t dir_fisica = segmento->base_direccion + desplazamiento_segmento;
+
+    return dir_fisica;
+}

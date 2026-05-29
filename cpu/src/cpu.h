@@ -45,6 +45,10 @@ t_instruccion* fetch();
 op_code decode(char* nombre_instruccion);
 void checkInturrupt();
 void ejecutar_ciclo_instruccion();
+void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size);
+void setear_registro (char* registro, uint32_t valor);
+uint32_t obtener_valor_registro (char* parametro);
+uint32_t mmu_traducir_direccion (uint32_t dir_logica, uint32_t tam_max_segmento, uint32_t tamanio_a_operar);
 
 t_contexto_ejecucion* contexto_ejecutando;
 
