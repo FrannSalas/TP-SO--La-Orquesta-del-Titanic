@@ -18,15 +18,9 @@ int recibir_sticky(int conexion);
 
 void escribir_datos(int posicion, int tamanio_del_dato, void* dato);
 void* leer_dato(int posicion, int tamanio_de_lectura);
-
-
 typedef struct{
     int tamanio;
     void* espacio;
 }memory_stick;
-
-
-
-
 
 #endif

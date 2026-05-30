@@ -17,6 +17,7 @@ t_kernel_memory kernel_memory;
 int memoria_Total = 0;
 t_list* estructura_de_tamanios; 
 t_list* lista_de_procesos;
+t_list* conexiones_cpu; //To do: hacer las conexiones con cpus
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
@@ -143,7 +144,7 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
         if(suma_sticks > direccion_espacio){
 
             if(suma_sticks >= direccion_espacio + tamanioDelNuevoSegmento){
-                toca_escribir(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
+                escribir_dato(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
                 log_info(logger, "enviando data desde primera mano :)");
             }
             else{
@@ -151,7 +152,7 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
                 while (bytes_enviados < tamanioDelNuevoSegmento){   
                     //tamaño del espacio de LA memoria stick 
                     int tamanio_a_enviar =  fmin(suma_sticks - (direccion_espacio + bytes_enviados), tamanioDelNuevoSegmento - bytes_enviados);
-                    toca_escribir(direccion_espacio + bytes_enviados - (suma_sticks - tamanio_espacio), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
+                    escribir_dato(direccion_espacio + bytes_enviados - (suma_sticks - tamanio_espacio), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
                     log_info(logger, "enviando data desde el deep loop :D");
                     bytes_enviados += tamanio_a_enviar;
                     if(suma_sticks == direccion_espacio + bytes_enviados){
@@ -168,7 +169,7 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
     list_iterator_destroy(iterador);
 }
 
-void toca_escribir(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes){
+void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes){
     t_paquete* un_nombre = crear_paquete();
     agregar_entero_a_paquete(un_nombre, direccion);
     agregar_entero_a_paquete(un_nombre, tamanio_segmento);
@@ -307,11 +308,11 @@ void compactacion(){
     while(list_iterator_has_next(iterador)){
         if(segmento_anterior == NULL){
             if(segmento_actual->base_direccion != 0){
-                void* bytes_a_escribir = leer_segmento(segmento_actual); // To do: Lectura del segmento (parecido a lectura de datos)
+                void* bytes_a_escribir = leer_segmento(segmento_actual);
                 escribir_segmento_en_memoria(segmento_actual->tamanio_segmento, bytes_a_escribir, 0, (segmento_actual->tamanio_segmento + segmento_actual->base_direccion));
             }
         } else {
-                void* bytes_a_escribir = leer_segmento(segmento_actual); // To do: Lectura del segmento (parecido a lectura de datos)
+                void* bytes_a_escribir = leer_segmento(segmento_actual);
                 int posicion_a_escribir = segmento_anterior->tamanio_segmento + segmento_anterior->base_direccion;
                 escribir_segmento_en_memoria(segmento_actual->tamanio_segmento, bytes_a_escribir, posicion_a_escribir, (segmento_actual->tamanio_segmento + (segmento_actual->base_direccion - posicion_a_escribir)));
         }
@@ -343,8 +344,6 @@ void* leer_segmento(estructura_del_segmento* segmento){
         if(suma_sticks > segmento->base_direccion){
 
             if(suma_sticks >= segmento->base_direccion + segmento->tamanio_segmento){
-                //toca_escribir(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
-                
                 en_la_bolsa_de_doraemon = auxiliar_leer_datos(segmento->base_direccion,segmento->tamanio_segmento, el_estick->socket);
                 log_info(logger, "recibiendo data del segmento desde primera mano :)");
             }
@@ -374,13 +373,64 @@ void* leer_segmento(estructura_del_segmento* segmento){
 
     return en_la_bolsa_de_doraemon;
 }
-//to do: leer_datos(el oficial)
-void* leer_datos(int direccion, int tamanio_a_leer){
 
+void* leer_datos(int direccion, int tamanio_a_leer){
+    envio_paquete_a_cpu(direccion, tamanio_a_leer, conexiones_cpu[1]); //To do: hacer conexiones a cpu
+    t_list* elementos_paquete = recibir_paquete(conexiones_cpu[1]);
+    int direccion_fisica = *list_get(elementos_paquete, 0);
+    void* en_la_bolsa_de_eze = leer(direccion_fisica, tamanio_a_leer);
+
+    list_clean_and_destroy_elements(elementos_paquete, free);
+    list_destroy(elementos_paquete);
+
+    return en_la_bolsa_de_eze;
 }
 
-//eto no e letura de datos del scheduler eh
-//si, direccion fisica
+void* leer(int direccion_fisica, int tamanio){
+    t_list_iterator* iterador = list_iterator_create(sticks);
+    stk_estructura* el_estick = list_iterator_next(iterador); 
+    int suma_sticks = 0;
+    void* en_la_bolsa_de_doraemon;
+    while(list_iterator_has_next(iterador)){
+        suma_sticks += el_estick->tama_stk;
+        if(suma_sticks > direccion_fisica){
+
+            if(suma_sticks >= direccion_fisica + tamanio){
+                en_la_bolsa_de_doraemon = auxiliar_leer_datos(direccion_fisica, tamanio, el_estick->socket);
+                log_info(logger, "recibiendo data del segmento desde primera mano :)");
+            }
+            else{
+                int bytes_leidos_de_a_poquito = 0;
+                en_la_bolsa_de_doraemon = malloc(tamanio);
+                while (bytes_leidos_de_a_poquito < tamanio){   
+                    int bytes_a_leer =  fmin(suma_sticks - (direccion_fisica + bytes_leidos_de_a_poquito), tamanio - bytes_leidos_de_a_poquito);
+                    int bytes_lecturizados = auxiliar_leer_datos(direccion_fisica + bytes_leidos_de_a_poquito, bytes_a_leer, el_estick->socket);
+                    memcpy(en_la_bolsa_de_doraemon + bytes_leidos_de_a_poquito, bytes_lecturizados, bytes_a_leer);
+                    free(bytes_lecturizados);
+                    log_info(logger, "data leída del segmento hasta el momento antes del loop");
+                    bytes_leidos_de_a_poquito += bytes_a_leer;
+                    if(suma_sticks == direccion_fisica + bytes_leidos_de_a_poquito){
+                        el_estick = list_iterator_next(iterador);
+                        suma_sticks += el_estick->tama_stk;
+                        log_info(logger, "se agregó stick (en la lectura de segmento):3");
+                    }
+                }
+            }
+        }
+        el_estick = list_iterator_next(iterador);
+    }
+    list_iterator_destroy(iterador);
+    return en_la_bolsa_de_doraemon;
+}
+
+void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion){
+    t_paquete* paquete = crear_paquete_op(CALCULAR_DIRECCION);
+    agregar_entero_a_paquete(paquete, direccion_segmento);
+    agregar_entero_a_paquete(paquete, tamanio);
+    enviar_paquete(paquete, conexion),
+    eliminar_paquete(paquete);
+}
+
 void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
     t_paquete* datos_a_leer = crear_paquete_op(LECTURA_DE_DATOS);
     agregar_entero_a_paquete(datos_a_leer, direccion);
@@ -399,7 +449,36 @@ void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
     return bytes;
 }
 
-//To do: hacer funcion que lea esos bytes y los traduzca //eto de cpu tío
+void crear_proceso(int pid){
+    t_contexto_ejecucion contexto_ejecucion;
+    estructura_del_proceso* patata = malloc(sizeof(estructura_del_proceso));
+
+    contexto_ejecucion.ax = 0;
+    contexto_ejecucion.bx = 0;
+    contexto_ejecucion.dx = 0;
+    contexto_ejecucion.pc = 0;
+    contexto_ejecucion.di = 0;
+    contexto_ejecucion.eax = 0;
+    contexto_ejecucion.ebx = 0;
+    contexto_ejecucion.ecx = 0;
+    contexto_ejecucion.edx = 0;
+    contexto_ejecucion.si = 0;
+
+    patata->registros = contexto_ejecucion;
+    patata->pid_proceso = pid;
+    patata->segmentosss = list_create();
+
+    list_add(lista_de_procesos, patata);
+}
+
+//suspension del proceso 
+// tengo que recibir de swap (siempre lo hago al principio de su codigo) el tamaño del archivo
+// Lo que tengo que hacer es que crear un paquete con la op de WRITE_BLOCK e ir pasando los segmentos del proceso a swap? como? algo asi:
+// (contenido,block_size_swap)
+// void* contenido_segmento
+// una vez que termino uso eliminar segmento para liberar memoria.
+// para automatizar se puede hacer un for en donde el i empiece en 0 y el maximo sea la longitud del listado de segmentos y se hace:
+// se crea el paquete, agrega el segmento y el tamaño, se envia, se elimina el paquete y el segmento de memoria y recibir ok (int r = recibir_operacion(conexion_swap))
 
 int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 //Esto tiene que recibir instrucciones o lo que llegue del cpu
@@ -408,6 +487,7 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 //paquete del socket (pid, contexto de ejecucion)  
 //nos llega el paquete, tenemos el pid, buscar en el pcb 
 
+//cada cpu esta asociadoa con un pid, esta manda el pid, el tamaño y el/los segmentos
     while (1) {
             int codigo_operacion = recibir_operacion(conexion_cpu);
             
@@ -488,7 +568,11 @@ int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recib
 			break;
 		case CREACION_DE_PROCESO:
         //modificar el recibir, agregar el recibir entero contexto archivo
-			lista = recibir_entero_contexto(conexion_scheduler); //me llega un char (seria el archivo), PID, y el contexto (inicializamos en cero)
+			lista = recibir_string_entero(conexion_scheduler); //me llega un char (seria el archivo), PID
+            char* archivo = list_get(lista, 0);
+            int pid = list_get(lista, 1);
+            //To do: verificar si tenemos memoria para poder crear el proceso
+            crear_proceso(pid); //suponiendo que tengo el espacio -> cpu manda el pid y el tamaño y con el pid me fijo todos los segmentos que tengo asociados y me fijo si hay espacio para ellos.
             //tengo espacio?
             //si tengo espacio en las memory sticks, entonces lo guardo
             //si no, mando un paquete diciendo que no hay memoria a Kernel

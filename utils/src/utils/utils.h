@@ -65,7 +65,8 @@ typedef enum
 	READ_BLOCK,
 	FIN_READ_BLOCK,
 	WRITE_BLOCK,
-	FIN_WRITE_BLOCK
+	FIN_WRITE_BLOCK,
+	CALCULAR_DIRECCION
 }op_code;
 
 typedef enum 
