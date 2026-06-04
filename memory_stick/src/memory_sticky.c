@@ -62,6 +62,7 @@ int recibir_sticky(int conexion){ //aca estuvo el zorro
 			list_iterate(lista, (void*) iterator);
 
             escribir_datos(posicion, tamanio, dato);
+            printf(tamanio_stk);
 			
 			break;
 
