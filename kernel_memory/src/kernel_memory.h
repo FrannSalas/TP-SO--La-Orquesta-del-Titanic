@@ -73,7 +73,7 @@ void* auxiliar_leer_datos(int direccion, int tamanio, int conexion);
 void* leer(int direccion, int tamanio);
 void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion);
 void crear_proceso(int pid);
-
+void agregar_espacio_libre(int tamanio_del_stick);
 
 
 #endif

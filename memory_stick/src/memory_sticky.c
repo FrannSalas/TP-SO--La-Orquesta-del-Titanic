@@ -20,13 +20,13 @@ int main(int argc, char* argv[]) {
 
     // int socket_memoria = iniciar_servidor(memory_stk.puerto_memoria);
 
-    printf("Puerto escucha <%d>", memory_stk.puerto_memoria);
+    printf("Puerto escucha <%d>\n", memory_stk.puerto_memoria);
 
     int conexion_memoria = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria, "Memory_stick", "Kernel memory");
 
-    printf("El tamaño es: <%s>", tamanio_stk);
+    printf("El tamaño es: <%s>\n", tamanio_stk);
 
-    printf("El tamaño con atoi es: <%d>", atoi(tamanio_stk));
+    printf("El tamaño con atoi es: <%d>\n", atoi(tamanio_stk));
 
     enviar_entero(atoi(tamanio_stk), conexion_memoria);
 
@@ -85,11 +85,11 @@ int recibir_sticky(int conexion){ //aca estuvo el zorro
 			break;
 
 		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			log_error(logger, "el cliente se desconecto. Terminando servidor\n");
 			return EXIT_FAILURE;
 
 		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata\n");
 			break;
 
 		}
@@ -100,7 +100,7 @@ int recibir_sticky(int conexion){ //aca estuvo el zorro
 void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
 
     memcpy(posicion, dato, tamanio_del_dato);
-    log_info(logger,"##Escritura de <%d> bytes", tamanio_del_dato);
+    log_info(logger,"##Escritura de <%d> bytes\n", tamanio_del_dato);
     
 }
 
@@ -109,7 +109,7 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     void* dato = malloc(tamanio_de_lectura);
 
     memcpy(dato, posicion, tamanio_de_lectura);
-    log_info(logger, "## Lectura de <%d> bytes", tamanio_de_lectura);
+    log_info(logger, "## Lectura de <%d> bytes\n", tamanio_de_lectura);
     return dato;
 }
 

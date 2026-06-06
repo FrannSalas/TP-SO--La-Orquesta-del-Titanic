@@ -65,19 +65,20 @@ void manejo_de_stick(){
 
     while(1){
         int cliente_stk = esperar_cliente(socket_servidor_mem);
-        printf("\n Puerto escucha <%s>", kernel_memory.puerto_memoria_sticky);
+        printf("\n Puerto escucha <%s>\n", kernel_memory.puerto_memoria_sticky);
 
         int tamanio_memory_stick;
         tamanio_memory_stick = recibir_tamanio_stk(cliente_stk);
-        printf("\n El tamanio del memory stick es: <%d>",tamanio_memory_stick);
+        printf("\n El tamanio del memory stick es: <%d>\n",tamanio_memory_stick);
         memoria_Total += tamanio_memory_stick;
-
+        printf("tamanio total antes de agregar el stick: %d\n", memoria_Total);
         stk_estructura sticky;
         sticky.socket = cliente_stk;
         sticky.tama_stk = tamanio_memory_stick;
         list_add(sticks, &sticky);
-        //TO DO: AGREGAR ESPACIO A LA LISTA DE estructura_de_tamanios
-        // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen
+        printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
+        agregar_espacio_libre(tamanio_memory_stick);
+        // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
 
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", cliente_stk, tamanio_memory_stick);
         
@@ -91,22 +92,77 @@ void manejo_de_stick(){
         printf("creando segmento\n");
         estructura_del_proceso* procesoPatata = list_get(lista_de_procesos, 0);
         printf("del proceso:\n");
-        printf(procesoPatata -> pid_proceso);
+        sleep(2);
+        printf("el PID del proceso encolado:%d\n",procesoPatata -> pid_proceso);
         estructura_del_segmento* segmentitos = list_get(procesoPatata -> segmentosss, 0);
         printf("del segmento\n");
-        printf(segmentitos -> id_segmento);
-        printf(segmentitos -> base_direccion);
-        printf(segmentitos -> tamanio_segmento);
+        printf("el ID del segmento:%d\n", segmentitos -> id_segmento);
+        printf("la direccion del segmento:%d\n", segmentitos -> base_direccion);
+        printf("el tamanio del segmento:%d\n", segmentitos -> tamanio_segmento);
 
-
+        printf("tamanio total al final de todo: %d\n", memoria_Total);
 
     }
 }
+
+//Cada memory stick se va apilando 
+
+int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
+    t_list* lista;
+    while (1) {
+		int codigo_operacion = recibir_operacion(conexion_memory_sticky);
+		switch (codigo_operacion) {
+		case MENSAJE:
+			recibir_mensaje(conexion_memory_sticky);
+			break;
+
+		case PAQUETE:
+			lista = recibir_paquete(conexion_memory_sticky);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+
+        // case CONECTAR_STICK:
+            //recibir tamaño del stick, y sumar a la memoria total
+            //meter el hilo? para estar pendiente de si se conecta (crear un hilo interno para chequear? aca dentro?)
+            //meter un while de tipo handshake todo el tiempo de ejecucion ? 
+
+		case -1:
+			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			return EXIT_FAILURE;
+
+		default:
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			break;
+		}
+	}
+}
+
 // esto ya ta solo recibir segmento, falta chequear (todo funciona en nuestra imaginación)
 //checkpoints internos
 //inicializar la estructura de la lista de los espacios libres
 //liberar los espacios
 //manejar los sticks
+
+void agregar_espacio_libre(int tamanio_del_stick){
+    estructura_tamanios* mas_espacio = malloc(sizeof(estructura_tamanios));
+    if(list_is_empty(estructura_de_tamanios)){
+        mas_espacio->direccion_memoria_disp = 0;
+        mas_espacio->tamanio_espacio_disp = tamanio_del_stick;
+
+        list_add(estructura_de_tamanios, mas_espacio);
+    }
+    else{
+        int indice_del_ultimo_elemento = list_size(estructura_de_tamanios)-1;
+        estructura_tamanios* ultimo_elemento_de_la_lista = list_get(estructura_de_tamanios, indice_del_ultimo_elemento);
+        mas_espacio->direccion_memoria_disp = ultimo_elemento_de_la_lista -> direccion_memoria_disp + ultimo_elemento_de_la_lista->tamanio_espacio_disp;
+        mas_espacio->tamanio_espacio_disp = tamanio_del_stick;
+        list_add(estructura_de_tamanios, mas_espacio);
+    }
+    
+}
+
+
 
 //Segmentos
 void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir){
@@ -170,7 +226,7 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
 
             if(suma_sticks >= direccion_espacio + tamanioDelNuevoSegmento){
                 escribir_dato(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
-                log_info(logger, "enviando data desde primera mano :)");
+                log_info(logger, "enviando data desde primera mano :)\n");
             }
             else{
                 int bytes_enviados = 0;
@@ -178,12 +234,12 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
                     //tamaño del espacio de LA memoria stick 
                     int tamanio_a_enviar =  fmin(suma_sticks - (direccion_espacio + bytes_enviados), tamanioDelNuevoSegmento - bytes_enviados);
                     escribir_dato(direccion_espacio + bytes_enviados - (suma_sticks - tamanio_espacio), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
-                    log_info(logger, "enviando data desde el deep loop :D");
+                    log_info(logger, "enviando data desde el deep loop :D\n");
                     bytes_enviados += tamanio_a_enviar;
                     if(suma_sticks == direccion_espacio + bytes_enviados){
                         el_estick = list_iterator_next(iterador);
                         suma_sticks += el_estick->tama_stk;
-                        log_info(logger, "se agregó stick :3");
+                        log_info(logger, "se agregó stick :3\n");
                     }
                 }
             }
@@ -218,8 +274,11 @@ estructura_tamanios* buscar_espacio(int tamanio){
 estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios){
 
     t_list_iterator* iterador = list_iterator_create(lista_tamanios);
+    printf("declarando el iterador del menor espacio\n");
     estructura_tamanios* menor_tamanio = list_iterator_next(iterador);//adquiere el proximo elemento de la lista
+    printf("declarando el menor_tamanio del menor espacio\n");
     while(list_iterator_has_next(iterador)){ // entra al while tomando el siguiente elemento del ya tomado en la linea 99
+        printf("dentro del while de buscar_menor_espacio\n");
         estructura_tamanios* el_tamanio = list_iterator_next(iterador);
         if(el_tamanio->tamanio_espacio_disp < menor_tamanio->tamanio_espacio_disp && el_tamanio->tamanio_espacio_disp >= tamanio){ // el_tamanio menor que el tamaño minimo y mayor igual al tamaño (más que el minimo y suficiente para alojar el segmento)
             menor_tamanio = el_tamanio;            
@@ -499,6 +558,7 @@ void crear_proceso(int pid){
     printf("pid y lista de segmentos creados en proceso\n");
 
     list_add(lista_de_procesos, patata);
+    
     printf("proceso encolado\n");
 }
 
@@ -549,41 +609,7 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 
 }
 
-//Cada memory stick se va apilando 
-
-int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
-    t_list* lista;
-    while (1) {
-		int codigo_operacion = recibir_operacion(conexion_memory_sticky);
-		switch (codigo_operacion) {
-		case MENSAJE:
-			recibir_mensaje(conexion_memory_sticky);
-			break;
-
-		case PAQUETE:
-			lista = recibir_paquete(conexion_memory_sticky);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
-			break;
-
-        // case CONECTAR_STICK:
-            //recibir tamaño del stick, y sumar a la memoria total
-            //meter el hilo? para estar pendiente de si se conecta (crear un hilo interno para chequear? aca dentro?)
-            //meter un while de tipo handshake todo el tiempo de ejecucion ? 
-
-		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
-
-		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
-	}
-}
-
 //Kernel nos indica cuando un proceso va a ir a swap
-
 
 int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recibo instrucciones
 
