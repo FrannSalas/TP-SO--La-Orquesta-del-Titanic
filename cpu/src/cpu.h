@@ -20,7 +20,7 @@ typedef struct {   // REGISTRO DE CPU
 }t_registros;
 
 typedef struct {
-   char*ip_kernel_scheduler,*ip_kernel_memory,*ip_mem_stk,*puerto_kernel_scheduler,*puerto_kernel_memory,*puerto_mem_stk;
+   char*ip_kernel_scheduler,*ip_kernel_memory,*ip_mem_stk,*puerto_escucha_dispatch,*puerto_kernel_memory,*puerto_mem_stk;
    
    // PUERTOS PARA ESCUCHAR KERNEL
    char *puerto_escucha_interrupt;
@@ -36,6 +36,7 @@ int socket_kernel_dispatch;
 int socket_kernel_interrupt;
 
 int conexion_kernel_memory;
+int conexion_mem_stk;
 
 t_cpu iniciar_cpu();
 
@@ -48,7 +49,12 @@ void ejecutar_ciclo_instruccion();
 void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size);
 void setear_registro (char* registro, uint32_t valor);
 uint32_t obtener_valor_registro (char* parametro);
-uint32_t mmu_traducir_direccion (uint32_t dir_logica, uint32_t tam_max_segmento, uint32_t tamanio_a_operar);
+void pedir_tam_max_segmento();
+uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion, int* socket_memory_stick);
+void ejecutar_MOV_IN(char* registro_datos);
+void ejecutar_MOV_OUT(char* registro_datos);
+void ejecutar_COPY_MEM(char* registro_tamanio);
+
 
 t_contexto_ejecucion* contexto_ejecutando;
 

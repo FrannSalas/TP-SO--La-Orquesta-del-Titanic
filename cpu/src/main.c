@@ -1,22 +1,27 @@
 #include <utils/hello.h>
 #include <cpu.h>
+#include <commons/collections/dictionary.h>
+
 t_cpu cpu;
 t_log* logger_obligatorio;
-
+uint32_t tam_max_segmento;
+t_dictionary* conexiones_mem_sticks;
 
 int main(int argc, char* argv[]) {
     saludar("cpu");
     logger=iniciar_logger(CPU);
     config=iniciar_config(argv[1]);
     cpu=iniciar_cpu(argv[2]);
-
-    int conexion_kernel_scheduler=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_kernel_scheduler,"CPU","Kenrel_planif");
  
+    int conexion_kernel_scheduler=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_dispatch,"CPU","Kenrel_planif");
+
     conexion_kernel_memory=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU","Kenrel_Memory");
+    pedir_tam_max_segmento();
 
-    int conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
+    conexiones_mem_sticks = dictionary_create();
+    //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
 
-    int server_dispatch = iniciar_servidor(cpu.puerto_kernel_memory);
+    int server_dispatch = iniciar_servidor(cpu.puerto_escucha_dispatch);
     log_info(logger, "INICIO SERVIDOR DISPATCH");
     int server_interrupt = iniciar_servidor(cpu.puerto_escucha_interrupt);
     log_info(logger, "INICIO SERVIDOR INTERRUPT");
@@ -30,7 +35,6 @@ int main(int argc, char* argv[]) {
     pthread_detach(thread_dispatch);
 
     pthread_create(&thread_interrupt, NULL, (void*)recibir_kernel_interrupt, (void*)socket_kernel_interrupt);
-
     pthread_join(thread_interrupt, NULL);
 
 
@@ -57,6 +61,22 @@ t_cpu iniciar_cpu(char* identificador){
 
 }
 
+int obtener_socket_mem_stick(char* ip, char* puerto){
+
+    char key[50];
+    sprintf(key, "%s:%s", ip, puerto);
+    
+    if (dictionary_has_key(conexiones_mem_sticks, key)) {
+        return (int)(intptr_t)dictionary_get(conexiones_mem_sticks, key);
+    } 
+
+    else {
+        int nuevo_socket = realizar_handshake(ip, puerto, "CPU", "Memory_STK");
+        dictionary_put(conexiones_mem_sticks, key, (void*)(intptr_t)nuevo_socket);
+        return nuevo_socket;
+    }
+}
+
 int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH) {
     int noFinalizar = 0;
 
@@ -78,6 +98,10 @@ int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH) {
 
                 int respuesta = recibir_operacion(conexion_kernel_memory);
                 respuesta = respuesta + 0;
+
+                if (contexto_ejecutando != NULL) { //Libero el contexto anterior antes de pisarlo (me evito memory leaks)
+                    free(contexto_ejecutando);
+                }
 
                 contexto_ejecutando = recibir_entero_contexto(conexion_kernel_memory);
 
@@ -111,10 +135,9 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
                 break;
 
             case FIN_QUANTUM:
-			    //LOGGER OBLIGATORIO
-                log_info(logger_obligatorio,"## Interrupción recibida");
+                hay_interrupcion = 1;
+                log_info(logger_obligatorio,"## Interrupción recibida");//LOGGER OBLIGATORIO
                 pid_interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
-			    hay_interrupcion = 1;
 			    break;
             
             case -1:
@@ -140,9 +163,9 @@ void ejecutar_ciclo_instruccion(){
     //LOGGER OBLIGATORIO
     log_info(logger_obligatorio,"## PID: <%d> - FETCH - Program Counter: <%d>", pid_ejecutando, contexto_ejecutando->pc);
 
-    op_code instruccion_nombre = decode(instruccion->parametros1);
+    contexto_ejecutando->pc++;
 
-	contexto_ejecutando->pc++;
+    op_code instruccion_nombre = decode(instruccion->parametros1);
 
     execute(instruccion_nombre, instruccion);
 
@@ -150,6 +173,11 @@ void ejecutar_ciclo_instruccion(){
         checkInturrupt();
     }
 
+    free(instruccion->parametros1);
+    free(instruccion->parametros2);
+    free(instruccion->parametros3);
+    free(instruccion->parametros4);
+    free(instruccion);
     }
 }
 
@@ -224,7 +252,6 @@ void checkInturrupt() {
             enviar_paquete(paquete_memoria, conexion_kernel_memory);
             eliminar_paquete(paquete_memoria);
 
-            
             t_paquete* paquete_kernel = crear_paquete_op(INTERRUPCION);
 
             agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
@@ -400,6 +427,15 @@ void setear_registro (char* registro, uint32_t valor) {
     } 
 }
 
+uint32_t tamanio_registro(char* reg){
+
+    if(strcmp(reg,"AX")== 0 || strcmp(reg,"BX")== 0 || strcmp(reg,"CX")== 0 || strcmp(reg,"DX")== 0){
+        return sizeof(uint8_t);
+    }
+
+    return sizeof(uint32_t);
+}
+
 void ejecutar_SET (char* parametro1, char* parametro2) {
     uint32_t valor = atoi(parametro2);
     if (strcmp (parametro1, "PC") == 0) {
@@ -512,38 +548,135 @@ void ejecutar_EXIT(){
     enviar_syscall_a_kernel(EXIT, NULL, 0);
 }
 
-uint32_t mmu_traducir_direccion (uint32_t dir_logica, uint32_t tam_max_segmento, uint32_t tamanio_a_operar) {
-
-    uint32_t num_segmento = floor(dir_logica/tam_max_segmento);
-    uint32_t desplazamiento_segmento = dir_logica % tam_max_segmento;
+void pedir_tam_max_segmento(){
+    t_paquete* paquete = crear_paquete_op(PEDIR_TAM_MAX_SEGMENTO);
     
-    estructura_del_segmento* segmento = NULL;
-    int tam_lista = list_size(contexto_ejecutando->tabla_segmentos);
+    enviar_paquete(paquete, conexion_kernel_memory);
+    eliminar_paquete(paquete);
 
-    for (int i = 0; i < tam_lista; i++) { // Buscamos segmento
-        estructura_del_segmento* seg = list_get(contexto_ejecutando->tabla_segmentos, i);
-        if (seg->id_segmento == num_segmento) {
-            segmento = seg;
-            break; // encontramos el segmento y salimos del bucle
-        }
-    }    
+    tam_max_segmento = recibir_entero(conexion_kernel_memory);
+    log_info(logger, "Tamaño máximo de segmento recibido: %d", tam_max_segmento); // esto es algo que tengo que recibir de kernel memory
+}
 
-    if(segmento == NULL) {
-        log_error(logger_obligatorio, "## PID: <%d> - Error: Segmento %d no existe", pid_ejecutando, num_segmento);
-        enviar_syscall_a_kernel(EXIT, NULL, 0);
-        seguir_ejecutando = 0;
-        return (uint32_t)-1;
+uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion, int* socket_memory_stick){
+    uint32_t num_segmento = floor(dir_logica /tam_max_segmento);
+    uint32_t desplazamiento = dir_logica % tam_max_segmento;
+    
+    t_paquete* paquete = crear_paquete_op(CONSULTAR_SEGMENTO);
+    agregar_entero_a_paquete(paquete, pid_ejecutando);
+    agregar_entero_a_paquete(paquete, num_segmento);
+    enviar_paquete(paquete, conexion_kernel_memory);
+    eliminar_paquete(paquete);
+
+    int base_direccion = recibir_entero(conexion_kernel_memory);
+    int tamanio_segmento = recibir_entero(conexion_kernel_memory);
+    char* ip_mem_stick = recibir_string(conexion_kernel_memory); 
+    char* puerto_mem_stick = recibir_string(conexion_kernel_memory);    
+
+    if(desplazamiento + tamanio_operacion > tamanio_segmento){
+        enviar_syscall_a_kernel(SEG_FAULT, NULL, 0);
+        free(ip_mem_stick);
+        free(puerto_mem_stick);
+        return UINT32_MAX;
     }
 
+    *socket_memory_stick = obtener_socket_mem_stick(ip_mem_stick, puerto_mem_stick);
 
-    if(desplazamiento_segmento + tamanio_a_operar > segmento->tamanio_segmento ) {
-        log_error(logger_obligatorio, "## PID: <%d> - Error: Segmentation Fault(SEG_FAULT)", pid_ejecutando);
-        enviar_syscall_a_kernel(EXIT, NULL, 0);
-        seguir_ejecutando = 0;
-        return (uint32_t)-1;
+    free(ip_mem_stick);
+    free(puerto_mem_stick);
+
+    return base_direccion + desplazamiento;
+}
+
+void ejecutar_MOV_IN(char* registro_datos){
+
+    uint32_t dir_logica = contexto_ejecutando->si;
+    uint32_t tamanio = tamanio_registro(registro_datos); // para que sea según el tamaño del registro y no uno fijo
+
+    int socket_mem_stick;
+
+    uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick);
+
+    if(dir_fisica == UINT32_MAX){
+        return;
     }
 
-    uint32_t dir_fisica = segmento->base_direccion + desplazamiento_segmento;
+    t_paquete* paquete = crear_paquete_op(LEER_MEMORIA);
+    agregar_entero_a_paquete(paquete, dir_fisica);
+    agregar_entero_a_paquete(paquete, tamanio);
+    enviar_paquete(paquete, socket_mem_stick);
+    eliminar_paquete(paquete);
 
-    return dir_fisica;
+    uint32_t valor = recibir_entero(socket_mem_stick);
+    log_info(logger_obligatorio, "PID: <%d> - Acción: <LEER> - Dirección Física: <%u> - Valor: <%u>", pid_ejecutando, dir_fisica, valor);
+
+    setear_registro(registro_datos, valor);
+}
+
+void ejecutar_MOV_OUT(char* registro_datos){
+
+    uint32_t valor = obtener_valor_registro(registro_datos);
+    uint32_t dir_logica = contexto_ejecutando->di;
+    uint32_t tamanio = tamanio_registro(registro_datos); // para que sea según el tamaño del registro y no uno fijo
+
+    int socket_mem_stick;
+
+    uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick);
+
+    log_info(logger_obligatorio, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%u> - Valor: <%u>", pid_ejecutando, dir_fisica, valor);
+
+    if(dir_fisica == UINT32_MAX){
+        return;
+    }
+
+    t_paquete* paquete = crear_paquete_op(ESCRIBIR_MEMORIA);
+    agregar_entero_a_paquete(paquete, dir_fisica);
+    agregar_enterou32_a_paquete(paquete, valor);
+    enviar_paquete(paquete, socket_mem_stick);
+    eliminar_paquete(paquete);
+
+    recibir_operacion(socket_mem_stick);
+}
+
+void ejecutar_COPY_MEM(char* registro_tamanio){
+
+    uint32_t cantidad = obtener_valor_registro(registro_tamanio);
+    uint32_t origen_logico = contexto_ejecutando->si;
+    uint32_t destino_logico = contexto_ejecutando->di;
+    
+    int socket_mem_stick_origen;
+    int socket_mem_stick_destino;
+
+    uint32_t origen_fisico = mmu_traducir_direccion(origen_logico, cantidad, &socket_mem_stick_origen);
+
+    if(origen_fisico == UINT32_MAX){
+        return;
+    }
+
+    uint32_t destino_fisico = mmu_traducir_direccion(destino_logico, cantidad, &socket_mem_stick_destino);
+
+    if(destino_fisico == UINT32_MAX){
+        return;
+    }
+
+    t_paquete* lectura = crear_paquete_op(LEER_MEMORIA);
+    agregar_entero_a_paquete(lectura, origen_fisico);
+    agregar_entero_a_paquete(lectura, cantidad);
+    enviar_paquete(lectura, socket_mem_stick_origen);
+    eliminar_paquete(lectura);
+
+    void* buffer = recibir_buffer(&cantidad, socket_mem_stick_origen);
+    log_info(logger_obligatorio, "PID: <%d> - Acción: <LEER> - Dirección Física: <%u> - Valor: <%s>", pid_ejecutando, origen_fisico, (char*)buffer);
+
+    t_paquete* escritura = crear_paquete_op(ESCRIBIR_MEMORIA);
+    agregar_entero_a_paquete(escritura, destino_fisico);
+    agregar_a_paquete(escritura, buffer, cantidad);
+    enviar_paquete(escritura, socket_mem_stick_destino);
+    eliminar_paquete(escritura);
+
+    log_info(logger_obligatorio, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%u> - Valor: <%s>", pid_ejecutando, destino_fisico, (char*)buffer);
+
+    free(buffer);
+
+    recibir_operacion(socket_mem_stick_destino);
 }
