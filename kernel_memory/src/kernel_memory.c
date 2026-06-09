@@ -18,6 +18,7 @@ int memoria_Total = 0;
 t_list* estructura_de_tamanios; 
 t_list* lista_de_procesos;
 t_list* conexiones_cpu; //To do: hacer las conexiones con cpus
+int tamanio_bloque;
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
@@ -80,6 +81,8 @@ void manejo_de_stick(){
         agregar_espacio_libre(tamanio_memory_stick);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
 
+        enviar_entero(sticky.socket, cliente_stk); //envio el socket para identificar cada stick
+
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", cliente_stk, tamanio_memory_stick);
         
         printf("creando proceso\n");
@@ -107,7 +110,7 @@ void manejo_de_stick(){
 
 //Cada memory stick se va apilando 
 
-int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
+int recibir_instrucciones_para_el_stick(int conexion_memory_sticky){ //
     t_list* lista;
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion_memory_sticky);
@@ -136,6 +139,7 @@ int recibir_instrucciones_de_la_stick(int conexion_memory_sticky){ //
 			break;
 		}
 	}
+    //To do: recibir instrucciones con stick
 }
 
 // esto ya ta solo recibir segmento, falta chequear (todo funciona en nuestra imaginación)
@@ -161,8 +165,6 @@ void agregar_espacio_libre(int tamanio_del_stick){
     }
     
 }
-
-
 
 //Segmentos
 void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir){
@@ -460,6 +462,45 @@ void* leer_segmento(estructura_del_segmento* segmento){
     return en_la_bolsa_de_doraemon;
 }
 
+void* leer_segmento_limitado(estructura_del_segmento* segmento, int limite){ // To do: Modificar la funcion en base al limite
+    t_list_iterator* iterador = list_iterator_create(sticks);
+    stk_estructura* el_estick = list_iterator_next(iterador); 
+    int suma_sticks = 0; //sumando tamaños para saber en qué sticks estoy
+    void* en_la_bolsa_de_doraemon;
+    while(list_iterator_has_next(iterador)){
+        suma_sticks += el_estick->tama_stk;
+        if(suma_sticks > segmento->base_direccion){
+            if(suma_sticks >= segmento->base_direccion + segmento->tamanio_segmento){
+                en_la_bolsa_de_doraemon = auxiliar_leer_datos(segmento->base_direccion,segmento->tamanio_segmento, el_estick->socket);
+                log_info(logger, "recibiendo data del segmento desde primera mano :)");
+            }
+            else{
+                int bytes_leidos_de_a_poquito = 0;
+                en_la_bolsa_de_doraemon = malloc(segmento->tamanio_segmento);
+                
+                while (bytes_leidos_de_a_poquito < segmento->tamanio_segmento){   
+                    int bytes_a_leer =  fmin(suma_sticks - (segmento->base_direccion + bytes_leidos_de_a_poquito), segmento->tamanio_segmento - bytes_leidos_de_a_poquito);
+                    int bytes_lecturizados = auxiliar_leer_datos(segmento->base_direccion + bytes_leidos_de_a_poquito, bytes_a_leer, el_estick->socket);
+                    memcpy(en_la_bolsa_de_doraemon + bytes_leidos_de_a_poquito, bytes_lecturizados, bytes_a_leer);// + bytes leidos de a poquito para no pisar los datos
+                    free(bytes_lecturizados);
+                    log_info(logger, "data leída del segmento hasta el momento antes del loop");
+                    bytes_leidos_de_a_poquito += bytes_a_leer;
+                    if(suma_sticks == segmento->base_direccion + bytes_leidos_de_a_poquito){
+                        el_estick = list_iterator_next(iterador);
+                        suma_sticks += el_estick->tama_stk;
+                        log_info(logger, "se agregó stick (en la lectura de segmento):3");
+                    }
+                }
+            }
+        }
+        el_estick = list_iterator_next(iterador);
+    }
+
+    list_iterator_destroy(iterador);
+
+    return en_la_bolsa_de_doraemon;
+}
+
 void* leer_datos(int direccion, int tamanio_a_leer){
     int* conexion_CPU = list_get(conexiones_cpu,0);
     envio_paquete_a_cpu(direccion, tamanio_a_leer, *conexion_CPU); //To do: hacer conexiones a cpu
@@ -561,6 +602,40 @@ void crear_proceso(int pid){
     
     printf("proceso encolado\n");
 }
+
+void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
+
+    bool pid_del_proceso(void* ptr){
+        estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
+        return proceso0->pid_proceso == pidDelProceso;
+    };
+
+    estructura_del_proceso* proceso = list_find(lista_de_procesos, pid_del_proceso);
+    t_list_iterator* iterador = list_iterator_create(proceso->segmentosss);
+    estructura_del_segmento* segmento = list_iterator_next(iterador);
+
+    void* bytes = leer_segmento(segmento);
+    while(list_iterator_has_next(iterador)){
+        if(segmento->tamanio_segmento <= tamanio_bloque){
+            t_paquete paquete_a_swap = crear_paquete_op(WRITE_BLOCK);
+            agregar_a_paquete(paquete_a_swap, bytes, segmento->tamanio_segmento);
+            enviar_paquete(paquete_a_swap, conexion_swap);
+
+            int codigo_operacion = recibir_operacion(conexion_swap);
+            if(codigo_operacion != OK){
+                enviar_paquete(paquete_a_swap, conexion_swap);
+                codigo_operacion = recibir_operacion(conexion_swap);
+            }
+
+            eliminar_paquete(paquete_a_swap);
+            eliminar_segmento(pidDelProceso, segmento->id_segmento);
+        }else{ // To do: Hacer el else usando leer_segmento_limitado(segmento, tamanio_bloque), ver que se envien los bytes en paquetes diferentes y que se reciba el ok
+            leer_segmento_limitado(segmento, tamanio_bloque);
+        }
+    segmento = list_iterator_next(iterador);
+    }
+}
+        
 
 //suspension del proceso 
 // tengo que recibir de swap (siempre lo hago al principio de su codigo) el tamaño del archivo

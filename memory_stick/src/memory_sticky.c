@@ -6,6 +6,7 @@ t_memory_stc memory_stk;
 t_log* logger;
 t_config* config;
 char* tamanio_stk;
+int identificador;
 //falta chequear el como alojar los procesos acá al final
 int main(int argc, char* argv[]) {
     saludar("memory_stick");
@@ -29,6 +30,10 @@ int main(int argc, char* argv[]) {
     printf("El tamaño con atoi es: <%d>\n", atoi(tamanio_stk));
 
     enviar_entero(atoi(tamanio_stk), conexion_memoria);
+
+    identificador = recibir_entero(conexion_memoria);
+
+    printf("El identificador es: <%d>", identificador);
 
     pthread_t atiende_cpu_stk, atiende_memoria_stk;
 
@@ -112,8 +117,6 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     log_info(logger, "## Lectura de <%d> bytes\n", tamanio_de_lectura);
     return dato;
 }
-
-
     
 t_memory_stc iniciar_memory_stc(){
    t_memory_stc mt;
