@@ -809,14 +809,14 @@ void iniciar_q_x_cpu(t_cpu_k *cpu, int pid){
     arg->cpu=cpu;
     arg->pid=pid;
 
-    pthread_t timer_quatum;
+    pthread_t timer_quantum;
 
-    pthread_created(&timer_quatum,NULL,timer_quatum,arg);
-    pthread_detach(timer_quatum);
+    pthread_created(&timer_quantum,NULL,timer_quantum,arg);
+    pthread_detach(timer_quantum);
 
 }
 
-void* timer_quatum(void* arg){
+void* timer_quantum(void* arg){
     t_q_args* cpu_pid=(t_q_args*)arg;
     
     t_cpu_k* cpu=cpu_pid->cpu;
