@@ -92,6 +92,11 @@ typedef struct
 } t_paquete;
 
 typedef struct {
+	int id_segmento;
+	int base_direccion;
+	int tamanio_segmento;
+} estructura_del_segmento;
+typedef struct {
 	 uint32_t pc,
 			  di,
 			  si,
@@ -100,6 +105,7 @@ typedef struct {
 			  ebx,
 			  eax;
 	uint8_t ax,bx,cx,dx;
+	t_list* tabla_segmentos;
 }t_contexto_ejecucion;
 
 typedef struct{
