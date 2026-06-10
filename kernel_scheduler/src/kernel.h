@@ -23,6 +23,7 @@ typedef struct {
 
 typedef struct {
    int conexion_ks;
+   int conexion_interrupt;
    uint32_t id;
    bool ocupada;
    uint32_t pid_actual;
@@ -36,10 +37,27 @@ typedef struct
 
 typedef struct {
 char* mutex;
-int mutex;
+int estado;
 t_list* p_blocked;
 t_pcb* proceso_block_pid;
 }t_mutex_k;
+
+typedef struct 
+{
+    int prioridad;
+    char* algorit;
+    t_list* cola_procesos;
+    pthread_mutex_t mutex_cola;
+}t_cmn_k;
+
+t_cmn_k** colas_cmn;
+int niveles_cola;
+
+typedef struct 
+{
+    t_cpu_k*cpu;
+    uint32_t pid;
+}t_q_args;
 
 
 typedef struct {
@@ -83,9 +101,9 @@ pthread_mutex_t mutex_entrada_salida;
 pthread_mutex_t mutex_cola_susp_block;
 pthread_mutex_t mutex_cpu;
 
+
+
 int conexion_memoria;
-
-
 t_list * lista_de_cpu;
 pthread_mutex_t mutex_cpu;
 sem_t sem_cpu_libre;
