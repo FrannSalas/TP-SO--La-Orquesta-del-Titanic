@@ -1,13 +1,25 @@
 #include <utils/hello.h>
 #include <kernel_memory.h>
 
-//para el checkpoint de memoria
-//devolver lista de instruccion
-//cpu en base a un pid, la instruccion que tiene (tener en cuenta el PC y la funcion que abra el archivo y haga todo eso(? )
-//tiene que estar desarrollada el "devolver lista de instrucciones"
-//debe enviar a cpu set bx cx
-//tengo que poder enviar la direccion de memoria cuando reciba lo de stdin y stdout
-//devolver un valor..... investiguen dijo la pizza
+//LISTA DE TO DO's
+// agregar al .h
+// recibir_swap
+// inicializar_array_de_bloques
+// buscar_hueco_en_array
+// estructura_bloques
+// suspencion_de_procesos
+
+// to do:
+// hacer desconexión de memory stick
+// cuando se conecta un stick, avisar a scheduler
+// armar bien la espera de las instrucciones de parte de stick
+// seguir avanzando con los procesos y swap
+// rehacer las conexión con swap, scheduler y cpu
+// limitar el tamaño de los segmentos
+// ver que se hace en caso de que quiere suspender pero no hay huecos
+// chequear conexion con SWAP
+//
+
 
 
 t_config* config;
@@ -19,6 +31,10 @@ t_list* estructura_de_tamanios;
 t_list* lista_de_procesos;
 t_list* conexiones_cpu; //To do: hacer las conexiones con cpus
 int tamanio_bloque;
+int tamanio_del_file;
+int cantidad_de_bloques = tamanio_del_file / tamanio_bloque;
+estructura_bloques array_de_bloques[cantidad_de_bloques];
+
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
@@ -40,13 +56,19 @@ int main(int argc, char* argv[]) {
 
     // int conexion_scheduler = realizar_handshake(kernel_memory.ip_scheduler, kernel_memory.puerto_scheduler, "Kernel_MEMORIA", "KERNEL_SCHEDULER");
 
-    pthread_t atiende_cpu, atiende_memory_stk, atiende_scheduler;
+    pthread_t atiende_cpu, atiende_memory_stk, atiende_scheduler, atiende_swap;
 
     // pthread_create(&atiende_cpu, NULL, (void*) recibir_instrucciones_del_cpu, (void*) conexion_cpu);
 
     pthread_create(&atiende_memory_stk, NULL, (void*) manejo_de_stick, NULL);
     int  socket_servidor_mem = iniciar_servidor(string_itoa(5000));
     int cliente_stick = esperar_cliente(socket_servidor_mem);
+
+    pthread_create(&atiende_swap, NULL, (void*) recibir_swap, NULL);
+
+
+    //TO DO: HAY QUE HACER EL PTHREAD_JOIN
+
 
     // pthread_create(&atiende_scheduler, NULL, (void*) recibir_instrucciones_del_planificador, (void*) conexion_scheduler);
 
@@ -106,6 +128,27 @@ void manejo_de_stick(){
         printf("tamanio total al final de todo: %d\n", memoria_Total);
 
     }
+}
+
+void recibir_swap(){
+    int swapito = iniciar_servidor(kernel_memory.puerto_swap);
+    int cliente_swap = esperar_cliente(swapito);
+
+    t_list* paquete_de_swap = recibir_paquete(cliente_swap);
+    tamanio_bloque = list_get(paquete_de_swap,0);
+    tamanio_del_file = list_get(paquete_de_swap, 1);
+
+    inicializar_array_de_bloques();
+
+    
+}
+
+void inicializar_array_de_bloques(){
+
+    for(int i = 0; i < cantidad_de_bloques ; i++){
+        array_de_bloques[i].pid_process = -1;
+    }
+
 }
 
 //Cada memory stick se va apilando 
@@ -603,6 +646,18 @@ void crear_proceso(int pid){
     printf("proceso encolado\n");
 }
 
+int buscar_hueco_en_array(){
+    int i = 0;
+    while(array_de_bloques[i].pid_process != -1 && i < cantidad_de_bloques){
+        i++;
+    }
+    if( i == cantidad_de_bloques){
+        return -1;
+    }
+
+    return i;
+}
+
 void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
 
     bool pid_del_proceso(void* ptr){
@@ -614,23 +669,57 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
     t_list_iterator* iterador = list_iterator_create(proceso->segmentosss);
     estructura_del_segmento* segmento = list_iterator_next(iterador);
 
-    void* bytes = leer_segmento(segmento);
     while(list_iterator_has_next(iterador)){
+        void* bytes = leer_segmento(segmento);
+        int indice_donde_guardar_bloque = buscar_hueco_en_array();
         if(segmento->tamanio_segmento <= tamanio_bloque){
+            if(indice_donde_guardar_bloque == -1){
+                printf("aca hay trabas");//to do: ver que se hace en caso de que quiere suspender pero no hay huecos
+                break;
+            }
+            enviar_entero(indice_donde_guardar_bloque);
+            array_de_bloques[indice_donde_guardar_bloque].pid_process = pidDelProceso;
+            array_de_bloques[indice_donde_guardar_bloque].id_segmento = segmento->id_segmento;
+            array_de_bloques[indice_donde_guardar_bloque].parte_segmento = 0;
             t_paquete paquete_a_swap = crear_paquete_op(WRITE_BLOCK);
             agregar_a_paquete(paquete_a_swap, bytes, segmento->tamanio_segmento);
             enviar_paquete(paquete_a_swap, conexion_swap);
 
             int codigo_operacion = recibir_operacion(conexion_swap);
-            if(codigo_operacion != OK){
+            while(codigo_operacion != OK){
                 enviar_paquete(paquete_a_swap, conexion_swap);
                 codigo_operacion = recibir_operacion(conexion_swap);
             }
 
             eliminar_paquete(paquete_a_swap);
             eliminar_segmento(pidDelProceso, segmento->id_segmento);
-        }else{ // To do: Hacer el else usando leer_segmento_limitado(segmento, tamanio_bloque), ver que se envien los bytes en paquetes diferentes y que se reciba el ok
-            leer_segmento_limitado(segmento, tamanio_bloque);
+        }else{ 
+            int bytes_leidos = 0;
+            void* buffer = malloc(sizeof(tamanio_bloque));
+            int contador_parte_segmento = 0;
+            for(bytes_leidos; bytes_leidos <= segmento->tamanio_segmento; bytes_leidos += tamanio_bloque){
+                if(indice_donde_guardar_bloque == -1){
+                    printf("aca hay trabas");//to do: ver que se hace en caso de que quiere suspender pero no hay huecos
+                    break;
+                }
+                enviar_entero(indice_donde_guardar_bloque);
+                array_de_bloques[indice_donde_guardar_bloque].pid_process = pidDelProceso;
+                array_de_bloques[indice_donde_guardar_bloque].id_segmento = segmento->id_segmento;
+                array_de_bloques[indice_donde_guardar_bloque].parte_segmento = contador_parte_segmento;
+                memcpy(buffer, bytes + bytes_leidos, tamanio_bloque);
+                t_paquete paquete_a_swap = crear_paquete_op(WRITE_BLOCK);
+                agregar_a_paquete(paquete_a_swap, buffer, tamanio_bloque);
+                enviar_paquete(paquete_a_swap, conexion_swap);
+
+                int codigo_operacion = recibir_operacion(conexion_swap);
+                while(codigo_operacion != OK){
+                    enviar_paquete(paquete_a_swap, conexion_swap);
+                    codigo_operacion = recibir_operacion(conexion_swap);
+                }
+                eliminar_paquete(paquete_a_swap);
+                indice_donde_guardar_bloque = buscar_hueco_en_array();
+            }
+            eliminar_segmento(pidDelProceso, segmento->id_segmento);
         }
     segmento = list_iterator_next(iterador);
     }

@@ -41,12 +41,16 @@ typedef struct{
     int base_direccion;
     int tamanio_segmento;
 }estructura_del_segmento;
-
 typedef struct{
     int direccion_memoria_disp;
     int tamanio_espacio_disp;
 }estructura_tamanios;
 
+typedef struct{
+    int pid_process;
+    int id_segmento;
+    int parte_segmento;
+}estructura_bloques;
 
 t_kernel_memory iniciar_kernel_memory();
 
