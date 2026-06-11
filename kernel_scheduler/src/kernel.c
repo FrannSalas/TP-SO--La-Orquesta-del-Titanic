@@ -160,8 +160,31 @@ int recibir_cpu_dispacht(void* arg){ //esto es el servidor
 
 			break;
         case FIN_QUANTUM:
-            int pid = recibir_entero(conexion);
-            manejar_fin_quantum(pid);
+            int pid_devuelto = recibir_entero(conexion);
+            // Lo comento para no borrar -> manejar_fin_quantum(pid);
+
+            //Buscar PID en EXEC
+            bool buscar_pcb_x_pid_rr(t_pcb* p){
+                return p->pid == pid_devuelto;
+            }
+
+            pthread_mutex_lock(&mutex_cola_exec);
+            t_pcb* proceso_rr = list_remove_by_condition(cola_exec, buscar_pcb_x_pid_rr);
+            pthread_mutex_unlock(&mutex_cola_exec);
+
+            //PONER LOG
+            log_info(logger_obligatorio, "## PID: %d - Desalojado por fin de Quantum", proceso_rr->pid);
+
+            //Liberar CPU
+            cpu->ocupada = false;
+            cpu->pid_actual = 0;
+
+            sem_post(&sem_cpu_libre);
+
+            //Encolar nuevamente
+            agregar_proceso_a_ready(proceso_rr);
+
+
             break;
         case MUTEX_CREATE:
             
@@ -804,35 +827,43 @@ void ejecutar_proceso(t_pcb* proceso){
         }
 }
 void iniciar_q_x_cpu(t_cpu_k *cpu, int pid){
-
+    //Reservar memoria para pasarle argumentos al hilo
     t_q_args* arg=malloc(sizeof(t_q_args));
     arg->cpu=cpu;
     arg->pid=pid;
 
     pthread_t timer_quantum;
 
-    pthread_created(&timer_quantum,NULL,timer_quantum,arg);
+    //Crear hilo y pasar parametros
+    pthread_create(&timer_quantum,NULL,timer_quantum,arg);
+
+    //Hacemos que corra libremente
     pthread_detach(timer_quantum);
 
 }
 
 void* timer_quantum(void* arg){
+    //Recuperar los datos
     t_q_args* cpu_pid=(t_q_args*)arg;
     
     t_cpu_k* cpu=cpu_pid->cpu;
 
     int pid = cpu_pid->pid;
 
+    //Liberar el "arg" dado que copiamos los valores que nos servian
     free(cpu_pid);
 
     usleep(kernel_scheduler.quantum*1000);
-    if(cpu->ocupada&& cpu->pid_actual==pid) enviar_interrupcion(cpu,pid);
+
+    // Si la CPU sigue ocupada y el PID actual es el mismo que empezó el quantum,
+    // significa que no hizo I/O ni terminó. Hay que interrumpirlo.
+    if(cpu->ocupada&& cpu->pid_actual==pid) enviar_interrupcion_rr(cpu,pid);
 
     return NULL;
 
 }
 
-void enviar_interrupcion(t_cpu_k * cpu, int pid){
+void enviar_interrupcion_rr(t_cpu_k * cpu, int pid){
 
     t_paquete * paquete_inter=crear_paquete_op(INTERRUPCION);
     
