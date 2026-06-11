@@ -15,7 +15,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    logger=iniciar_logger(CPU); Es una funcion generica de utils, si queremos inicializarlo desde ahí se cambia el utils para todos(?)
+    logger=iniciar_logger(CPU); // Es una funcion generica de utils, si queremos inicializarlo desde ahí se cambia el utils para todos(?)
     char* id_cpu = argv[2]; // "1", "2"
     char nombre_log[40];
     snprintf(nombre_log,sizeof(nombre_log), "cpu_%s.log", id_cpu); // "cpu_1.log", "cpu_2.log" . . .
