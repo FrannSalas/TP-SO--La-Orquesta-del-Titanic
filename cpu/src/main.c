@@ -3,16 +3,28 @@
 #include <commons/collections/dictionary.h>
 
 t_cpu cpu;
-t_log* logger_obligatorio;
+//t_log* logger_obligatorio;
 uint32_t tam_max_segmento;
 t_dictionary* conexiones_mem_sticks;
 
 int main(int argc, char* argv[]) {
     saludar("cpu");
-    logger=iniciar_logger(CPU);
+
+    if (argc < 3) {
+        fprintf (stderr, "Error: Faltan parámetros.\nUso: %s [Archivo Config] [Identificador]\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    logger=iniciar_logger(CPU); Es una funcion generica de utils, si queremos inicializarlo desde ahí se cambia el utils para todos(?)
+    char* id_cpu = argv[2]; // "1", "2"
+    char nombre_log[40];
+    snprintf(nombre_log,sizeof(nombre_log), "cpu_%s.log", id_cpu); // "cpu_1.log", "cpu_2.log" . . .
+    char nombre_proceso[20];
+    snprintf(nombre_proceso,sizeof(nombre_proceso), "CPU_%s", id_cpu);
+    logger = log_create(nombre_log, nombre_proceso, true, LOG_LEVEL_INFO);
     config=iniciar_config(argv[1]);
     cpu=iniciar_cpu(argv[2]);
- 
+    
     int conexion_kernel_scheduler=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_dispatch,"CPU","Kenrel_planif");
 
     conexion_kernel_memory=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU","Kenrel_Memory");
@@ -136,7 +148,7 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
 
             case FIN_QUANTUM:
                 hay_interrupcion = 1;
-                log_info(logger_obligatorio,"## Interrupción recibida");//LOGGER OBLIGATORIO
+                log_info(logger,"## Interrupción recibida");//LOGGER OBLIGATORIO
                 pid_interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
 			    break;
             
@@ -161,7 +173,7 @@ void ejecutar_ciclo_instruccion(){
     t_instruccion* instruccion = fetch(); 
 
     //LOGGER OBLIGATORIO
-    log_info(logger_obligatorio,"## PID: <%d> - FETCH - Program Counter: <%d>", pid_ejecutando, contexto_ejecutando->pc);
+    log_info(logger,"## PID: <%d> - FETCH - Program Counter: <%d>", pid_ejecutando, contexto_ejecutando->pc);
 
     contexto_ejecutando->pc++;
 
@@ -267,109 +279,109 @@ void execute(op_code instruccion_nombre, t_instruccion* instruccion){
 	{
 	case SET:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <SET>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: <%d> - Ejecutando <SET>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
 		ejecutar_SET(instruccion->parametros2, instruccion->parametros3);
 		break;
     
     case COPY_MEM:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <COPY_MEM>: <%s>", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: <%d> - Ejecutando <COPY_MEM>: <%s>", pid_ejecutando, instruccion->parametros2);
 		ejecutar_COPY_MEM(instruccion->parametros2);
 		break;
         
 	case SUM:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <SUM>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: <%d> - Ejecutando <SUM>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_SUM(instruccion->parametros2, instruccion->parametros3);
 		break;
 
 	case SUB:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <SUB>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: <%d> - Ejecutando <SUB>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
 		ejecutar_SUB(instruccion->parametros2, instruccion->parametros3);
 		break;
 
 	case JNZ:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <JNZ>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: <%d> - Ejecutando <JNZ>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_JNZ(instruccion->parametros2, instruccion->parametros3);
 		break;
 
 	case MUTEX_CREATE:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <MUTEX_CREATE>: <%s>", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: <%d> - Ejecutando <MUTEX_CREATE>: <%s>", pid_ejecutando, instruccion->parametros2);
         ejecutar_MUTEX_CREATE(instruccion->parametros2);
 		break;
 
 	case MUTEX_LOCK:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <MUTEX_LOCK>: <%s>", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: <%d> - Ejecutando <MUTEX_LOCK>: <%s>", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MUTEX_LOCK(instruccion->parametros2);
 		break;
 
 	case MUTEX_UNLOCK:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <MUTEX_UNLOCK>: <%s>", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: <%d> - Ejecutando <MUTEX_UNLOCK>: <%s>", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MUTEX_UNLOCK(instruccion->parametros2);
 		break;
 
     case NOOP:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <NOOP>", pid_ejecutando);
+        log_info(logger, "## PID: <%d> - Ejecutando <NOOP>", pid_ejecutando);
 		ejecutar_NOOP();
 		break;
 
     case MOV_IN:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <MOVE_IN>: <%s>", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: <%d> - Ejecutando <MOVE_IN>: <%s>", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MOV_IN(instruccion->parametros2);
 		break;
 
     case MOV_OUT:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <MOVE_OUT>: <%s>", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: <%d> - Ejecutando <MOVE_OUT>: <%s>", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MOV_OUT(instruccion->parametros2);
 		break;
 
     case MEM_ALLOC:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <MEM_ALLOC>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: <%d> - Ejecutando <MEM_ALLOC>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_MEM_ALLOC(instruccion->parametros2, instruccion->parametros3);
 		break;
 
     case MEM_FREE:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <MEM_FREE>: <%s>", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: <%d> - Ejecutando <MEM_FREE>: <%s>", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MEM_FREE(instruccion->parametros2);
 		break;
 
     case SLEEP:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <SLEEP>: <%s>", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: <%d> - Ejecutando <SLEEP>: <%s>", pid_ejecutando, instruccion->parametros2);
 		ejecutar_SLEEP(instruccion->parametros2);
 		break;
 
     case STDOUT:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <STDOUT>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: <%d> - Ejecutando <STDOUT>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_STDOUT(instruccion->parametros2, instruccion->parametros3);
 		break;
     
     case STDIN:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <STDIN>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: <%d> - Ejecutando <STDIN>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_STDIN(instruccion->parametros2, instruccion->parametros3);
 		break;
 
     case INIT_PROC:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <INIT_PROC>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: <%d> - Ejecutando <INIT_PROC>: <%s> - <%s>", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_INIT_PROC(instruccion->parametros2, instruccion->parametros3);
 		break;
 
     case EXIT:
         //LOGGER OBLIGATORIO
-        log_info(logger_obligatorio, "## PID: <%d> - Ejecutando <EXIT>", pid_ejecutando);
+        log_info(logger, "## PID: <%d> - Ejecutando <EXIT>", pid_ejecutando);
 		ejecutar_EXIT();
 		break;
 
@@ -608,7 +620,7 @@ void ejecutar_MOV_IN(char* registro_datos){
     eliminar_paquete(paquete);
 
     uint32_t valor = recibir_entero(socket_mem_stick);
-    log_info(logger_obligatorio, "PID: <%d> - Acción: <LEER> - Dirección Física: <%u> - Valor: <%u>", pid_ejecutando, dir_fisica, valor);
+    log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%u> - Valor: <%u>", pid_ejecutando, dir_fisica, valor);
 
     setear_registro(registro_datos, valor);
 }
@@ -623,7 +635,7 @@ void ejecutar_MOV_OUT(char* registro_datos){
 
     uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick);
 
-    log_info(logger_obligatorio, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%u> - Valor: <%u>", pid_ejecutando, dir_fisica, valor);
+    log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%u> - Valor: <%u>", pid_ejecutando, dir_fisica, valor);
 
     if(dir_fisica == UINT32_MAX){
         return;
@@ -666,7 +678,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
     eliminar_paquete(lectura);
 
     void* buffer = recibir_buffer(&cantidad, socket_mem_stick_origen);
-    log_info(logger_obligatorio, "PID: <%d> - Acción: <LEER> - Dirección Física: <%u> - Valor: <%s>", pid_ejecutando, origen_fisico, (char*)buffer);
+    log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%u> - Valor: <%s>", pid_ejecutando, origen_fisico, (char*)buffer);
 
     t_paquete* escritura = crear_paquete_op(ESCRIBIR_MEMORIA);
     agregar_entero_a_paquete(escritura, destino_fisico);
@@ -674,7 +686,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
     enviar_paquete(escritura, socket_mem_stick_destino);
     eliminar_paquete(escritura);
 
-    log_info(logger_obligatorio, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%u> - Valor: <%s>", pid_ejecutando, destino_fisico, (char*)buffer);
+    log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%u> - Valor: <%s>", pid_ejecutando, destino_fisico, (char*)buffer);
 
     free(buffer);
 
