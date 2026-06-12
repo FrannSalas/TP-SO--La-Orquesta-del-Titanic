@@ -77,23 +77,47 @@ void* aceptar_cpu(int sockete){
         int conexion_cpu_n=esperar_cliente(sockete,NULL,NULL);
         int r = recibir_operacion(conexion_cpu_n);
         uint32_t id_cpu = recibir_entero(conexion_cpu_n);
-        t_cpu_k* cpu_conectada = malloc(sizeof(t_cpu_k));
-        cpu_conectada->conexion_ks=conexion_cpu_n;
-        cpu_conectada->id=id_cpu;
-        cpu_conectada->ocupada=false;
-        cpu_conectada->pid_actual=0;
-    
-        pthread_mutex_lock(&mutex_cpu);
-        list_add(lista_de_cpu,cpu_conectada);
+
         pthread_mutex_lock(&mutex_cpu);
 
-        log_info(logger_obligatorio,"## CPU %d conectada",id_cpu);
+        bool buscar_cpu_por_id(t_cpu_k* c){
+            return c->id == id_cpu;
+        }
 
-        sem_post(&sem_cpu_libre);
+        t_cpu_k* cpu_existente = list_find(lista_de_cpu, (void*)buscar_cpu_por_id);
 
-        pthread_t hilo_atiende_cpu_dispach;
-        pthread_create(&hilo_atiende_cpu_dispach,null,(void*)recibir_cpu_dispacht,(void*) cpu_conectada);
-        pthread_detach(&hilo_atiende_cpu_dispach);
+        if(cpu_existente == NULL){
+            //Asumimos DISPATCH
+
+            t_cpu_k* cpu_conectada = malloc(sizeof(t_cpu_k));
+            cpu_conectada->conexion_ks = conexion_cpu_n;
+            cpu_conectada->conexion_interrupt = -1;
+            cpu_conectada->id = id_cpu;
+            cpu_conectada->ocupada = false;
+            cpu_conectada->pid_actual = 0;
+            cpu_conectada->t_iniciado = NULL;
+
+            list_add(lista_de_cpu, cpu_conectada);
+            pthread_mutex_unlock(&mutex_cpu);
+
+            log_info(logger, "## CPU %d - Conexion Dispatch recibida", id_cpu);
+        }
+        else{
+            //Asumimos el INTERRUPT
+
+            cpu_existente->conexion_interrupt = conexion_cpu_n;
+            pthread_mutex_unlock(&mutex_cpu);
+
+            log_info(logger_obligatorio,"## CPU %d conectada",id_cpu);
+
+            //Avisar al planificador que hay una CPU lista
+            sem_post(&sem_cpu_libre);
+
+            pthread_t hilo_atiende_cpu_dispatch;
+            pthread_create(&hilo_atiende_cpu_dispatch,NULL,(void*)recibir_cpu_dispatch,(void*) cpu_existente);
+            pthread_detach(&hilo_atiende_cpu_dispatch);
+
+        }
 
     }
 
@@ -101,7 +125,7 @@ void* aceptar_cpu(int sockete){
 
 //====================Atender CPU=====
 
-int recibir_cpu_dispacht(void* arg){ //esto es el servidor
+int recibir_cpu_dispatch(void* arg){ //esto es el servidor
     
     t_cpu_k* cpu=(t_cpu *) arg;
     int conexion=cpu->conexion_ks;
