@@ -40,17 +40,39 @@ int conexion_mem_stk;
 
 t_cpu iniciar_cpu();
 
+
+
 int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT);
 int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH);
+int obtener_socket_mem_stick(char* ip, char* puerto);
+
 t_instruccion* fetch();
 op_code decode(char* nombre_instruccion);
 void checkInturrupt();
 void ejecutar_ciclo_instruccion();
+void execute(op_code instruccion_nombre, t_instruccion* instruccion);
 void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size);
 void setear_registro (char* registro, uint32_t valor);
 uint32_t obtener_valor_registro (char* parametro);
+uint32_t tamanio_registro(char* reg);
 void pedir_tam_max_segmento();
 uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion, int* socket_memory_stick);
+
+void ejecutar_SET (char* parametro1, char* parametro2);
+void ejecutar_SUM(char* reg_destino, char* reg_origen);
+void ejecutar_SUB (char* reg_destino, char* reg_origen);
+void ejecutar_JNZ (char* registro, char* instruccion);
+void ejecutar_NOOP ();
+void ejecutar_MUTEX_CREATE(char* nombre);
+void ejecutar_MUTEX_LOCK(char* nombre);
+void ejecutar_MUTEX_UNLOCK(char* nombre);
+void ejecutar_MEM_ALLOC(char* id_segmento, char* tamanio);
+void ejecutar_MEM_FREE(char* id_segmento);
+void ejecutar_SLEEP(char* tiempo);
+void ejecutar_STDOUT(char* dir_logica, char* tamanio);
+void ejecutar_STDIN(char* dir_logica, char* tamanio);
+void ejecutar_INIT_PROC(char* archivo, char* prioridad);
+void ejecutar_EXIT();
 void ejecutar_MOV_IN(char* registro_datos);
 void ejecutar_MOV_OUT(char* registro_datos);
 void ejecutar_COPY_MEM(char* registro_tamanio);
