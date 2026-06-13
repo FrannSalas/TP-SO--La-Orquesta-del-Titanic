@@ -142,10 +142,12 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             t_list * archivo_prioridad= recibir_string_entero(conexion);
             
-            archivo=list_get(archivo_prioridad,0);
+            archivo=list_remove(archivo_prioridad,0);
             
-            prioridad=list_get(archivo_prioridad,1);
+            prioridad=list_remove(archivo_prioridad,1);
             
+            list_destroy(archivo_prioridad);
+
             t_pcb* proceso=crear_pcb(archivo,prioridad);
 
             pthread_mutex_lock(&mutex_cola_new);
@@ -244,9 +246,11 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
         case MEM_ALLOC:
 			t_list* id_seg_tam=recibir_2enteros(conexion);
                
-            int id_segmento=list_get(id_seg_tam,0);
+            int id_segmento=list_remove(id_seg_tam,0);
 
-            int tam=list_get(id_seg_tam,1);
+            int tam=list_remove(id_seg_tam,1);
+
+            list_destroy(id_seg_tam);
 
             t_paquete* mem=crear_paquete_op(CREACION_DE_SEGMENTO);
 
@@ -259,7 +263,7 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             eliminar_paquete(mem);
 
-            list_destroy(id_seg_tam);
+          
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 
 			break;     
@@ -320,11 +324,12 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
 			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
             
-            uint32_t tam_leer=list_get(tam_leer_y_dr_log,0);
+            uint32_t tam_leer=list_remove(tam_leer_y_dr_log,0);
             
-            uint32_t dr_log=list_get(tam_leer_y_dr_log,1);
+            uint32_t dr_log=list_remove(tam_leer_y_dr_log,1);
             
-
+            list_destroy(tam_leer_y_dr_log):
+           
             ///PROCESO DE EXECT TO BOLOCK
             bool buscar_pcb_x_pid(t_pcb* p1){
                 return p1->pid==pid_ejecutando;
@@ -377,10 +382,11 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
         case STDOUT:
 			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
             
-            uint8_t tam_leer=list_get(tam_leer_y_dr_log,1);
-            uint8_t dr_log=list_get(tam_leer_y_dr_log,0);
+            uint32_t tam_leer=list_remove(tam_leer_y_dr_log,1);
+            uint32_t dr_log=list_remove(tam_leer_y_dr_log,0);
             ///PROCESO DE EXECT TO BOLOCK
-
+            
+            list_destroy(tam_leer_y_dr_log);
 
             //BUSCA el procseso a parti de la cpu
 
@@ -406,7 +412,7 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             //
 
-            t_paquete* paquete_mem=crear_paquete_op(READ_MEM);
+            t_paquete* paquete_mem=crear_paquete_op(ESCRITURA_DE_DATOS);
 
             agregar_entero_a_paquete( paquete_mem,proceso_a_bloquear->pid);
             
@@ -434,7 +440,9 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
             enviar_paquete(paquete_io,io->conexion_io_k);
             eliminar_paquete(paquete_io);   
             cpu->ocupada=false;
-                        
+                    
+            cpu->pid_actual=0;
+
             cpu->t_iniciado=0;
             
             sem_post(&sem_cpu_libre);
@@ -682,32 +690,30 @@ void* ejecutar_entrada_salida(void* arg){
             pthread_mutex_unlock(&mutex_cola_block);
            
              if(proceso_a_quitar!=NULL){
-                pthread_mutex_lock(&mutex_cola_block);
-                proceso_a_quitar = list_remove_by_condition(cola_block,es_estePid);
-                pthread_mutex_unlock(&mutex_cola_block);
                 //LOGER PASO A READY
+                
 
-
-                agregar_proceso_a_ready(proceso_a_quitar);
-
-                 t_paquete* write_mem=crear_paquete_op(ESCRITURA_DE_DATOS);
+               t_paquete* write_mem=crear_paquete_op(ESCRITURA_DE_DATOS);
                agregar_entero_a_paquete(write_mem,proceso_a_quitar->pid);
             
-            agregar_enterou32_a_paquete(write_mem,proceso_a_quitar->registros.si);
+               agregar_enterou32_a_paquete(write_mem,proceso_a_quitar->registros.si);
             
-            agregar_enterou32_a_paquete(write_mem,proceso_a_quitar->max_stdin);
+               agregar_enterou32_a_paquete(write_mem,proceso_a_quitar->max_stdin);
 
-            agregar_a_paquete(write_mem,caracter_leer,proceso_a_quitar->max_stdin);
+               agregar_a_paquete(write_mem,caracter_leer,proceso_a_quitar->max_stdin);
 
-            enviar_paquete(write_mem,conexion_memoria);
-            eliminar_paquete(write_mem);
+               enviar_paquete(write_mem,conexion_memoria);
+               eliminar_paquete(write_mem);
+
+
             
             int r= recibir_operacion(conexion_memoria);
+             agregar_proceso_a_ready(proceso_a_quitar);
             if(r==OK){
-              log_info(logger_obligatorio, "## (%d) finalizó IO y pasa a READY", proceso_a_quitar->pid);
+              
             }
-          
-
+             log_info(logger_obligatorio, "## (%d) finalizó IO y pasa a READY", proceso_a_quitar->pid);
+              
             }
             
            else if(proceso_a_quitar==NULL){
@@ -973,7 +979,6 @@ void enviar_interrupcion_rr(t_cpu_k * cpu, int pid){
 
 }
 
-
 bool ordenar_segun_prioridad(t_pcb* p1,t_pcb* p2){
             return p1->prioridad > p2->prioridad;
 }
@@ -1022,7 +1027,7 @@ void suspReady(){
     sem_wait(&sem_hay_block_a_suspReady);
     pthread_mutex_lock(&mutex_cola_susp_ready);
     list_sort(cola_susp_ready,ordenar_segun_prioridad);
-    t_list_iterator l_susp = list_iterator_create(cola_susp_ready);
+    t_list_iterator* l_susp = list_iterator_create(cola_susp_ready);
     while (list_iterator_has_next(l_susp))
     {
         t_pcb* proceso = list_iterator_next(l_susp);
