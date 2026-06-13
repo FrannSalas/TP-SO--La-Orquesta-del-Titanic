@@ -182,6 +182,8 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             sem_post(&sem_cpu_libre);
 
+            sem_post(&sem_listos_para_exit);
+
 			break;
         case FIN_QUANTUM:
             int pid_devuelto = recibir_entero(conexion);
@@ -252,7 +254,7 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             agregar_entero_a_paquete(mem,tam);
 
-            enviar_paquete(conexion,mem);
+            enviar_paquete(conexion_memoria,mem);
 
 
             eliminar_paquete(mem);
@@ -268,7 +270,7 @@ int recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             agregar_entero_a_paquete(mem,id_segmento);
 
-            enviar_paquete(conexion,mem);
+            enviar_paquete(conexion_memoria,mem);
 
             eliminar_paquete(mem);
 			
@@ -678,9 +680,37 @@ void* ejecutar_entrada_salida(void* arg){
             pthread_mutex_lock(&mutex_cola_block);
             proceso_a_quitar = list_remove_by_condition(cola_block,es_estePid);
             pthread_mutex_unlock(&mutex_cola_block);
+           
+             if(proceso_a_quitar!=NULL){
+                pthread_mutex_lock(&mutex_cola_block);
+                proceso_a_quitar = list_remove_by_condition(cola_block,es_estePid);
+                pthread_mutex_unlock(&mutex_cola_block);
+                //LOGER PASO A READY
 
+
+                agregar_proceso_a_ready(proceso_a_quitar);
+
+                 t_paquete* write_mem=crear_paquete_op(ESCRITURA_DE_DATOS);
+               agregar_entero_a_paquete(write_mem,proceso_a_quitar->pid);
             
-            if(proceso_a_quitar==NULL){
+            agregar_enterou32_a_paquete(write_mem,proceso_a_quitar->registros.si);
+            
+            agregar_enterou32_a_paquete(write_mem,proceso_a_quitar->max_stdin);
+
+            agregar_a_paquete(write_mem,caracter_leer,proceso_a_quitar->max_stdin);
+
+            enviar_paquete(write_mem,conexion_memoria);
+            eliminar_paquete(write_mem);
+            
+            int r= recibir_operacion(conexion_memoria);
+            if(r==OK){
+              log_info(logger_obligatorio, "## (%d) finalizó IO y pasa a READY", proceso_a_quitar->pid);
+            }
+          
+
+            }
+            
+           else if(proceso_a_quitar==NULL){
                 pthread_mutex_lock(&mutex_cola_susp_block);
                 proceso_a_quitar = list_remove_by_condition(cola_susp_block,es_estePid);
                 pthread_mutex_unlock(&mutex_cola_susp_block);
@@ -696,33 +726,12 @@ void* ejecutar_entrada_salida(void* arg){
                  log_info(logger_obligatorio, "## (%d) finalizó IO y pasa a SUSP_READY", proceso_a_quitar->pid);
 
             }
-            t_paquete* write_mem=crear_paquete_op(ESCRITURA_DE_DATOS);
-            agregar_entero_a_paquete(write_mem,proceso_a_quitar->pid);
-            
-            agregar_enterou32_a_paquete(write_mem,proceso_a_quitar->registros.si);
-            
-            agregar_enterou32_a_paquete(write_mem,proceso_a_quitar->max_stdin);
-
-            agregar_a_paquete(write_mem,caracter_leer,proceso_a_quitar->max_stdin);
-
-            enviar_paquete(write_mem,conexion_memoria);
-            eliminar_paquete(write_mem);
+           
 
             free(caracter_leer);
 
-            int r= recibir_operacion(conexion_memoria);
-            if(r==OK){
-              log_info(logger_obligatorio, "## (%d) finalizó IO y pasa a READY", proceso_a_quitar->pid);
-            }
-            if(proceso_a_quitar!=NULL){
-                pthread_mutex_lock(&mutex_cola_block);
-                proceso_a_quitar = list_remove_by_condition(cola_block,es_estePid);
-                pthread_mutex_unlock(&mutex_cola_block);
-                //LOGER PASO A READY
-
-
-                agregar_proceso_a_ready(proceso_a_quitar);
-            }
+           
+           
 
            
             break;
@@ -837,10 +846,10 @@ t_pcb* obtener_proceso_segunPlanificador(){
         proceso_a_elegir=buscar_primero_ready();
         
     }
-    if(strcmp(kernel_scheduler.algoritmo_planificador,"RR")==0){
+    else if(strcmp(kernel_scheduler.algoritmo_planificador,"RR")==0){
         proceso_a_elegir=buscar_RR_ready();
     }
-    if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0){
+    else if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0){
         proceso_a_elegir=buscar_segunCMN_ready();
     }
     log_info(logger,"## %d Pasa del Estado Ready al estado EXECT",proceso_a_elegir->pid);
@@ -868,13 +877,14 @@ t_pcb* buscar_segunCMN_ready(){
         if(list_size(cola_actual->cola_procesos)>0){
             if(strcmp(cola_actual->algorit,"FIFO")==0 || strcmp(cola_actual->algorit,"RR")==0 ){
                 proces=list_remove(cola_actual->cola_procesos,0);
+                pthread_mutex_unlock(&cola_actual->mutex_cola);
             }
         
-           pthread_mutex_unlock(&cola_actual->mutex_cola);
+         
            
            if( proces!=NULL) return proces;
         }
-        pthread_mutex_unlock(&cola_actual->mutex_cola);
+        
         
 
     }
@@ -1008,5 +1018,39 @@ void block_process(){
 }
 
 void suspReady(){
+    while(1){
+    sem_wait(&sem_hay_block_a_suspReady);
+    pthread_mutex_lock(&mutex_cola_susp_ready);
+    list_sort(cola_susp_ready,ordenar_segun_prioridad);
+    t_list_iterator l_susp = list_iterator_create(cola_susp_ready);
+    while (list_iterator_has_next(l_susp))
+    {
+        t_pcb* proceso = list_iterator_next(l_susp);
+      //TCAR UTILS agregar HAY_ESPACIO
+        t_paquete* pa=crear_paquete_op(HAY_ESPACIO);
+         agregar_entero_a_paquete(pa,proceso->pid);
+
+        enviar_paquete(pa,conexion_memoria);
+        eliminar_paquete(pa);
+        int r=recibir_operacion(conexion_memoria);
+
+        if(r==OK){
+            list_iterator_remove(l_susp);
+            t_paquete* des_sus=crear_paquete_op(DES_SUSPENCION_DE_PROCESO);
+            agregar_entero_a_paquete(des_sus,proceso->pid);
+
+            enviar_paquete(des_sus,conexion_memoria);
+            eliminar_paquete(des_sus);
+            int confi=recibir_operacion(conexion_memoria);
+            if (confi==OK){
+                agregar_proceso_a_ready(proceso);
+                //LOGGER
+            }
+        }
+        break;
+    }
+    list_iterator_destroy(l_susp);
+     pthread_mutex_unlock(&mutex_cola_susp_ready);
+   }
 
 }
