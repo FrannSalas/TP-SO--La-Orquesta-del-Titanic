@@ -67,6 +67,7 @@ typedef struct {
     char*archivo;
     uint prioridad;
     uint prioridad_anterior;
+    int max_stdin;
     t_temporal tiempo_block;
 }t_pcb;
 int pid_generador=0;
@@ -99,6 +100,7 @@ pthread_mutex_t mutex_cola_exit;
 pthread_mutex_t mutex_cola_block;
 pthread_mutex_t mutex_entrada_salida;
 pthread_mutex_t mutex_cola_susp_block;
+pthread_mutex_t mutex_cola_susp_ready;
 pthread_mutex_t mutex_cpu;
 
 
