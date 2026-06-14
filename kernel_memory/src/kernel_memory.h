@@ -78,6 +78,14 @@ void* leer(int direccion, int tamanio);
 void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion);
 void crear_proceso(int pid);
 void agregar_espacio_libre(int tamanio_del_stick);
+void actualizar_contexto(int pid, t_contexto_ejecucion contexto);
+estructura_del_proceso* buscar_proceso(int pid);
+void* archivo_de_pseudocodigo(int pid, int pc);
+t_instruccion instruccion_a_manda(char* linea);
+void recibir_swap();
+void inicializar_array_de_bloques();
+int buscar_hueco_en_array();
+void suspencion_de_procesos(int conexion_swap, int pidDelProceso);
 
 
 #endif

@@ -1,15 +1,7 @@
 #include <utils/hello.h>
 #include <kernel_memory.h>
 
-//LISTA DE TO DO's
-// agregar al .h
-// recibir_swap
-// inicializar_array_de_bloques
-// buscar_hueco_en_array
-// estructura_bloques
-// suspencion_de_procesos
-
-// to do:
+// To do:
 // hacer desconexión de memory stick
 // cuando se conecta un stick, avisar a scheduler
 // armar bien la espera de las instrucciones de parte de stick
@@ -18,7 +10,9 @@
 // limitar el tamaño de los segmentos
 // ver que se hace en caso de que quiere suspender pero no hay huecos
 // chequear conexion con SWAP
-//
+// mandarle un identificador de cada stick a cpu
+// borrar parametro4 en el t_instuccion del utils.h en la rama del main
+// corregir el tema del path (en el archivo de pseudocodigo), ta'mal y hay que ver como corregir con el nombre del archivo
 
 
 
@@ -214,7 +208,7 @@ void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSeg
     printf("dentro de crear segmento\n");
     estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);
     printf("espacio encontrado\n");
-    agregar_procesos_a_lista(lista_de_procesos, pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, espacio_disponible -> direccion_memoria_disp);
+    agregar_procesos_a_lista(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, espacio_disponible -> direccion_memoria_disp);
     printf("proceso agregado a la lista\n");
     //tomar desde el inicio del espacio hasta el limite del segmento, modificando estructura_de_tamanios
     //escribir en ese espacio 
@@ -234,17 +228,13 @@ void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSeg
     espacio_disponible->direccion_memoria_disp += tamanioDelNuevoSegmento;
     espacio_disponible->tamanio_espacio_disp -= tamanioDelNuevoSegmento; 
 
-    log_info(logger,"## PID: <%d> - Segmento Creado <%d> - Tamaño: <%d>\n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);
+    log_info(logger,"## PID: <%d> - Segmento Creado <%d> - Tamaño: <%d>\n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);//TO DO: mandar este mensaje dentro de las instrucciones cuando se crea el segmento, no acá dentro
+    //así se puede reutilizar esta función cuando desuspendemos el proceso
 }
 
-void agregar_procesos_a_lista(t_list* lista_de_procesos, int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_memoria){
+void agregar_procesos_a_lista(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_memoria){
     
-    bool pid_proceso(void* ptr){
-        estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
-        return proceso0->pid_proceso == pidDelProceso;
-    };
-
-    estructura_del_proceso* proceso = list_find(lista_de_procesos, pid_proceso);
+    estructura_del_proceso* proceso = buscar_proceso(pidDelProceso);
     estructura_del_segmento* segmento = malloc(sizeof(estructura_del_segmento));
 
     if(proceso == NULL){
@@ -347,12 +337,8 @@ estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios){
 }
 
 void* eliminar_segmento(int pidDelProceso, int id_seg) {
-    bool pid_del_proceso(void* ptr){
-        estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
-        return proceso0->pid_proceso == pidDelProceso;
-    };
 
-    estructura_del_proceso* proceso = list_find(lista_de_procesos, pid_del_proceso);
+    estructura_del_proceso* proceso = buscar_proceso(pidDelProceso);
 
     bool id_del_segmento(void* ptr){
         estructura_del_segmento* segmento0 = (estructura_del_segmento*) ptr;
@@ -620,14 +606,15 @@ void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
     return bytes;
 }
 
-void crear_proceso(int pid){
+void crear_proceso(int pid){ //TO DO: en la sección de crear proceso al recibir la instrucción, hay que ver el tema del path del archivo de instruccion.
     //t_contexto_ejecucion contexto_ejecucion;
     printf("antes del malloc\n");
     estructura_del_proceso* patata = malloc(sizeof(estructura_del_proceso));
-    patata->registros = malloc(sizeof(t_contexto_ejecucion)); // TO DO: hay que cambiar la forma en cómo se elimina esa estructura
+    patata->registros = malloc(sizeof(t_contexto_ejecucion)); // TO DO: hay que cambiar la forma en cómo se elimina esa estructura (va en el finalizar_proceso)
     printf("dentro del proceso, antes de asignar registros\n");
     patata->registros->ax = 0;
     patata->registros->bx = 0;
+    patata->registros->cx = 0;
     patata->registros->dx = 0;
     patata->registros->pc = 0;
     patata->registros->di = 0;
@@ -646,6 +633,83 @@ void crear_proceso(int pid){
     printf("proceso encolado\n");
 }
 
+void actualizar_contexto(int pid, t_contexto_ejecucion contexto){
+
+    estructura_del_proceso* batata = buscar_proceso(pid); // al ser un listado con los punteros a esos procesos, simplemente modifico el proceso
+
+    batata->registros->ax = contexto->registros->ax;
+    batata->registros->bx = contexto->registros->bx;
+    batata->registros->cx = contexto->registros->cx;
+    batata->registros->dx = contexto->registros->dx;
+    batata->registros->pc = contexto->registros->pc;
+    batata->registros->di = contexto->registros->di;
+    batata->registros->eax = contexto->registros->eax;
+    batata->registros->ebx = contexto->registros->ebx;
+    batata->registros->ecx = contexto->registros->ecx;
+    batata->registros->edx = contexto->registros->edx;
+    batata->registros->si = contexto->registros->si;
+
+}
+
+ estructura_del_proceso* buscar_proceso(int pid){
+
+    bool pid_del_proceso(void* ptr){
+        estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
+        return proceso0->pid_proceso == pid;
+    };
+
+    estructura_del_proceso* proceso = list_find(lista_de_procesos, (void*) pid_del_proceso);
+    return proceso;
+}
+
+void* archivo_de_pseudocodigo(int pid, int pc){
+
+    file* archivo = fopen(k.script_base, "r");//TO DO: corregir el tema del path, ta'mal y hay que ver como corregir con el nombre del archivo
+    for(int i = 0; i < pc; i++){
+        char* linea = malloc(25);
+        fgets(linea, 25, archivo);
+        free(linea);
+    }
+    char* linea = malloc(25);
+    fgets(linea, 25, archivo);
+    fclose(archivo);
+    return linea;
+}
+
+t_instruccion instruccion_a_manda(char* linea){
+    char buffer = strdup(linea);
+    t_instruccion instruccion;
+
+    instruccion.parametros1 = NULL;
+    instruccion.parametros2 = NULL;
+    instruccion.parametros3 = NULL;
+    instruccion.parametros4 = NULL;
+
+    char* centinela = strtok(buffer, " \n");
+    
+    if (centinela != NULL) {
+        instruccion.parametros1 = strdup(centinela); // strdup hace una copia segura en memoria dinámica del centinela, para evitar problemas con el buffer original que se va a liberar al salir de la función.
+        centinela = strtok(NULL, " \n");
+
+        if (centinela != NULL) {
+            instruccion.parametros2 = strdup(centinela);
+            centinela = strtok(NULL, " \n");
+
+            if (centinela != NULL) {
+                instruccion.parametros3 = strdup(centinela);
+                centinela = strtok(NULL, " \n");
+
+                if (centinela != NULL) {
+                    instruccion.parametros4 = strdup(centinela);
+                }
+            }
+        }
+    }
+    free(buffer);
+    return instruccion;
+}
+
+
 int buscar_hueco_en_array(){
     int i = 0;
     while(array_de_bloques[i].pid_process != -1 && i < cantidad_de_bloques){
@@ -660,12 +724,7 @@ int buscar_hueco_en_array(){
 
 void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
 
-    bool pid_del_proceso(void* ptr){
-        estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
-        return proceso0->pid_proceso == pidDelProceso;
-    };
-
-    estructura_del_proceso* proceso = list_find(lista_de_procesos, pid_del_proceso);
+    estructura_del_proceso* proceso = buscar_proceso(pidDelProceso);
     t_list_iterator* iterador = list_iterator_create(proceso->segmentosss);
     estructura_del_segmento* segmento = list_iterator_next(iterador);
 
@@ -674,8 +733,8 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
         int indice_donde_guardar_bloque = buscar_hueco_en_array();
         if(segmento->tamanio_segmento <= tamanio_bloque){
             if(indice_donde_guardar_bloque == -1){
-                printf("aca hay trabas");//to do: ver que se hace en caso de que quiere suspender pero no hay huecos
-                break;
+                printf("NO HAY MÁS HUECOS PARA TERMINAR DE SUSPENDER EL PROCESO, YO TIRO ERROCITO CON AMOR");//to do: ver que se hace en caso de que quiere suspender pero no hay huecos
+                break;//en el enunciado no dice nada, fingimos demencia sobre qué hacer al respecto jaja
             }
             enviar_entero(indice_donde_guardar_bloque);
             array_de_bloques[indice_donde_guardar_bloque].pid_process = pidDelProceso;
@@ -699,8 +758,8 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
             int contador_parte_segmento = 0;
             for(bytes_leidos; bytes_leidos <= segmento->tamanio_segmento; bytes_leidos += tamanio_bloque){
                 if(indice_donde_guardar_bloque == -1){
-                    printf("aca hay trabas");//to do: ver que se hace en caso de que quiere suspender pero no hay huecos
-                    break;
+                    printf("NO HAY MÁS HUECOS PARA TERMINAR DE SUSPENDER EL PROCESO, YO TIRO ERROCITO CON AMOR");//to do: ver que se hace en caso de que quiere suspender pero no hay huecos
+                    break;//en el enunciado no dice nada, fingimos demencia sobre qué hacer al respecto jaja
                 }
                 enviar_entero(indice_donde_guardar_bloque);
                 array_de_bloques[indice_donde_guardar_bloque].pid_process = pidDelProceso;
