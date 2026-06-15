@@ -57,6 +57,8 @@ int exect_request_kernel_sch(int conexion){
                 log_info(logger,"## PID : <%d> - Fin de IO",pid);
 
                 t_paquete* fin_io = crear_paquete_op(FIN_IO_SLEEP);
+
+                agregar_entero_a_paquete(fin_io,pid);
                 
                 enviar_paquete(fin_io,conexion);
                 

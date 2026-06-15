@@ -624,6 +624,7 @@ t_kernel iniciar_kernel(){
     pthread_mutex_init( &mutex_cola_block,NULL);
     pthread_mutex_init( &mutex_entrada_salida,NULL);
     pthread_mutex_init(&mutex_cola_susp_block,NULL);
+    pthread_mutex_init(&mutex_cola_susp_ready,NULL);
     pthread_mutex_init(&mutex_cpu,NULL);
 
     sem_init(&sem_cpu_libre,0,0);
@@ -649,67 +650,165 @@ void* ejecutar_entrada_salida(void* arg){
         switch (operacion)
         {
         case FIN_IO_SLEEP:
-            /* code */
+            
+            int pid= recibir_entero(conexion_io);
+            
+            t_pcb* proceso_a_quitar;
+
+             bool es_estePid(t_pcb* p){
+
+                return pid==p->pid;
+            }
+
+            pthread_mutex_lock(&mutex_cola_block);
+
+            proceso_a_quitar = list_remove_by_condition(cola_block,es_estePid);
+            
+            pthread_mutex_unlock(&mutex_cola_block);
+            
+            if(proceso_a_quitar!=NULL){
+             
+               log_info(logger,"## < %d > Proceso pasa de Block a Ready",proceso_a_quitar->pid);
+            
+               agregar_proceso_a_ready(proceso_a_quitar);
+
+            }
+            else if(proceso_a_quitar==NULL){
+                
+                pthread_mutex_lock(&mutex_cola_susp_block);
+
+                proceso_a_quitar=list_remove_by_condition(cola_susp_block,es_estePid);
+
+                pthread_mutex_unlock(&mutex_cola_susp_block);
+
+                //logger de SuspBlock 
+                log_info(logger,"## < %d > Proceso pasa de Suspblock a SuspReady",proceso_a_quitar->pid);
+
+                pthread_mutex_lock(&mutex_cola_susp_ready);
+
+                list_add(cola_susp_ready,proceso_a_quitar);
+
+                pthread_mutex_unlock(&mutex_cola_susp_ready);
+
+                sem_post(&sem_hay_block_a_suspReady);
+            }
+
             
             break;
         case FIN_IO_STDIN:
             t_list* entero_string=recibir_string_entero(conexion_io);
             
-            char* caracter_leer= list_get(entero_string,0);
+            char* caracter_leer= list_remove(entero_string,0);
             
-            int pid = list_get(entero_string,1);
+            int pid = list_remove(entero_string,1);
             t_pcb* proceso_a_quitar;
+            list_destroy(entero_string);
             bool es_estePid(t_pcb* p){
 
                 return pid==p->pid;
             }
 
-            pthread_mutex_lock(&mutex_cola_susp_block);
+            pthread_mutex_lock(&mutex_cola_block);
 
-            bool esta_suspBLOCK=list_any_satisfy(cola_susp_block,es_estePid);
-
-            if(esta_suspBLOCK==true){
-               proceso_a_quitar = list_remove_by_condition(cola_susp_block,es_estePid);
-                sem_post(&sem_hay_block_a_suspReady);
-            }
-            pthread_mutex_unlock(&mutex_cola_susp_block);
-
+            proceso_a_quitar = list_remove_by_condition(cola_block,es_estePid);
+            
+            pthread_mutex_unlock(&mutex_cola_block);
             
 
 
-            pthread_mutex_lock(&mutex_cola_block);
+          
 
-            bool esta_BLOCK = list_any_satisfy(cola_block,es_estePid);
-
-            if(esta_BLOCK==true){
-               proceso_a_quitar = list_remove_by_condition(cola_block,es_estePid);
+            if(proceso_a_quitar!=NULL){
+             
+               log_info(logger,"## < %d > Proceso pasa de Block a Ready",proceso_a_quitar->pid);
+            
                agregar_proceso_a_ready(proceso_a_quitar);
-            }
 
-            pthread_mutex_unlock(&mutex_cola_block);
+               t_paquete * p_meme=crear_paquete_op(STDIN);
+
+               agregar_a_paquete(p_meme,caracter_leer,strlen(caracter_leer)+1);
+            
+               agregar_entero_a_paquete(p_meme,pid);
+
+               enviar_paquete(p_meme,conexion_memoria);
+
+               eliminar_paquete(p_meme);
+
+               free(caracter_leer);
+            }
+            else if(proceso_a_quitar==NULL){
+                
+                pthread_mutex_lock(&mutex_cola_susp_block);
+
+                proceso_a_quitar=list_remove_by_condition(cola_susp_block,es_estePid);
+
+                pthread_mutex_unlock(&mutex_cola_susp_block);
+
+                //logger de SuspBlock 
+                log_info(logger,"## < %d > Proceso pasa de Suspblock a SuspReady",proceso_a_quitar->pid);
+
+                pthread_mutex_lock(&mutex_cola_susp_ready);
+
+                list_add(cola_susp_ready,proceso_a_quitar);
+
+                pthread_mutex_unlock(&mutex_cola_susp_ready);
+
+                sem_post(&sem_hay_block_a_suspReady);
+            }
+           
                         
 
             //logger_obligatorio
 
-            t_paquete * p_meme=crear_paquete_op(STDIN);
-
-            agregar_a_paquete(p_meme,caracter_leer,strlen(caracter_leer)+1);
-            
-            agregar_entero_a_paquete(p_meme,pid);
-
-            enviar_paquete(p_meme,conexion_memoria);
-
-            eliminar_paquete(p_meme);
+           
 
             free(caracter_leer);
-
-            list_remove(entero_string,0);
-
-            list_destroy_and_destroy_elements(entero_string,liberar_ptr);
 
 
             break;
         case FIN_IO_STDOUT:
+        int pid= recibir_entero(conexion_io);
+            
+            t_pcb* proceso_a_quitar;
+
+             bool es_estePid(t_pcb* p){
+
+                return pid==p->pid;
+            }
+
+            pthread_mutex_lock(&mutex_cola_block);
+
+            proceso_a_quitar = list_remove_by_condition(cola_block,es_estePid);
+            
+            pthread_mutex_unlock(&mutex_cola_block);
+            
+            if(proceso_a_quitar!=NULL){
+             
+               log_info(logger,"## < %d > Proceso pasa de Block a Ready",proceso_a_quitar->pid);
+            
+               agregar_proceso_a_ready(proceso_a_quitar);
+
+            }
+            else if(proceso_a_quitar==NULL){
+                
+                pthread_mutex_lock(&mutex_cola_susp_block);
+
+                proceso_a_quitar=list_remove_by_condition(cola_susp_block,es_estePid);
+
+                pthread_mutex_unlock(&mutex_cola_susp_block);
+
+                //logger de SuspBlock 
+                log_info(logger,"## < %d > Proceso pasa de Suspblock a SuspReady",proceso_a_quitar->pid);
+
+                pthread_mutex_lock(&mutex_cola_susp_ready);
+
+                list_add(cola_susp_ready,proceso_a_quitar);
+
+                pthread_mutex_unlock(&mutex_cola_susp_ready);
+
+                sem_post(&sem_hay_block_a_suspReady);
+            }
+
             break;
         
         default:
