@@ -44,7 +44,7 @@ void iniciar_serv_io(){
 void* aceptar_io(int socket_io){
 
     while(1){
-        t_io_k* io_a_conectada;
+        t_io_k* io_a_conectada = malloc(sizeof(t_io_k));
         int conexion_io_n=esperar_cliente(socket_io);
         int r =recibir_operacion(conexion_io_n);
         io_a_conectada->tipo_io =recibir_string(conexion_io_n,logger);
