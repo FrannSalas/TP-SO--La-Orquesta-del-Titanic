@@ -474,13 +474,13 @@ t_io_k* buscar_io(char* tipo){
 
     bool es_tipo_x(t_io_k* io){
 
-        return strcmp(io->tipo_io,tipo);
+        return strcmp(io->tipo_io,tipo) == 0;       //TRUE si son iguales
     }
 
 
     pthread_mutex_lock(&mutex_entrada_salida);
     t_io_k* io_tipo = list_find(lista_entrada_salida,es_tipo_x);
-    pthread_mutex_lock(&mutex_entrada_salida);
+    pthread_mutex_unlock(&mutex_entrada_salida);
 
     return io_tipo;
 }
