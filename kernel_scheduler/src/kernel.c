@@ -949,27 +949,28 @@ t_pcb* buscar_RR_ready(){
 }
 
 t_pcb* buscar_segunCMN_ready(){
-    t_pcb* proces=NULL;
+    t_pcb* process=NULL;
 
     for(int i=0; i<niveles_cola;i++){
         t_cmn_k* cola_actual=colas_cmn[i];
         pthread_mutex_lock(&cola_actual->mutex_cola);
+
         if(list_size(cola_actual->cola_procesos)>0){
             if(strcmp(cola_actual->algorit,"FIFO")==0){
-                proces=list_remove(cola_actual->cola_procesos,0);
+                process=list_remove(cola_actual->cola_procesos,0);
+                pthread_mutex_unlock(&cola_actual->mutex_cola);
+                return process;
             }
             else if(strcmp(cola_actual->cola_procesos,"RR")==0){
-                  proces=list_remove(cola_actual->cola_procesos,0);
+                process=list_remove(cola_actual->cola_procesos,0);
+                pthread_mutex_unlock(&cola_actual->mutex_cola);
+                return process; 
             }
            
-           if( proces!=NULL) return proces;
         }
         pthread_mutex_unlock(&cola_actual->mutex_cola);
-        
-
     }
-    
-
+    return NULL;
 }
 
 
