@@ -4,6 +4,9 @@ t_log* logger;
 t_log* logger_obligatorio;
 t_config* config;
 t_kernel kernel_scheduler;
+
+int conexion_memoria;   //La declaro globalmente para el resto de funciones
+
 int main(int argc, char* argv[]) {
     saludar("kernel_scheduler");
     
@@ -271,8 +274,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             pthread_mutex_unlock(&mutex_cola_block);
             
             cpu->ocupada=false;
-            cpu->pid_actual=null;
-            cpu->t_iniciado=0;
+            cpu->pid_actual= -1;
+            cpu->t_iniciado= NULL;
             
             sem_post(&sem_cpu_libre);
 
