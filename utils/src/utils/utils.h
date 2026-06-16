@@ -110,7 +110,6 @@ typedef struct{
 	char* parametros1;
     char* parametros2;
     char* parametros3;
-	char* parametros4;
 }t_instruccion;
 
 extern t_log* logger;

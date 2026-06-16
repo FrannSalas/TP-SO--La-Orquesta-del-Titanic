@@ -364,7 +364,6 @@ t_instruccion* recibir_instruccion(int socket){
     inst->parametros1 = NULL;
     inst->parametros2 = NULL;
     inst->parametros3 = NULL;
-    inst->parametros4 = NULL;
 
     int size = 0;
     int desp = 0;

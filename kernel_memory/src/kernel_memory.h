@@ -50,6 +50,8 @@ typedef struct{
     int pid_process;
     int id_segmento;
     int parte_segmento;
+    int tamanio_del_segmento;
+    int numero_de_bloque;
 }estructura_bloques;
 
 t_kernel_memory iniciar_kernel_memory();
@@ -66,7 +68,7 @@ estructura_tamanios* buscar_espacio(int tamanio);
 void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir);
 void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_escribir, int direccion_espacio, int tamanio_espacio);
 void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes);
-void agregar_procesos_a_lista(t_list* lista_de_procesos, int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_espacio);
+void agregar_procesos_a_lista(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_espacio);
 void* eliminar_segmento(int pid_proceso, int id_seg);
 void gestion_eliminar_segmentos(estructura_del_segmento* segmento);
 void compactacion();
@@ -78,7 +80,7 @@ void* leer(int direccion, int tamanio);
 void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion);
 void crear_proceso(int pid);
 void agregar_espacio_libre(int tamanio_del_stick);
-void actualizar_contexto(int pid, t_contexto_ejecucion contexto);
+void actualizar_contexto(int pid, t_contexto_ejecucion* contexto);
 estructura_del_proceso* buscar_proceso(int pid);
 void* archivo_de_pseudocodigo(int pid, int pc);
 t_instruccion instruccion_a_manda(char* linea);
