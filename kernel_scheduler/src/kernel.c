@@ -41,11 +41,11 @@ void iniciar_serv_io(){
     pthread_detach(&hilo_io_acepct);
 }
 
-void* aceptar_io(socket_io){
+void* aceptar_io(int socket_io){
 
     while(1){
         t_io_k* io_a_conectada;
-        int conexion_io_n=esperar_cliente(socket_io,NULL,NULL);
+        int conexion_io_n=esperar_cliente(socket_io);
         int r =recibir_operacion(conexion_io_n);
         io_a_conectada->tipo_io =recibir_string(conexion_io_n,logger);
         io_a_conectada->conexion_io_k=conexion_io_n;
@@ -74,7 +74,7 @@ void iniciar_serv_cpu(){
 
 void* aceptar_cpu(int sockete){
     while(1){
-        int conexion_cpu_n=esperar_cliente(sockete,NULL,NULL);
+        int conexion_cpu_n=esperar_cliente(sockete);
         int r = recibir_operacion(conexion_cpu_n);
         uint32_t id_cpu = recibir_entero(conexion_cpu_n);
 
