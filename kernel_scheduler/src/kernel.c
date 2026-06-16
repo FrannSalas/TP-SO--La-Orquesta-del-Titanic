@@ -944,6 +944,10 @@ t_pcb* buscar_primero_ready(){
     return proceso_f;
 }
 
+t_pcb* buscar_RR_ready(){
+    return buscar_primero_ready();
+}
+
 t_pcb* buscar_segunCMN_ready(){
     t_pcb* proces=NULL;
 
