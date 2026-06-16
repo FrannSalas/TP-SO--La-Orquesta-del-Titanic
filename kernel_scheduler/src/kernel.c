@@ -321,9 +321,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
 			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
             
-            uint8_t tam_leer=list_get(tam_leer_y_dr_log,0);
+            uint32_t tam_leer=list_get(tam_leer_y_dr_log,0);
             
-            uint8_t dr_log=list_get(tam_leer_y_dr_log,1);
+            uint32_t dr_log=list_get(tam_leer_y_dr_log,1);
             
 
             ///PROCESO DE EXECT TO BOLOCK
@@ -375,8 +375,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
         case STDOUT:
 			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
             
-            uint8_t tam_leer=list_get(tam_leer_y_dr_log,1);
-            uint8_t dr_log=list_get(tam_leer_y_dr_log,0);
+            uint32_t tam_leer=list_get(tam_leer_y_dr_log,1);
+            uint32_t dr_log=list_get(tam_leer_y_dr_log,0);
             ///PROCESO DE EXECT TO BOLOCK
 
 
