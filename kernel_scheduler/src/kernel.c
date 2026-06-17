@@ -243,14 +243,46 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 			list_iterate(lista, (void*) iterator);
 			break;
         case MEM_ALLOC:
-			lista = recibir_paquete(conexion);
+            t_list* id_seg_tam=recibir_2enteros(conexion);
+
+            int id=list_get(id_seg_tam,0);
+
+            int tam =list_get(id_seg_tam,1);
+
+            list_destroy(id_seg_tam);
+
+            t_paquete* paque=crear_paquete_op(CREACION_DE_SEGMENTO);
+
+            agregar_entero_a_paquete(paque,pid_ejecutando);
+            
+            agregar_entero_a_paquete(paque,id);
+
+            agregar_entero_a_paquete(paque,tam);
+
+          
+            enviar_paquete(paque,conexion_memoria);
+            
+            eliminar_paquete(paque); 
+
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
 			break;     
         case MEM_FREE:
-			lista = recibir_paquete(conexion);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+			int segmento= recibir_entero(conexion);
+           
+
+            t_paquete* paquete_mem=crear_paquete_op(ELIMINACION_DE_SEGMENTO);
+
+            agregar_entero_a_paquete(paquete_mem,pid_ejecutando);
+            
+            agregar_entero_a_paquete(paquete_mem,segmento);
+
+            enviar_paquete(paquete_mem,conexion_memoria);
+
+            eliminar_paquete(paquete_mem);
+            //LOger de syscalls
+
+
 			break;    
         case SLEEP:
             
