@@ -363,7 +363,7 @@ estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios){
     return mayor_tamanio;
 }
 
-void* eliminar_segmento(int pidDelProceso, int id_seg) {
+void eliminar_segmento(int pidDelProceso, int id_seg) {
 
     estructura_del_proceso* proceso = buscar_proceso(pidDelProceso);
 
@@ -753,19 +753,19 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
     while(list_iterator_has_next(iterador)){
         void* bytes = leer_segmento(segmento);
         int indice_donde_guardar_bloque = buscar_hueco_en_array();
-        if(segmento->tamanio_segmento <= tamanio_bloque){
+        /* if(segmento->tamanio_segmento <= tamanio_bloque){
             if(indice_donde_guardar_bloque == -1){
                 printf("NO HAY MÁS HUECOS PARA TERMINAR DE SUSPENDER EL PROCESO, YO TIRO ERROCITO CON AMOR");//to do: ver que se hace en caso de que quiere suspender pero no hay huecos
                 break;//en el enunciado no dice nada, fingimos demencia sobre qué hacer al respecto jaja
             }
-            enviar_entero(indice_donde_guardar_bloque, conexion_swap);
             array_de_bloques[indice_donde_guardar_bloque].pid_process = pidDelProceso;
             array_de_bloques[indice_donde_guardar_bloque].id_segmento = segmento->id_segmento;
             array_de_bloques[indice_donde_guardar_bloque].parte_segmento = 0;
             array_de_bloques[indice_donde_guardar_bloque].tamanio_del_segmento = segmento->tamanio_segmento;
             array_de_bloques[indice_donde_guardar_bloque].numero_de_bloque = indice_donde_guardar_bloque;
             t_paquete* paquete_a_swap = crear_paquete_op(WRITE_BLOCK);
-            agregar_entero_a_paquete(paquete_a_swap, indice_donde_guardar_bloque);
+            agregar_a_paquete(paquete_a_swap, indice_donde_guardar_bloque, sizeof(int));
+            agregar_a_paquete(paquete_a_swap, bytes, segmento->tamanio_segmento);//cambiar EN SWAP
             //Hay que chequear cómo enviar la data para que la escriba swap, porque el recibir_entero una vez que agarra el entero, hace free a todo lo que tiene detrás
             enviar_paquete(paquete_a_swap, conexion_swap);
 
@@ -777,24 +777,31 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
 
             eliminar_paquete(paquete_a_swap);
             eliminar_segmento(pidDelProceso, segmento->id_segmento);
-        }else{ 
+        }else{  */
             int bytes_leidos = 0;
-            void* buffer = malloc(sizeof(tamanio_bloque));
+            void* buffer = malloc(tamanio_bloque);
             int contador_parte_segmento = 0;
-            for(bytes_leidos; bytes_leidos <= segmento->tamanio_segmento; bytes_leidos += tamanio_bloque){
+            for(bytes_leidos; bytes_leidos < segmento->tamanio_segmento; bytes_leidos += tamanio_bloque){
                 if(indice_donde_guardar_bloque == -1){
                     printf("NO HAY MÁS HUECOS PARA TERMINAR DE SUSPENDER EL PROCESO, YO TIRO ERROCITO CON AMOR");//to do: ver que se hace en caso de que quiere suspender pero no hay huecos
                     break;//en el enunciado no dice nada, fingimos demencia sobre qué hacer al respecto jaja
                 }
-                enviar_entero(indice_donde_guardar_bloque, conexion_swap);
                 array_de_bloques[indice_donde_guardar_bloque].pid_process = pidDelProceso;
                 array_de_bloques[indice_donde_guardar_bloque].id_segmento = segmento->id_segmento;
                 array_de_bloques[indice_donde_guardar_bloque].parte_segmento = contador_parte_segmento;
                 array_de_bloques[indice_donde_guardar_bloque].tamanio_del_segmento = segmento->tamanio_segmento;
                 array_de_bloques[indice_donde_guardar_bloque].numero_de_bloque = indice_donde_guardar_bloque;
-                memcpy(buffer, bytes + bytes_leidos, tamanio_bloque);
+                
+                int bytes_restantes = segmento->tamanio_segmento - bytes_leidos;
+        
+                int bytes_a_copiar = (bytes_restantes < tamanio_bloque) ? bytes_restantes : tamanio_bloque;
+
+                memset(buffer, 0, tamanio_bloque);
+
+                memcpy(buffer, bytes + bytes_leidos, bytes_a_copiar);
                 t_paquete* paquete_a_swap = crear_paquete_op(WRITE_BLOCK);
-                agregar_entero_a_paquete(paquete_a_swap, indice_donde_guardar_bloque);
+                agregar_a_paquete(paquete_a_swap, &indice_donde_guardar_bloque, sizeof(int));
+                agregar_a_paquete(paquete_a_swap, buffer, tamanio_bloque);
                 //Hay que chequear cómo enviar la data para que la escriba swap, porque el recibir_entero una vez que agarra el entero, hace free a todo lo que tiene detrás
                 enviar_paquete(paquete_a_swap, conexion_swap);
 
@@ -805,12 +812,18 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
                 }
                 eliminar_paquete(paquete_a_swap);
                 indice_donde_guardar_bloque = buscar_hueco_en_array();
+                contador_parte_segmento++;
             }
-            eliminar_segmento(pidDelProceso, segmento->id_segmento);
-        }
-    segmento = list_iterator_next(iterador);
+        eliminar_segmento(pidDelProceso, segmento->id_segmento);
+        free(buffer);
+
+        segmento = list_iterator_next(iterador);    
     }
+    
+    list_iterator_destroy(iterador);
+
 }
+//}
 
 void des_suspencion_de_proceso(int conexion_swap, int pid){
 
@@ -823,14 +836,17 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
         }
         i++;
     }
-
     t_list_iterator* iterador = list_iterator_create(lista_de_los_bloques);
     estructura_bloques* el_bloque = list_iterator_next(iterador);
+    void* buffer = malloc(el_bloque->tamanio_del_segmento);
 
     while(list_iterator_has_next(iterador)){
-        int bytes_leidos = 0;
 
-        while(bytes_leidos <= el_bloque->tamanio_del_segmento){//cuando un bloque tiene el tamaño del segmento (bloque completo o parte del segmento)
+        int el_tamanio_del_segmento = el_bloque->tamanio_del_segmento;
+        int bytes_leidos = 0;
+        void* data_leido;
+        while(bytes_leidos < el_tamanio_del_segmento){//cuando un bloque tiene el tamaño del segmento (bloque completo o parte del segmento)
+            
             t_paquete* paquete_a_swap = crear_paquete_op(READ_BLOCK);
             agregar_entero_a_paquete(paquete_a_swap, el_bloque->numero_de_bloque);
             enviar_paquete(paquete_a_swap, conexion_swap);
@@ -840,16 +856,49 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
             int codigo_operacion = recibir_operacion(conexion_swap);
             if(codigo_operacion == FIN_READ_BLOCK){
                 t_paquete* paquete_de_swap = recibir_paquete(conexion_swap);
-                void* data_leido = list_get(paquete_a_swap, 0);
+                data_leido = list_get(paquete_de_swap, 0);
+                eliminar_paquete(paquete_de_swap);
             }
             bytes_leidos += tamanio_bloque;
-            if(bytes_leidos > el_bloque->tamanio_del_segmento){
+            if(bytes_leidos > el_tamanio_del_segmento){
                 //TO DO: traer los bytes necesarios, no todo el bloque
+                memcpy(buffer + (bytes_leidos - tamanio_bloque), data_leido, el_bloque->tamanio_del_segmento - (bytes_leidos - tamanio_bloque));
             }
-            
+            else{
+                memcpy(buffer + (bytes_leidos - tamanio_bloque), data_leido, tamanio_bloque);
+            }
+
+            if(list_iterator_has_next(iterador)){
+                el_bloque = list_iterator_next(iterador);
+            }
+            else{
+                break;
+            }
         }
         //copiar los bytes y mandarlo a escribir a memoria, //usar 
+        estructura_tamanios* alojamiento_del_segmento = buscar_espacio(el_tamanio_del_segmento);
+
+        escribir_segmento_en_memoria(el_tamanio_del_segmento, buffer, alojamiento_del_segmento->direccion_memoria_disp, alojamiento_del_segmento->tamanio_espacio_disp);
     }
+    list_iterator_destroy(iterador);
+
+}
+
+void finalizacion_de_proceso(int pid){
+    
+    estructura_del_proceso* el_proceso = buscar_proceso(pid);
+    
+    t_list_iterator* iterador = list_iterator_create(el_proceso -> segmentosss);
+    estructura_del_segmento* el_segmento = list_iterator_next(iterador);
+    while(list_iterator_has_next(iterador)){
+
+        eliminar_segmento(pid, el_segmento -> id_segmento);
+        el_segmento = list_iterator_next(iterador);
+    }
+    list_iterator_destroy(iterador);
+    //TO DO: terminar de eliminar el proceso
+    //list_remove_and_destroy_element(lista_de_procesos, )
+
 
 }
 

@@ -69,7 +69,7 @@ void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSeg
 void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_escribir, int direccion_espacio, int tamanio_espacio);
 void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes);
 void agregar_procesos_a_lista(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_espacio);
-void* eliminar_segmento(int pid_proceso, int id_seg);
+void eliminar_segmento(int pid_proceso, int id_seg);
 void gestion_eliminar_segmentos(estructura_del_segmento* segmento);
 void compactacion();
 bool menor_direccion(void* seg1, void* seg2);
@@ -88,6 +88,8 @@ void recibir_swap();
 void inicializar_array_de_bloques();
 int buscar_hueco_en_array();
 void suspencion_de_procesos(int conexion_swap, int pidDelProceso);
+void des_suspencion_de_proceso(int conexion_swap, int pid);
+void finalizacion_de_proceso(int pid);
 
 
 #endif

@@ -31,13 +31,22 @@ int main(int argc, char* argv[]) {
         switch (op)
         {
         case READ_BLOCK:
-            uint32_t bloque_r = recibir_entero(conexion_kernel_memory);
+            /* uint32_t bloque_r = recibir_entero(conexion_kernel_memory);
 
             log_info(logger,"## Lectura del Bloque: < %d >",bloque_r);
 
-            void* buffer = malloc(swapy.block_size);
+            void* buffer = malloc(swapy.block_size); */
+
+            t_paquete* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
+            int numero_del_bloque = list_get(paquetito_de_KM, 0);
+
+            log_info(logger,"## Lectura del Bloque: < %d >",numero_del_bloque);
+
+            eliminar_paquete(paquetito_de_KM);
             
-            pread(file,buffer,swapy.block_size,bloque_r*swapy.block_size);
+            void* buffer = malloc(swapy.block_size);
+
+            pread(file, buffer, swapy.block_size, numero_del_bloque * swapy.block_size);
 
             t_paquete* p = crear_paquete_op(FIN_READ_BLOCK);
 
@@ -49,16 +58,23 @@ int main(int argc, char* argv[]) {
 
             break;
         case WRITE_BLOCK:
-
-            uint32_t bloque = recibir_entero(conexion_kernel_memory);
+            //corregir con el recibir_paquete y traer la data
+           /*  uint32_t bloque = recibir_entero(conexion_kernel_memory);
 
             log_info(logger,"## Escritura del Bloque: < %d >",bloque);
 
             int data_size;
 
-            void*data = recibir_buffer(&data_size,conexion_kernel_memory);
+            void*data = recibir_buffer(&data_size,conexion_kernel_memory); */
+            t_paquete* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
+            int numero_del_bloque = list_get(paquetito_de_KM, 0);
 
-            pwrite(file,data,swapy.block_size,bloque*swapy.block_size);
+            log_info(logger,"## Escritura del Bloque: < %d >",numero_del_bloque);
+
+            void* data = list_get(paquetito_de_KM, 1);
+            eliminar_paquete(paquetito_de_KM);
+            
+            pwrite(file, data, swapy.block_size, numero_del_bloque * swapy.block_size);
 
             t_paquete* p_ = crear_paquete_op(OK);
             
