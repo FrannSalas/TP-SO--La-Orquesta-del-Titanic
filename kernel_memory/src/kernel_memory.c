@@ -48,6 +48,7 @@ int tamanio_del_file;
 int cantidad_de_bloques;
 estructura_bloques* array_de_bloques;
 int swapito;
+int conexion_KS;
 
 
 int main(int argc, char* argv[]) {
@@ -83,8 +84,12 @@ int main(int argc, char* argv[]) {
     pthread_create(&atiende_scheduler, NULL, (void*) recibir_KS, NULL);
 
     //pthread_create(&atiende_cpu, NULL, (void*) manejo_de_cpu, NULL);
+    
 
-
+    pthread_join(atiende_memory_stk, NULL);
+    pthread_join(atiende_swap, NULL);
+    pthread_join(atiende_scheduler, NULL);
+    //pthread_join(atiende_cpu, NULL);
     //TO DO: HAY QUE HACER EL PTHREAD_JOIN
 
 
@@ -118,6 +123,11 @@ void manejo_de_stick(){
         sticky->tama_stk = tamanio_memory_stick;
         list_add(sticks, sticky);
         printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
+
+        pthread_t hilo_vigilante;
+        pthread_create(&hilo_vigilante, NULL, monitorear_stick_conectado, (void*) sticky);
+        pthread_detach(hilo_vigilante);
+
         agregar_espacio_libre(tamanio_memory_stick);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
 
@@ -168,9 +178,30 @@ void recibir_swap(){
 }
 
 void recibir_KS(){
+    conexion_KS = iniciar_servidor(kernel_memory.puerto_scheduler);
+    int cliente_KS = esperar_cliente(conexion_KS);
+
 
 }
 
+void* monitorear_stick_conectado(void* arg) {
+    stk_estructura* el_stick = (stk_estructura*) arg;
+    int codigo_operacion;
+    
+    int status = recv(el_stick->socket, &codigo_operacion, sizeof(int), MSG_WAITALL);
+    
+    if (status <= 0) {
+        log_error(logger, "El Memory Stick en socket <%d> se desconectó!", el_stick->socket);
+        
+        t_paquete* paquete_corrupcion = crear_paquete_op(MEMORIA_CORRUPTA); 
+        enviar_paquete(paquete_corrupcion, conexion_KS); 
+        eliminar_paquete(paquete_corrupcion);
+        
+        close(el_stick->socket);
+    }
+    
+    return NULL;
+}
 
 void inicializar_array_de_bloques(){
 

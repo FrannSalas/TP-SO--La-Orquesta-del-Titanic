@@ -90,6 +90,6 @@ int buscar_hueco_en_array();
 void suspencion_de_procesos(int conexion_swap, int pidDelProceso);
 void des_suspencion_de_proceso(int conexion_swap, int pid);
 void finalizacion_de_proceso(int pid);
-
+void* monitorear_stick_conectado(void* arg);
 
 #endif

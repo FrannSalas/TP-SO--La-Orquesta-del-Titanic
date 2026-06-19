@@ -23,24 +23,27 @@ int main(int argc, char* argv[]) {
 
     printf("Puerto escucha <%d>\n", memory_stk.puerto_memoria);
 
-    int conexion_memoria = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria, "Memory_stick", "Kernel memory");
-
+    int conexion_memoria_main = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria, "Memory_stick", "Kernel memory");
+    int control_de_vivo = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria, "Memory stick reportandose vivo", "Kernel memory");
     printf("El tamaño es: <%s>\n", tamanio_stk);
 
     printf("El tamaño con atoi es: <%d>\n", atoi(tamanio_stk));
 
-    enviar_entero(atoi(tamanio_stk), conexion_memoria);
+    enviar_entero(atoi(tamanio_stk), conexion_memoria_main);
 
-    identificador = recibir_entero(conexion_memoria);
+    identificador = recibir_entero(conexion_memoria_main);
 
     printf("El identificador es: <%d>", identificador);
 
     pthread_t atiende_cpu_stk, atiende_memoria_stk;
 
     // pthread_create(&atiende_cpu_stk, NULL, (void*) recibir_sticky, (void*) socket_cpu);
-    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_sticky, (void*) conexion_memoria);
+    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_sticky, (void*) conexion_memoria_main);
     // pthread_detach(atiende_cpu_stk);
-    pthread_detach(atiende_memoria_stk);
+    int basura;
+    recv(control_de_vivo, &basura, sizeof(int), MSG_WAITALL);
+
+    pthread_join(atiende_memoria_stk, NULL);
 
 
     return 0;
@@ -59,9 +62,9 @@ int recibir_sticky(int conexion){ //aca estuvo el zorro
 
 		case ESCRITURA_DE_DATOS:
 			lista = recibir_paquete(conexion);
-            posicion = list_get(lista, 0);
-            tamanio = list_get(lista, 1);
-            int dato = list_get(lista, 2);
+            posicion = (int)(uintptr_t) list_get(lista, 0);
+            tamanio = (int)(uintptr_t) list_get(lista, 1);
+            void* dato = list_get(lista, 2);
 
             log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
@@ -73,8 +76,8 @@ int recibir_sticky(int conexion){ //aca estuvo el zorro
 
         case LECTURA_DE_DATOS:
 			lista = recibir_paquete(conexion);
-            posicion = list_get(lista, 0);
-            tamanio = list_get(lista, 1);
+            posicion = (int)(uintptr_t) list_get(lista, 0);
+            tamanio = (int)(uintptr_t) list_get(lista, 1);
 
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
@@ -117,7 +120,27 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     log_info(logger, "## Lectura de <%d> bytes\n", tamanio_de_lectura);
     return dato;
 }
-    
+//TO DO: chequear
+/* // 1. Declarar globalmente arriba de todo:
+void* espacio_de_almacenamiento;
+
+// 2. En el main, después de leer tamanio_stk:
+espacio_de_almacenamiento = malloc(atoi(tamanio_stk));
+
+// 3. En tus funciones, sumarle la posición al espacio real:
+void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
+    memcpy(espacio_de_almacenamiento + posicion, dato, tamanio_del_dato);
+    log_info(logger,"##Escritura de <%d> bytes", tamanio_del_dato);
+}
+
+void* leer_dato(int posicion, int tamanio_de_lectura){
+    void* dato = malloc(tamanio_de_lectura);
+    memcpy(dato, espacio_de_almacenamiento + posicion, tamanio_de_lectura);
+    log_info(logger, "## Lectura de <%d> bytes", tamanio_de_lectura);
+    return dato;
+} */
+
+
 t_memory_stc iniciar_memory_stc(){
    t_memory_stc mt;
     
