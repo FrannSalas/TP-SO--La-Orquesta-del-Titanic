@@ -5,27 +5,27 @@
 // URGENTE: CORREGIR LA DATA A ESCRIBIR EN SUSPENCION DE PROCESO
 
 // Parte relacionado con Stick:
-// - hacer desconexión de memory stick
-// - cuando se conecta un stick, avisar a scheduler
-// - armar bien la espera de las instrucciones de parte de stick
-// - mandarle un identificador de cada stick a cpu
+// - hacer desconexión de memory stick (HECHO, toca testear)
+// - cuando se conecta un stick, avisar a scheduler (HECHO, toca testear)
+// - armar bien la espera de las instrucciones de parte de stick(stick no manda ninguna instruccion, menos falopa y más codigo)
+// - mandarle un identificador de cada stick a cpu (Pendiente)
 
 // Funciones Faltantes a desarrollar por completo:
-// - Desuspención de procesos
+// - Desuspención de procesos (HECHO)
 // - Finalización de Procesos
 // - Lectura de Datos STDIN/STDOUT
 // - Escritura de Datos STDIN/STDOUT
 
 // Parte de KM MAIN:
-// - rehacer las conexión con swap, scheduler y cpu
-// - limitar el tamaño de los segmentos
+// - rehacer las conexión con swap, scheduler y cpu (EN PROCESO)
+// - limitar el tamaño de los segmentos (Pendiente)
 // ver que se hace en caso de que quiere suspender pero no hay huecos (Caso Ignorar por no aparecer por ningun lado)
 
 // Parte de Testeos:
-// chequear conexion con SWAP
+// chequear conexion con SWAP (Pendiente)
 
 // Parte del Branch Main:
-// borrar parametro4 en el t_instuccion del utils.h en la rama del main
+// borrar parametro4 en el t_instuccion del utils.h en la rama del main (HECHO)
 
 // Correcciones a realizar con la presencia del Peperonni
 // corregir el tema del path (en el archivo de pseudocodigo), ta'mal y hay que ver como corregir con el nombre del archivo (verlo con Pizza)
@@ -33,7 +33,7 @@
 
 // To do de Zhang y Gret:
 // Finalización 
-
+//TO DO: hacer el chequeo de espacio disponible en la interaccion con scheduler cuando nos pide crear segmento
 
 t_config* config;
 t_log* logger;
@@ -241,7 +241,7 @@ void agregar_espacio_libre(int tamanio_del_stick){
 //Segmentos
 void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir, estructura_tamanios* espacio_disponible){
     printf("dentro de crear segmento\n");
-    /* estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);
+    /* estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento); 
     if(espacio_disponible == NULL){
         t_paquete* paquete = crear_paquete_op(COMPACTAR);
         enviar_paquete(paquete, conexion_KS);
@@ -463,44 +463,59 @@ void gestion_eliminar_segmentos(estructura_del_segmento* segmento){
 }
 
 void compactacion(){
-    t_list* segmentos_totales;
+    t_list* segmentos_totales = list_create();
     
     t_list_iterator* iterador = list_iterator_create(lista_de_procesos);
-    estructura_del_proceso* proceso = list_iterator_next(iterador);
+    
 
     while(list_iterator_has_next(iterador)){
+        estructura_del_proceso* proceso = list_iterator_next(iterador);
         list_add_all(segmentos_totales, proceso->segmentosss);
-        proceso = list_iterator_next(iterador);
     }
 
     list_iterator_destroy(iterador);
+
     list_sort(segmentos_totales, menor_direccion);
 
     t_list_iterator* iterador2 = list_iterator_create(segmentos_totales);
-    estructura_del_segmento* segmento_actual = list_iterator_next(iterador2);
+
+    int desplazamiento_libre = 0;
+
+    
     estructura_del_segmento* segmento_anterior = NULL;
 
     while(list_iterator_has_next(iterador2)){
-        if(segmento_anterior == NULL){
-            if(segmento_actual->base_direccion != 0){
+        estructura_del_segmento* segmento_actual = list_iterator_next(iterador2);
+            if(segmento_actual->base_direccion != desplazamiento_libre){
                 void* bytes_a_escribir = leer_segmento(segmento_actual);
-                escribir_segmento_en_memoria(segmento_actual->tamanio_segmento, bytes_a_escribir, 0, (segmento_actual->tamanio_segmento + segmento_actual->base_direccion));
+                escribir_segmento_en_memoria(segmento_actual->tamanio_segmento, bytes_a_escribir, desplazamiento_libre, segmento_actual->tamanio_segmento);
+                //escribir_segmento_en_memoria(segmento_actual->tamanio_segmento, bytes_a_escribir, 0, (segmento_actual->tamanio_segmento + segmento_actual->base_direccion));
+                
+                segmento_actual->base_direccion = desplazamiento_libre;
+                free(bytes_a_escribir); 
             }
-        } else {
-                void* bytes_a_escribir = leer_segmento(segmento_actual);
+                /* oid* bytes_a_escribir = leer_segmento(segmento_actual);
                 int posicion_a_escribir = segmento_anterior->tamanio_segmento + segmento_anterior->base_direccion;
                 escribir_segmento_en_memoria(segmento_actual->tamanio_segmento, bytes_a_escribir, posicion_a_escribir, (segmento_actual->tamanio_segmento + (segmento_actual->base_direccion - posicion_a_escribir)));
-        }
-        segmento_anterior = segmento_actual;
-        segmento_actual = list_iterator_next(iterador2);
+ */        desplazamiento_libre += segmento_actual->tamanio_segmento;
     }
+    list_iterator_destroy(iterador2);
+
+    list_destroy(segmentos_totales);
     list_clean_and_destroy_elements(estructura_de_tamanios, free);
+
     estructura_tamanios* nuevo_espacio_disponible = malloc(sizeof(estructura_tamanios));
-    nuevo_espacio_disponible->direccion_memoria_disp = segmento_actual->base_direccion + segmento_actual->tamanio_segmento;
-    nuevo_espacio_disponible->tamanio_espacio_disp = memoria_Total - nuevo_espacio_disponible->direccion_memoria_disp;
+    
+    nuevo_espacio_disponible->direccion_memoria_disp = desplazamiento_libre; 
+    nuevo_espacio_disponible->tamanio_espacio_disp = memoria_Total - desplazamiento_libre;
+    
     list_add(estructura_de_tamanios, nuevo_espacio_disponible);
 
-    list_iterator_destroy(iterador2);
+    /* estructura_tamanios* nuevo_espacio_disponible = malloc(sizeof(estructura_tamanios));
+    nuevo_espacio_disponible->direccion_memoria_disp = segmento_actual->base_direccion + segmento_actual->tamanio_segmento;
+    nuevo_espacio_disponible->tamanio_espacio_disp = memoria_Total - nuevo_espacio_disponible->direccion_memoria_disp;
+    list_add(estructura_de_tamanios, nuevo_espacio_disponible); */
+
 }
  
 bool menor_direccion(void* seg1, void* seg2) {
