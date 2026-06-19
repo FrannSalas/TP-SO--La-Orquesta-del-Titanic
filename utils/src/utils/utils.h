@@ -70,7 +70,8 @@ typedef enum
 	WRITE_BLOCK,
 	FIN_WRITE_BLOCK,
 	CALCULAR_DIRECCION,
-	COMPACTAR
+	COMPACTAR,,
+	MEMORIA_CORRUPTA
 }op_code;
 
 typedef enum 
