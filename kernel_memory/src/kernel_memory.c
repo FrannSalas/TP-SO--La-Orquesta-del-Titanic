@@ -47,6 +47,7 @@ int tamanio_bloque;//están inicializados porque sino, rompe por C
 int tamanio_del_file;
 int cantidad_de_bloques;
 estructura_bloques* array_de_bloques;
+int swapito;
 
 
 int main(int argc, char* argv[]) {
@@ -79,6 +80,8 @@ int main(int argc, char* argv[]) {
 
     pthread_create(&atiende_swap, NULL, (void*) recibir_swap, NULL);
 
+    pthread_create(&atiende_scheduler, NULL, (void*) recibir_KS, NULL);
+
     //pthread_create(&atiende_cpu, NULL, (void*) manejo_de_cpu, NULL);
 
 
@@ -110,10 +113,10 @@ void manejo_de_stick(){
         printf("\n El tamanio del memory stick es: <%d>\n",tamanio_memory_stick);
         memoria_Total += tamanio_memory_stick;
         printf("tamanio total antes de agregar el stick: %d\n", memoria_Total);
-        stk_estructura sticky;
-        sticky.socket = cliente_stk;
-        sticky.tama_stk = tamanio_memory_stick;
-        list_add(sticks, &sticky);
+        stk_estructura* sticky = malloc(sizeof(stk_estructura));
+        sticky->socket = cliente_stk;
+        sticky->tama_stk = tamanio_memory_stick;
+        list_add(sticks, sticky);
         printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
         agregar_espacio_libre(tamanio_memory_stick);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
@@ -122,7 +125,7 @@ void manejo_de_stick(){
 
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", cliente_stk, tamanio_memory_stick);
         
-        printf("creando proceso\n");
+        /* printf("creando proceso\n");
         sleep(3);
         crear_proceso(13);
         printf("proceso supuestamente creado\n");
@@ -140,13 +143,13 @@ void manejo_de_stick(){
         printf("la direccion del segmento:%d\n", segmentitos -> base_direccion);
         printf("el tamanio del segmento:%d\n", segmentitos -> tamanio_segmento);
 
-        printf("tamanio total al final de todo: %d\n", memoria_Total);
+        printf("tamanio total al final de todo: %d\n", memoria_Total); */
 
     }
 }
 
 void recibir_swap(){
-    int swapito = iniciar_servidor(kernel_memory.puerto_swap);
+    swapito = iniciar_servidor(kernel_memory.puerto_swap);
     int cliente_swap = esperar_cliente(swapito);
 
     t_list* paquete_de_swap = recibir_2enteros(cliente_swap);
@@ -164,6 +167,11 @@ void recibir_swap(){
 
 }
 
+void recibir_KS(){
+
+}
+
+
 void inicializar_array_de_bloques(){
 
     for(int i = 0; i < cantidad_de_bloques ; i++){
@@ -174,37 +182,6 @@ void inicializar_array_de_bloques(){
 
 //Cada memory stick se va apilando 
 
-int recibir_instrucciones_para_el_stick(int conexion_memory_sticky){ //
-    t_list* lista;
-    while (1) {
-		int codigo_operacion = recibir_operacion(conexion_memory_sticky);
-		switch (codigo_operacion) {
-		case MENSAJE:
-			recibir_mensaje(conexion_memory_sticky);
-			break;
-
-		case PAQUETE:
-			lista = recibir_paquete(conexion_memory_sticky);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
-			break;
-
-        // case CONECTAR_STICK:
-            //recibir tamaño del stick, y sumar a la memoria total
-            //meter el hilo? para estar pendiente de si se conecta (crear un hilo interno para chequear? aca dentro?)
-            //meter un while de tipo handshake todo el tiempo de ejecucion ? 
-
-		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
-
-		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
-	}
-    //To do: recibir instrucciones con stick
-}
 
 // esto ya ta solo recibir segmento, falta chequear (todo funciona en nuestra imaginación)
 //checkpoints internos
@@ -231,9 +208,20 @@ void agregar_espacio_libre(int tamanio_del_stick){
 }
 
 //Segmentos
-void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir){
+void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir, estructura_tamanios* espacio_disponible){
     printf("dentro de crear segmento\n");
-    estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);
+    /* estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);
+    if(espacio_disponible == NULL){
+        t_paquete* paquete = crear_paquete_op(COMPACTAR);
+        enviar_paquete(paquete, conexion_KS);
+        eliminar_paquete(paquete);
+
+        int codigo_operacion = recibir_operacion(conexion_KS);
+        switch(codigo_operacion){
+            case COMPACTAR:
+
+        }
+    } */
     printf("espacio encontrado\n");
     agregar_procesos_a_lista(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, espacio_disponible -> direccion_memoria_disp);
     printf("proceso agregado a la lista\n");
@@ -280,15 +268,17 @@ void agregar_procesos_a_lista(int pidDelProceso, int idDelSegmento, int tamanioD
 
 void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_escribir, int direccion_espacio, int tamanio_espacio){
     t_list_iterator* iterador = list_iterator_create(sticks);
-    stk_estructura* el_estick = list_iterator_next(iterador); 
+    stk_estructura* el_estick;
     int suma_sticks = 0; //sumando tamaños para saber en qué sticks estoy
     while(list_iterator_has_next(iterador)){
+        el_estick = list_iterator_next(iterador);
         suma_sticks += el_estick->tama_stk;
         if(suma_sticks > direccion_espacio){
 
             if(suma_sticks >= direccion_espacio + tamanioDelNuevoSegmento){
                 escribir_dato(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
                 log_info(logger, "enviando data desde primera mano :)\n");
+                break;
             }
             else{
                 int bytes_enviados = 0;
@@ -298,15 +288,21 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
                     escribir_dato(direccion_espacio + bytes_enviados - (suma_sticks - tamanio_espacio), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
                     log_info(logger, "enviando data desde el deep loop :D\n");
                     bytes_enviados += tamanio_a_enviar;
-                    if(suma_sticks == direccion_espacio + bytes_enviados){
-                        el_estick = list_iterator_next(iterador);
-                        suma_sticks += el_estick->tama_stk;
-                        log_info(logger, "se agregó stick :3\n");
+                    if(bytes_enviados < tamanioDelNuevoSegmento && suma_sticks == direccion_espacio + bytes_enviados){
+                        if(list_iterator_has_next(iterador)){
+                            el_estick = list_iterator_next(iterador);
+                            suma_sticks += el_estick->tama_stk;
+                            log_info(logger, "se agregó stick :3\n");
+                        } else {
+                            log_error(logger, "NO TENGO MAS STICKS PARA ESCRIBIR WEY");
+                            break; // Rompemos el bucle interno por falta de memoria
+                        }
                     }
                 }
             }
         }
-        el_estick = list_iterator_next(iterador);
+        //el_estick = list_iterator_next(iterador);
+        break;
     }
 
     list_iterator_destroy(iterador);
@@ -326,7 +322,7 @@ estructura_tamanios* buscar_espacio(int tamanio){
     printf("dentro de buscar espacio\n");
     if(strcmp(kernel_memory.estrategia_alocacion, "BEST") == 0){
         printf("dentro del Best?\n");
-        return buscar_menor_espacio(tamanio, estructura_de_tamanios);
+        return buscar_menor_espacio(tamanio, estructura_de_tamanios);//TO DO: ver como manejar en caso de ser NULL
     }
     else{
         return buscar_mayor_espacio(tamanio, estructura_de_tamanios);
@@ -337,13 +333,15 @@ estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios){
 
     t_list_iterator* iterador = list_iterator_create(lista_tamanios);
     printf("declarando el iterador del menor espacio\n");
-    estructura_tamanios* menor_tamanio = list_iterator_next(iterador);//adquiere el proximo elemento de la lista
+    estructura_tamanios* menor_tamanio = NULL;//adquiere el proximo elemento de la lista
     printf("declarando el menor_tamanio del menor espacio\n");
     while(list_iterator_has_next(iterador)){ // entra al while tomando el siguiente elemento del ya tomado en la linea 99
         printf("dentro del while de buscar_menor_espacio\n");
         estructura_tamanios* el_tamanio = list_iterator_next(iterador);
-        if(el_tamanio->tamanio_espacio_disp < menor_tamanio->tamanio_espacio_disp && el_tamanio->tamanio_espacio_disp >= tamanio){ // el_tamanio menor que el tamaño minimo y mayor igual al tamaño (más que el minimo y suficiente para alojar el segmento)
-            menor_tamanio = el_tamanio;            
+        if(el_tamanio->tamanio_espacio_disp >= tamanio){ // el_tamanio menor que el tamaño minimo y mayor igual al tamaño (más que el minimo y suficiente para alojar el segmento)
+            if(menor_tamanio == NULL || el_tamanio->tamanio_espacio_disp < menor_tamanio->tamanio_espacio_disp ){
+                menor_tamanio = el_tamanio; 
+            }           
         } 
     }
     list_iterator_destroy(iterador);
@@ -352,11 +350,13 @@ estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios){
 
 estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios){
     t_list_iterator* iterador = list_iterator_create(lista_tamanios);
-    estructura_tamanios* mayor_tamanio = list_iterator_next(iterador);//adquiere el proximo elemento de la lista
+    estructura_tamanios* mayor_tamanio = NULL;//adquiere el proximo elemento de la lista
     while(list_iterator_has_next(iterador)){ // entra al while tomando el siguiente elemento del ya tomado en la linea 111
         estructura_tamanios* el_tamanio = list_iterator_next(iterador);
-        if(el_tamanio->tamanio_espacio_disp > mayor_tamanio->tamanio_espacio_disp && el_tamanio->tamanio_espacio_disp >= tamanio){ // el_tamanio menor que el tamaño minimo y mayor igual al tamaño (más que el minimo y suficiente para alojar el segmento)
-            mayor_tamanio = el_tamanio;            
+        if(el_tamanio->tamanio_espacio_disp >= tamanio){ // el_tamanio menor que el tamaño minimo y mayor igual al tamaño (más que el minimo y suficiente para alojar el segmento)
+            if(mayor_tamanio == NULL || el_tamanio->tamanio_espacio_disp > mayor_tamanio->tamanio_espacio_disp) {
+                mayor_tamanio = el_tamanio;            
+            }
         } 
     }
     list_iterator_destroy(iterador);

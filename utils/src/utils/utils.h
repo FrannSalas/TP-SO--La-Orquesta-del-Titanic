@@ -66,7 +66,11 @@ typedef enum
 	FIN_READ_BLOCK,
 	WRITE_BLOCK,
 	FIN_WRITE_BLOCK,
+<<<<<<< HEAD
 	CALCULAR_DIRECCION
+=======
+	COMPACTAR
+>>>>>>> fb01478c02a2b115f0178e4055ec757217e7bfcc
 }op_code;
 
 typedef enum 
