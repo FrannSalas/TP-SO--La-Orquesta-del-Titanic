@@ -17,7 +17,7 @@
 #include<sys/mman.h>
 #include<sys/stat.h>
 #include<math.h>
-#include<readline/readline.h>
+#include <readline/readline.h>
 #include<errno.h>
 
 
@@ -68,12 +68,7 @@ typedef enum
 	READ_BLOCK,
 	FIN_READ_BLOCK,
 	WRITE_BLOCK,
-	FIN_WRITE_BLOCK,
-	PEDIR_TAM_MAX_SEGMENTO,
-	CONSULTAR_SEGMENTO,
-	SEG_FAULT,
-	LEER_MEMORIA,
-	ESCRIBIR_MEMORIA
+	FIN_WRITE_BLOCK
 }op_code;
 
 typedef enum 
@@ -110,13 +105,13 @@ typedef struct {
 			  ebx,
 			  eax;
 	uint8_t ax,bx,cx,dx;
+	t_list* tabla_segmentos;
 }t_contexto_ejecucion;
 
 typedef struct{
 	char* parametros1;
     char* parametros2;
     char* parametros3;
-	char* parametros4;
 }t_instruccion;
 
 extern t_log* logger;
@@ -138,7 +133,7 @@ t_list *recibir_string_3enteros(int socket);
 void agregar_contexto(t_paquete* paquete,t_contexto_ejecucion* contexto);
 uint32_t leer_entero_uint32(char *buffer, int *desplazamiento);
 uint8_t leer_entero_uint8(char *buffer, int *desplazamiento);
-t_contexto_ejecucion* recibir_entero_contexto(int socket);
+t_list* recibir_entero_contexto(int socket);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
 void terminar_programa(int conexion,t_log* l ,t_config* c);
@@ -148,5 +143,6 @@ void liberar_conexion(int socket_cliente);
 t_instruccion* recibir_instruccion(int socket);
 
 int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta);
+
 
 #endif
