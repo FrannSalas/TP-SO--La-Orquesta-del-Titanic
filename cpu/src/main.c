@@ -64,7 +64,8 @@ t_cpu iniciar_cpu(char* identificador){
     c.ip_kernel_scheduler=config_get_string_value(config,"IP_KERNEL_PLANIF");
     c.ip_mem_stk=config_get_string_value(config,"IP_MEM_STK");
     c.puerto_kernel_memory=config_get_string_value(config,"PUERTO_MEMORIA");
-    c.puerto_kernel_scheduler=config_get_string_value(config,"PUERTO_KERNEL_PLANIF");
+    //c.puerto_kernel_scheduler=config_get_string_value(config,"PUERTO_KERNEL_PLANIF");
+    c.puerto_escucha_dispatch=config_get_string_value(config,"PUERTO_KERNEL_PLANIF");
     c.puerto_mem_stk=config_get_string_value(config,"PUERTO_MEM_STK");
     
     c.puerto_escucha_interrupt = config_get_string_value(config, "PUERTO_ESCUCHA_INTERRUPT");
@@ -154,7 +155,7 @@ int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
             
             case -1:
                 noFinalizar = codigo_operacion;
-			    log_error(logger, "El cliente se desconecto. Terminando servidor con kernel por dispatch");
+			    log_error(logger, "El cliente se desconecto. Terminando servidor con kernel por interrupt");
                 break;
 
 		    default:
@@ -730,6 +731,75 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
     int socket_mem_stick_origen;
     int socket_mem_stick_destino;
 
+    if(cantidad == 0) return;
+
+    void* buffer_intermedio = malloc(cantidad);
+    if (buffer_intermedio == NULL) {
+        log_error(logger, "ERror al asignar memoria para buffer intermedio");
+        return;
+    }
+//int socket_mem_stick_origen;
+    // LECTURA
+    uint32_t bytes_leidos = 0;
+    while (bytes_leidos < cantidad) {
+        int socket_mem_stick_origen;
+        uint32_t bytes_disp_origen = 0;
+        uint32_t dir_logica_actual = origen_logico + bytes_leidos;
+        uint32_t tamanio_parcial = cantidad - bytes_leidos;
+
+        uint32_t dir_fisica_origen = mmu_traducir_direccion(dir_logica_actual, tamanio_parcial, &socket_mem_stick_origen, &bytes_disp_origen);
+
+        if (dir_fisica_origen == UINT32_MAX) {
+            free(buffer_intermedio);
+            return; // SEG_FAULT de mmu
+        }
+        uint32_t leer_ahora = (tamanio_parcial > bytes_disp_origen) ? bytes_disp_origen : tamanio_parcial;
+        t_paquete* lectura = crear_paquete_op(LEER_MEMORIA);
+        agregar_entero_a_paquete(lectura, dir_fisica_origen);
+        agregar_entero_a_paquete(lectura, leer_ahora);
+        enviar_paquete(lectura, socket_mem_stick_origen);
+        eliminar_paquete(lectura);
+
+        int op = recibir_operacion(socket_mem_stick_origen);
+        int size_recibido;
+        void* stream_parcial = recibir_buffer(&size_recibido, socket_mem_stick_origen);
+        memcpy((uint8_t*)buffer_intermedio + bytes_leidos, stream_parcial, size_recibido);
+        free(stream_parcial);
+
+        log_info(logger, "PID: %d - Acción: COPY_MEM(LEER) - Dirección Física: %u - Bytes: %s", pid_ejecutando, dir_fisica_origen, leer_ahora);
+        bytes_leidos += leer_ahora;
+    }
+    // ESCRITURA A DESTINO
+    
+    uint32_t bytes_escritos = 0;
+    while (bytes_escritos < cantidad) {
+        int socket_mem_stick_destino;
+        uint32_t bytes_disp_destino = 0;
+        uint32_t dir_logica_actual = destino_logico + bytes_escritos;
+        uint32_t tamanio_parcial = cantidad - bytes_escritos;
+        
+        uint32_t dir_fisica_destino = mmu_traducir_direccion(dir_logica_actual, tamanio_parcial, &socket_mem_stick_destino, &bytes_disp_destino);
+        if (dir_fisica_destino == UINT32_MAX) {
+            free (buffer_intermedio);
+            return;
+        }
+        uint32_t escribir_ahora = (tamanio_parcial > bytes_disp_destino) ? bytes_disp_destino : tamanio_parcial;
+
+        t_paquete* escritura = crear_paquete_op(ESCRIBIR_MEMORIA);
+        agregar_entero_a_paquete(escritura, dir_fisica_destino);
+        agregar_enterou32_a_paquete(escritura, escribir_ahora);
+        agregar_a_paquete(escritura, (uint8_t*)buffer_intermedio + bytes_escritos, escribir_ahora);
+        enviar_paquete(escritura, socket_mem_stick_destino);
+        eliminar_paquete(escritura);
+
+        recibir_operacion(socket_mem_stick_destino);
+
+        log_info(logger, "PID: %d - Acción: COPY_MEM(ESCRIBIR) - Dirección Física: %u - Bytes: %s", pid_ejecutando, dir_fisica_destino, escribir_ahora);
+        bytes_escritos += escribir_ahora;
+    }
+    free(buffer_intermedio);
+
+/*
     uint32_t origen_fisico = mmu_traducir_direccion(origen_logico, cantidad, &socket_mem_stick_origen);
 
     if(origen_fisico == UINT32_MAX){
@@ -746,9 +816,9 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
     agregar_entero_a_paquete(lectura, origen_fisico);
     agregar_entero_a_paquete(lectura, cantidad);
     enviar_paquete(lectura, socket_mem_stick_origen);
-    eliminar_paquete(lectura);
+    eliminar_paquete(lectura);*/
 
-    void* buffer = recibir_buffer(&cantidad, socket_mem_stick_origen);
+    /*void* buffer = recibir_buffer(&cantidad, socket_mem_stick_origen);
     log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %u - Valor: %s", pid_ejecutando, origen_fisico, (char*)buffer);
 
     t_paquete* escritura = crear_paquete_op(ESCRIBIR_MEMORIA);
@@ -761,5 +831,5 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
 
     free(buffer);
 
-    recibir_operacion(socket_mem_stick_destino);
+    recibir_operacion(socket_mem_stick_destino);*/
 }

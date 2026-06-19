@@ -56,7 +56,7 @@ void setear_registro (char* registro, uint32_t valor);
 uint32_t obtener_valor_registro (char* parametro);
 uint32_t tamanio_registro(char* reg);
 void pedir_tam_max_segmento();
-uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion, int* socket_memory_stick);
+uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion, int* socket_memory_stick, uint32_t* bytes_disp_stick);
 
 void ejecutar_SET (char* parametro1, char* parametro2);
 void ejecutar_SUM(char* reg_destino, char* reg_origen);
