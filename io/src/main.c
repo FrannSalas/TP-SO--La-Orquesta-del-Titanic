@@ -112,9 +112,9 @@ int exect_request_kernel_sch(int conexion){
             
             t_list* imprimir_pid= recibir_string_entero(conexion);
 
-            char* cadena_aImprimir = (char*)list_get(imprimir_pid,0);
+            char* cadena_aImprimir = (char*)list_get(imprimir_pid,1);
                 //HOLA
-            pid = (uint32_t) list_get(imprimir_pid,1);
+            pid = (uint32_t) list_get(imprimir_pid,0);
 
             list_destroy(imprimir_pid);
 
