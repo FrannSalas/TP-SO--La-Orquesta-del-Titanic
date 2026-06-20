@@ -27,6 +27,7 @@ typedef struct {
 
 typedef struct{
     int socket;
+    int socket_control;
     int tama_stk;
 }stk_estructura;
 
@@ -41,6 +42,7 @@ typedef struct{
     int base_direccion;
     int tamanio_segmento;
 }estructura_del_segmento;
+
 typedef struct{
     int direccion_memoria_disp;
     int tamanio_espacio_disp;
