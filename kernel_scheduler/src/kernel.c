@@ -6,6 +6,12 @@ t_config* config;
 t_kernel kernel_scheduler;
 bool se_compacto=false;
 int conexion_memoria;   //La declaro globalmente para el resto de funciones
+//variables temporales para el manejo de compactacion
+pthread_mutex_t mutex_compactacion;
+sem_t sem_compactacion;
+t_list* procesos_desaoljados=list_created();
+int cpus_ocupadas;
+
 
 int main(int argc, char* argv[]) {
     saludar("kernel_scheduler");
@@ -203,6 +209,19 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             //PONER LOG
             log_info(logger_obligatorio, "## PID: %d - Desalojado por fin de Quantum", proceso_rr->pid);
+            pthread_mutex_lock(&mutex_compactacion);
+            if (se_compacto)
+            {
+                list_add(procesos_desaoljados,proceso_rr);
+                sem_post(&sem_compactacion);
+            }else {
+                //Encolar nuevamente
+                agregar_proceso_a_ready(proceso_rr);
+            }
+            pthread_mutex_unlock(&mutex_compactacion);
+
+            
+       
 
             //Liberar CPU
             cpu->ocupada = false;
@@ -210,8 +229,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             sem_post(&sem_cpu_libre);
 
-            //Encolar nuevamente
-            agregar_proceso_a_ready(proceso_rr);
+            
 
 
             break;
@@ -267,9 +285,71 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             eliminar_paquete(paque); 
             int r = recibir_operacion(conexion_memoria);
             if (r==COMPACTAR){
-                se_compacto=true;
-            }
+                
+                log_info(logger_obligatorio,"##Inicio de compactación");
 
+                pthread_mutex_lock(&mutex_compactacion);
+                cpus_ocupadas=0;
+                procesos_desaoljados=list_create();
+                se_compacto=true;
+                pthread_mutex_unlock(&mutex_compactacion);
+
+                //Saco las cps que estan en exec por medio de una interrupcion
+                pthread_mutex_lock(&mutex_cpu);
+                t_list_iterator* it_cpu=list_iterator_create(lista_de_cpu);
+                pthread_mutex_unlock(&mutex_cpu);
+                while(list_iterator_has_next(it_cpu)){
+                    t_cpu_k* cpu=list_iterator_next(it_cpu);
+
+                    if(cpu->ocupada){
+                        cpus_ocupadas++;
+                        enviar_interrupcion_rr(cpu,cpu->pid_actual);
+                    }
+                }
+                list_iterator_destroy(it_cpu);
+                 for (int i = 0; i < cpus_ocupadas; i++) {
+                      sem_wait(&sem_compactacion);
+                     }
+                t_paquete* ok_desa=crear_paquete_op(OK_DESALOJO);
+                enviar_paquete(ok_desa,conexion_memoria);
+                eliminar_paquete(ok_desa);
+                
+                int fin=recibir_operacion(conexion_memoria);
+
+                if (fin==FIN_COMPACTACION)
+                {
+                    log_info(logger,"## FIN DE compactación");
+                }
+                pthread_mutex_lock(&mutex_compactacion);
+                t_list_iterator* it2 = list_iterator_create(procesos_desaoljados);
+                while (list_iterator_has_next(it2)) {
+                      t_pcb* p = list_iterator_next(it2);
+                   // Insertar al principio según algoritmo
+                    if (strcmp(kernel_scheduler.algoritmo_planificador, "CMN") == 0) {
+                      // Insertar en la cola de su prioridad (índice 0)
+                         int prioridad = p->prioridad;
+                        if (prioridad < niveles_cola) {
+                    pthread_mutex_lock(&colas_cmn[prioridad]->mutex_cola);
+                    list_add_in_index(colas_cmn[prioridad]->cola_procesos, 0, p);
+                    pthread_mutex_unlock(&colas_cmn[prioridad]->mutex_cola);
+                    }
+                 } else 
+                 {
+                // FIFO o RR los paso a ready 
+                    pthread_mutex_lock(&mutex_cola_ready);
+                    list_add_in_index(cola_ready, 0, p);
+                    pthread_mutex_unlock(&mutex_cola_ready);
+                    }
+                      sem_post(&sem_esperando_en_ready);
+                      sem_post(&sem_listos_para_exec);
+                 }
+                list_iterator_destroy(it2);
+                list_clean(procesos_desaoljados); // solo limpia nodos, los elementos ya están en colas
+                se_compacto = false;
+                pthread_mutex_unlock(&mutex_compactacion);
+
+            }
+             
 			break;     
         case MEM_FREE:
 			int segmento= recibir_entero(conexion);
@@ -629,7 +709,7 @@ t_kernel iniciar_kernel(){
     lista_entrada_salida=list_create();
     lista_de_cpu=list_create();
     lista_mutex=list_create();
-
+pthread_mutex_init(&mutex_compactacion,NULL);
     pthread_mutex_init( &mutex_cola_new,NULL);
     pthread_mutex_init( &mutex_probador,NULL);
     pthread_mutex_init( &mutex_cola_ready,NULL);
@@ -640,7 +720,7 @@ t_kernel iniciar_kernel(){
     pthread_mutex_init(&mutex_cola_susp_block,NULL);
     pthread_mutex_init(&mutex_cola_susp_ready,NULL);
     pthread_mutex_init(&mutex_cpu,NULL);
-
+    sem_init(&sem_compactacion,0,0);
     sem_init(&sem_cpu_libre,0,0);
     sem_init(&sem_procesos_en_new, 0, 0);
     sem_init(&sem_listos_para_exec, 0, 0);
@@ -868,25 +948,27 @@ void planificar_corto_plazo(){
     pthread_detach(hilo_corto_plazo);
 
     pthread_t hilo_bs;
-    pthrad_create(&hilo_bs,NULL,(void *)blueScreen_sinMemoria,NULL);
+    pthrad_create(&hilo_bs,NULL,(void *)operaciones_de_memoria,NULL);
     pthread_detach(&hilo_bs);
 }
 
-void blueScreen_sinMemoria(){
+void operaciones_de_memoria(){
     while(1){
 
         int r = recibir_operacion(conexion_memoria);
         if(r==BSC){
             //PASAR TODOS LOS READY,EXECT;BLOCK;SUSPBLOC;SUSPREADY => COLA DE EXIT
+            log_error(logger, "Blue Screen of Death - Finalizando todos los procesos");
+
             sem_post(&sem_listos_para_exit);
         }
-        else continue;
     }
 }
 
 
 void ready_process(){
     while(1){
+
         sem_wait(&sem_procesos_en_new);
 
 
@@ -935,7 +1017,15 @@ void exect_process(){
          sem_wait(&sem_esperando_en_ready);
          sem_wait(&sem_listos_para_exec);
          sem_wait(&sem_cpu_libre);
-         
+         pthread_mutex_lock(&mutex_compactacion);
+         if(se_compacto){
+             pthread_mutex_unlock(&mutex_compactacion);
+             sem_post(&sem_cpu_libre);
+             sem_post(&sem_listos_para_exec);
+             usleep(10000);
+             continue;
+         }
+         pthread_mutex_unlock(&mutex_compactacion);
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
          ejecutar_proceso(proceso_exect);
 
