@@ -27,7 +27,6 @@ typedef struct {
    uint32_t id;
    bool ocupada;
    uint32_t pid_actual;
-   t_temporal t_iniciado;
 }t_cpu_k;
 typedef struct 
 {
@@ -36,7 +35,7 @@ typedef struct
 }t_io_k;
 
 typedef struct {
-char* mutex;
+char* nombre;
 int estado;
 t_list* p_blocked;
 t_pcb* proceso_block_pid;
@@ -65,8 +64,8 @@ typedef struct {
     //uint32_t program_counter; No creo que se use por que el pc lo tiene en coicideracion el cpu
     t_contexto_ejecucion registros;
     char*archivo;
-    uint prioridad;
-    uint prioridad_anterior;
+    uint prioridad_base;
+    uint prioridad_actual;
     int max_stdin;
     t_temporal tiempo_block;
 }t_pcb;
