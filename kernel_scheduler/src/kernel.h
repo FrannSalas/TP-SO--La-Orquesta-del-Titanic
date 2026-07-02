@@ -67,7 +67,7 @@ typedef struct {
     uint prioridad_base;
     uint prioridad_actual;
     int max_stdin;
-    t_temporal tiempo_block;
+    t_temporal *tiempo_block;
 }t_pcb;
 int pid_generador=0;
 
