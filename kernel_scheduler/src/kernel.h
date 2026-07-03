@@ -38,7 +38,8 @@ typedef struct {
 char* nombre;
 int estado;
 t_list* p_blocked;
-t_pcb* proceso_block_pid;
+t_pcb* proceso_propietario;
+
 }t_mutex_k;
 
 typedef struct 
