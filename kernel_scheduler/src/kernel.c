@@ -1158,12 +1158,75 @@ void operaciones_de_memoria(){
             //PASAR TODOS LOS READY,EXECT;BLOCK;SUSPBLOC;SUSPREADY => COLA DE EXIT
             
             log_error(logger, "Blue Screen of Death - Finalizando todos los procesos");
-
+            pthread_mutex_lock(&mutex_cola_block);
+            
+            t_list_iterator* itcb=list_iterator_create(cola_block);
+            list_destroy_and_destroy_elements(cola_block,liberar_ptr);
+            while(list_iterator_has_next(itcb)){
+                t_pcb* p =list_iterator_next(itcb);
+                if(p){
+                    list_add(cola_exit,p);
+                }
+            }
+            pthread_mutex_unlock(&mutex_cola_block);
+            
+            pthread_mutex_lock(&mutex_cola_ready);
+            
+            t_list_iterator* itcr=list_iterator_create(cola_ready);
+        
+            list_destroy_and_destroy_elements(cola_ready,liberar_ptr);
+            while(list_iterator_has_next(itcr)){
+                t_pcb* p =list_iterator_next(itcr);
+                if(p){
+                    list_add(cola_exit,p);
+                }
+            }
+            
+            pthread_mutex_unlock(&mutex_cola_ready);
+            
+            pthread_mutex_lock(&mutex_cola_new);
+            
+            t_list_iterator* itcn=list_iterator_create(cola_new);
+            
+             list_destroy_and_destroy_elements(cola_new,liberar_ptr);
+            while(list_iterator_has_next(itcn)){
+                t_pcb* p =list_iterator_next(itcn);
+                if(p){
+                    list_add(cola_exit,p);
+                }
+            }
+            pthread_mutex_unlock(&mutex_cola_new);
+            
+            pthread_mutex_lock(&mutex_cola_susp_block);
+            
+            t_list_iterator* itcsb=list_iterator_create(cola_susp_block);
+            
+             list_destroy_and_destroy_elements(cola_susp_block,liberar_ptr);
+            while(list_iterator_has_next(itcsb)){
+                t_pcb* p =list_iterator_next(itcsb);
+                if(p){
+                    list_add(cola_exit,p);
+                }
+            }
+            pthread_mutex_unlock(&mutex_cola_susp_block);
+            
+            pthread_mutex_lock(&mutex_cola_exec);
+            
+            t_list_iterator* itce=list_iterator_create(cola_exec);
+             list_destroy_and_destroy_elements(cola_exec,liberar_ptr);
+            while(list_iterator_has_next(itce)){
+                t_pcb* p =list_iterator_next(itce);
+                if(p){
+                    list_add(cola_exit,p);
+                }
+            }
+            
+            pthread_mutex_unlock(&mutex_cola_exec);
+            
             sem_post(&sem_listos_para_exit);
         }
     }
 }
-
 
 void ready_process(){
     while(1){
@@ -1530,22 +1593,17 @@ void exit_process(){
         sem_wait(&sem_listos_para_exit);
         
         pthread_mutex_lock(&mutex_cola_exit);
-        
-        t_pcb* p=list_remove(cola_exit,0);
-         
+        list_iterate(cola_exit,eliminar_pcb);
         pthread_mutex_unlock(&mutex_cola_exit);
-        
-        if(p){
-            log_info(logger,"## %d Finalizo su ejecicion con movitvo EXIT",p->pid);
+    }
+}
 
-            free(p->archivo);
-
+void eliminar_pcb(t_pcb* p){
+     free(p->archivo);
+       log_info(logger,"## %d Finalizo su ejecicion con movitvo EXIT",p->pid);
             if(p->tiempo_block){
                 temporal_destroy(p->tiempo_block);
 
             }
             free(p);
-            
-        }
-    }
 }
