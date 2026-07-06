@@ -9,7 +9,7 @@
 #include <commons/temporal.h>
 
 typedef struct {
-    char*log_level,*memory_delay,*puerto_cpu,*ip_cpu,*puerto_memoria,*ip_memoria;
+    char*log_level,*memory_delay,*puerto_cpu,*ip_cpu,*puerto_memoria,*puerto_memoria_control,*ip_memoria;
 }t_memory_stc;
 
 t_memory_stc iniciar_memory_stc();

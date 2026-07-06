@@ -30,19 +30,19 @@ int main(int argc, char* argv[]) {
         int op = recibir_operacion(conexion_kernel_memory);
         switch (op)
         {
-        case READ_BLOCK:
+        case READ_BLOCK:{
             /* uint32_t bloque_r = recibir_entero(conexion_kernel_memory);
 
             log_info(logger,"## Lectura del Bloque: < %d >",bloque_r);
 
             void* buffer = malloc(swapy.block_size); */
 
-            t_paquete* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
-            int numero_del_bloque = list_get(paquetito_de_KM, 0);
+            t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
+            int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
 
             log_info(logger,"## Lectura del Bloque: < %d >",numero_del_bloque);
 
-            eliminar_paquete(paquetito_de_KM);
+            list_destroy(paquetito_de_KM);
             
             void* buffer = malloc(swapy.block_size);
 
@@ -55,9 +55,10 @@ int main(int argc, char* argv[]) {
             enviar_paquete(p,conexion_kernel_memory);
 
             eliminar_paquete(p);
-
-            break;
-        case WRITE_BLOCK:
+            
+            free(buffer);
+            break;}
+        case WRITE_BLOCK:{
             //corregir con el recibir_paquete y traer la data
            /*  uint32_t bloque = recibir_entero(conexion_kernel_memory);
 
@@ -66,13 +67,12 @@ int main(int argc, char* argv[]) {
             int data_size;
 
             void*data = recibir_buffer(&data_size,conexion_kernel_memory); */
-            t_paquete* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
-            int numero_del_bloque = list_get(paquetito_de_KM, 0);
+            t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
+            int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
 
             log_info(logger,"## Escritura del Bloque: < %d >",numero_del_bloque);
 
             void* data = list_get(paquetito_de_KM, 1);
-            eliminar_paquete(paquetito_de_KM);
             
             pwrite(file, data, swapy.block_size, numero_del_bloque * swapy.block_size);
 
@@ -81,10 +81,9 @@ int main(int argc, char* argv[]) {
             enviar_paquete( p_, conexion_kernel_memory);
             
             eliminar_paquete( p_);
-            
-            free(buffer);
+            list_destroy_and_destroy_elements(paquetito_de_KM, free);
             break;
-        
+        }
         default:
             break;
         }

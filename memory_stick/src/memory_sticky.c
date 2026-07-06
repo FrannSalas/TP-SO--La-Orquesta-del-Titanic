@@ -21,27 +21,27 @@ int main(int argc, char* argv[]) {
 
     // int socket_memoria = iniciar_servidor(memory_stk.puerto_memoria);
 
-    printf("Puerto escucha <%d>\n", memory_stk.puerto_memoria);
+    printf("Puerto escucha <%s>\n", memory_stk.puerto_memoria);
 
     int conexion_memoria_main = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria, "Memory_stick", "Kernel memory");
-    int control_de_vivo = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria, "Memory stick reportandose vivo", "Kernel memory");
+    int control_de_vivo = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria_control, "Memory stick reportandose vivo", "Kernel memory");
     printf("El tamaño es: <%s>\n", tamanio_stk);
 
     printf("El tamaño con atoi es: <%d>\n", atoi(tamanio_stk));
 
     enviar_entero(atoi(tamanio_stk), conexion_memoria_main);
 
-    identificador = recibir_entero(conexion_memoria_main);
-
-    printf("El identificador es: <%d>", identificador);
+    //identificador = recibir_entero(conexion_memoria_main);
+    recv(conexion_memoria_main, &identificador, sizeof(int), MSG_WAITALL);
+    printf("El identificador es: <%d>\n", identificador);
 
     pthread_t atiende_cpu_stk, atiende_memoria_stk;
 
     // pthread_create(&atiende_cpu_stk, NULL, (void*) recibir_sticky, (void*) socket_cpu);
     pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_sticky, (void*) conexion_memoria_main);
     // pthread_detach(atiende_cpu_stk);
-    int basura;
-    recv(control_de_vivo, &basura, sizeof(int), MSG_WAITALL);
+    //int basura;
+    //recv(control_de_vivo, &basura, sizeof(int), MSG_WAITALL);
 
     pthread_join(atiende_memoria_stk, NULL);
 
@@ -148,7 +148,8 @@ t_memory_stc iniciar_memory_stc(){
     mt.puerto_cpu = config_get_string_value(config,"PUERTO_CPU");
     mt.ip_cpu = config_get_string_value(config,"IP_CPU");
     mt.ip_memoria = config_get_string_value(config, "IP_KERNEL_MEMORY");
-    mt.puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+    mt.puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA_DATA");
+    mt.puerto_memoria_control = config_get_string_value(config, "PUERTO_MEMORIA_CONTROL");
 
     return mt;
 }

@@ -14,6 +14,7 @@ typedef struct {
         *intruccion_delay,
         *script_base,
         *puerto_memoria_sticky,
+        *puerto_memoria_sticky_control,
         *puerto_swap,
         *ip_swap,
         *ip_memory_stick,
@@ -27,6 +28,7 @@ typedef struct {
 
 typedef struct{
     int socket;
+    int socket_vivo;
     int tama_stk;
 }stk_estructura;
 
@@ -60,23 +62,27 @@ int recibir_instrucciones_del_cpu(int conexion_cpu);
 int recibir_instrucciones_de_la_stick(int conexion_memory_sticky);
 int recibir_instrucciones_del_planificador(int conexion_scheduler);
 
+pthread_mutex_t mutex_estructuras_memoria;
 
 void manejo_de_stick();
+void recibir_swap();
+void recibir_KS();
 estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios);
 estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios);
 estructura_tamanios* buscar_espacio(int tamanio);
-void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir);
+void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir, estructura_tamanios* espacio_disponible);
 void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_escribir, int direccion_espacio, int tamanio_espacio);
 void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes);
+void escritura_datos(int direccion_fisica, int tamanio, void* contenido);
 void agregar_procesos_a_lista(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, int direccion_espacio);
 void eliminar_segmento(int pid_proceso, int id_seg);
 void gestion_eliminar_segmentos(estructura_del_segmento* segmento);
 void compactacion();
 bool menor_direccion(void* seg1, void* seg2);
 void* leer_segmento(estructura_del_segmento* segmento);
-void* leer_datos(int direccion, int tamanio);
+// void* leer_datos(int direccion, int tamanio);
 void* auxiliar_leer_datos(int direccion, int tamanio, int conexion);
-void* leer(int direccion, int tamanio);
+void* leer_datos(int direccion, int tamanio);
 void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion);
 void crear_proceso(int pid);
 void agregar_espacio_libre(int tamanio_del_stick);
@@ -91,5 +97,8 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso);
 void des_suspencion_de_proceso(int conexion_swap, int pid);
 void finalizacion_de_proceso(int pid);
 void* monitorear_stick_conectado(void* arg);
+int buscar_indice_del_proceso(int pid_buscado);
+void borrar_proceso(void* elemento);
+bool ete_va_ante(estructura_bloques* bloque1, estructura_bloques* bloque2);
 
 #endif
