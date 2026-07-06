@@ -105,7 +105,7 @@ typedef struct {
 			  ebx,
 			  eax;
 	uint8_t ax,bx,cx,dx;
-	t_list* tabla_segmentos;
+	// t_list* tabla_segmentos; esto hay que borrarlo
 }t_contexto_ejecucion;
 
 typedef struct{

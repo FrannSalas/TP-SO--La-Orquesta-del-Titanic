@@ -2,38 +2,50 @@
 #include <kernel_memory.h>
 
 // To do:
-// URGENTE: CORREGIR LA DATA A ESCRIBIR EN SUSPENCION DE PROCESO
+// URGENTE: BORRAR LA TABLA DE SEGMENTOS DE LOS REGISTROS EN UTILS DEL MAIN
 
 // Parte relacionado con Stick:
 // - hacer desconexión de memory stick (HECHO, toca testear)
 // - cuando se conecta un stick, avisar a scheduler (HECHO, toca testear)
-// - armar bien la espera de las instrucciones de parte de stick(stick no manda ninguna instruccion, menos falopa y más codigo)
+// - armar bien la espera de las instrucciones de parte de stick(stick no manda ninguna instruccion, menos falopa y más codigo) (HECHO)
 // - mandarle un identificador de cada stick a cpu (Pendiente)
 
 // Funciones Faltantes a desarrollar por completo:
 // - Desuspención de procesos (HECHO)
 // - Finalización de Procesos (HECHO)
+<<<<<<< HEAD
 // - Lectura de Datos STDIN/STDOUT (HECHO)
 // - Escritura de Datos STDIN/STDOUT (HECHO)
+=======
+// - Lectura de Datos STDIN/STDOUT (HECHO, falta ponerlo en las instruccioens de scheduler)
+// - Escritura de Datos STDIN/STDOUT (HECHO, falta ponerlo en las instruccioens de scheduler)
+>>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
 
 // Parte de KM MAIN:
 // - rehacer las conexión con swap, scheduler y cpu (EN PROCESO)
-// - limitar el tamaño de los segmentos (Pendiente)
-// ver que se hace en caso de que quiere suspender pero no hay huecos (Caso Ignorar por no aparecer por ningun lado)
 
-// Parte de Testeos:
-// chequear conexion con SWAP (Pendiente)
 
 // Parte del Branch Main:
 // borrar parametro4 en el t_instuccion del utils.h en la rama del main (HECHO)
 
 // Correcciones a realizar con la presencia del Peperonni (URGENTE A HACER)
 // corregir el tema del path (en el archivo de pseudocodigo), ta'mal y hay que ver como corregir con el nombre del archivo (verlo con Pizza)
+<<<<<<< HEAD
 
+=======
+// chequear swap que onda con los segmentos que se mandan a escribir (ya chequeado, se escriben a bloque.size completo) (HECHO)
+>>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
 
 // To do de Zhang y Gret:
-// Finalización 
-//TO DO: hacer el chequeo de espacio disponible en la interaccion con scheduler cuando nos pide crear segmento
+// Finalización
+
+// Dudas:
+// - hacer el chequeo de espacio disponible en la interaccion con scheduler cuando nos pide crear segmento
+// - Tener en cuenta la posibilidad de que nos pidan finaizar un proceso que estaba en swap
+// - limitar el tamaño de los segmentos (Pendiente)
+// - ver que se hace en caso de que quiere suspender pero no hay huecos (Caso Ignorar por no aparecer por ningun lado)
+// - que hacer en lectura de datos si retorna NULL, tiramos segmentation fault? avisamos en algun lado y rompemos todo? que se hace?
+
 
 t_config* config;
 t_log* logger;
@@ -85,7 +97,6 @@ int main(int argc, char* argv[]) {
     pthread_create(&atiende_scheduler, NULL, (void*) recibir_KS, NULL);
 
     //pthread_create(&atiende_cpu, NULL, (void*) manejo_de_cpu, NULL);
-    
 
     pthread_join(atiende_memory_stk, NULL);
     pthread_join(atiende_swap, NULL);
@@ -112,20 +123,29 @@ void manejo_de_stick(){
     int socket_de_control = iniciar_servidor(kernel_memory.puerto_memoria_sticky_control);
 
     while(1){
-        int cliente_stk = esperar_cliente(socket_servidor_mem);
+        int socket_datos = esperar_cliente(socket_servidor_mem);
         printf("\n Puerto escucha <%s>\n", kernel_memory.puerto_memoria_sticky);
+<<<<<<< HEAD
         int cliente_vivo = esperar_cliente(socket_de_control);
         printf("conexion de control hecha");
+=======
+        int socket_control_estoy_vivo = esperar_cliente(socket_servidor_mem);
+>>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
 
         int tamanio_memory_stick;
-        tamanio_memory_stick = recibir_tamanio_stk(cliente_stk);
+        tamanio_memory_stick = recibir_tamanio_stk(socket_datos);
         printf("\n El tamanio del memory stick es: <%d>\n",tamanio_memory_stick);
         pthread_mutex_lock(&mutex_estructuras_memoria);
         memoria_Total += tamanio_memory_stick;
         printf("tamanio total antes de agregar el stick: %d\n", memoria_Total);
         stk_estructura* sticky = malloc(sizeof(stk_estructura));
+<<<<<<< HEAD
         sticky->socket = cliente_stk;
         sticky->socket_vivo = cliente_vivo;
+=======
+        sticky->socket = socket_datos;
+        sticky->socket_control = socket_control_estoy_vivo;
+>>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
         sticky->tama_stk = tamanio_memory_stick;
         list_add(sticks, sticky);
         printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
@@ -144,6 +164,16 @@ void manejo_de_stick(){
         pthread_create(&hilo_vigilante, NULL, monitorear_stick_conectado, (void*) sticky);
         pthread_detach(hilo_vigilante);
 
+<<<<<<< HEAD
+=======
+        agregar_espacio_libre(tamanio_memory_stick);
+        // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
+
+        enviar_entero(sticky.socket, socket_datos); //envio el socket para identificar cada stick
+
+        log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", socket_datos, tamanio_memory_stick);
+        
+>>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
         /* printf("creando proceso\n");
         sleep(3);
         crear_proceso(13);
@@ -189,8 +219,26 @@ void recibir_swap(){
 void recibir_KS(){
     conexion_KS = iniciar_servidor(kernel_memory.puerto_scheduler);
     int cliente_KS = esperar_cliente(conexion_KS);
-
-    printf("Se conectó el Kernel Scheduler");
+    while(1){
+        int codigo_operacion = recibir_operacion(conexion_KS);
+        switch(codigo_operacion){
+            case CREAR_SEGMENTO:
+                log_info(logger, "Recibiendo solicitud de creación de segmento desde el scheduler\n");
+                t_list* elementos_paquete = recibir_paquete(conexion_KS);
+                int pidDelProceso = (int)(uintptr_t) list_get(elementos_paquete, 0);
+                int idDelSegmento = (int)(uintptr_t) list_get(elementos_paquete, 1);
+                int tamanioDelNuevoSegmento = (int)(uintptr_t) list_get(elementos_paquete, 2);
+                void* bytes_a_escribir = list_get(elementos_paquete, 3);
+                crear_segmento(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, bytes_a_escribir, buscar_espacio(tamanioDelNuevoSegmento));
+                list_clean_and_destroy_elements(elementos_paquete, free);
+                list_destroy(elementos_paquete);
+                break;
+            case COMPACTAR:
+                log_info(logger, "Recibiendo solicitud de compactación desde el scheduler\n");
+                compactacion();
+                break;
+        }
+    }
 
 }
 
@@ -336,13 +384,13 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
                             log_info(logger, "se agregó stick :3\n");
                         } else {
                             log_error(logger, "NO TENGO MAS STICKS PARA ESCRIBIR WEY");
-                            break; // Rompemos el bucle interno por falta de memoria
+                            break; 
                         }
                     }
                 }
             }
         }
-        //el_estick = list_iterator_next(iterador);
+
         break;
     }
 
@@ -351,8 +399,8 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
 
 void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes){
     t_paquete* un_nombre = crear_paquete_op(ESCRITURA_DE_DATOS);
-    agregar_entero_a_paquete(un_nombre, direccion);
-    agregar_entero_a_paquete(un_nombre, tamanio_segmento);
+    agregar_a_paquete(un_nombre, direccion, sizeof(int));
+    agregar_a_paquete(un_nombre, tamanio_segmento, sizeof(int));
     agregar_a_paquete(un_nombre, faltan_los_bytes, tamanio_segmento);
     enviar_paquete(un_nombre, conexion);
     log_info(logger, "paquete de segmento a memory stick :b");
@@ -580,13 +628,14 @@ bool menor_direccion(void* seg1, void* seg2) {
     estructura_del_segmento* segmento2 = (estructura_del_segmento*) seg2;
     return segmento1->base_direccion <= segmento2->base_direccion;
 }
-
+/*
 void* leer_segmento(estructura_del_segmento* segmento){
     t_list_iterator* iterador = list_iterator_create(sticks);
-    stk_estructura* el_estick = list_iterator_next(iterador); 
+    stk_estructura* el_estick; 
     int suma_sticks = 0; //sumando tamaños para saber en qué sticks estoy
     void* en_la_bolsa_de_doraemon;
     while(list_iterator_has_next(iterador)){
+        el_estick = list_iterator_next(iterador); 
         suma_sticks += el_estick->tama_stk;
         if(suma_sticks > segmento->base_direccion){
 
@@ -613,7 +662,6 @@ void* leer_segmento(estructura_del_segmento* segmento){
                 }
             }
         }
-        el_estick = list_iterator_next(iterador);
     }
 
     list_iterator_destroy(iterador);
@@ -623,10 +671,11 @@ void* leer_segmento(estructura_del_segmento* segmento){
 
 void* leer_segmento_limitado(estructura_del_segmento* segmento, int limite){ // To do: Modificar la funcion en base al limite
     t_list_iterator* iterador = list_iterator_create(sticks);
-    stk_estructura* el_estick = list_iterator_next(iterador); 
+    stk_estructura* el_estick; 
     int suma_sticks = 0; //sumando tamaños para saber en qué sticks estoy
     void* en_la_bolsa_de_doraemon;
     while(list_iterator_has_next(iterador)){
+        el_estick = list_iterator_next(iterador); 
         suma_sticks += el_estick->tama_stk;
         if(suma_sticks > segmento->base_direccion){
             if(suma_sticks >= segmento->base_direccion + segmento->tamanio_segmento){
@@ -652,12 +701,18 @@ void* leer_segmento_limitado(estructura_del_segmento* segmento, int limite){ // 
                 }
             }
         }
-        el_estick = list_iterator_next(iterador);
     }
 
     list_iterator_destroy(iterador);
 
     return en_la_bolsa_de_doraemon;
+}*/
+
+void* leer_segmento(estructura_del_segmento* segmento){
+    
+    log_info(logger, "Iniciando lectura del segmento completo...");
+    
+    return leer(segmento->base_direccion, segmento->tamanio_segmento);
 }
 /*
 void* leer_datos(int direccion, int tamanio_a_leer){
@@ -675,36 +730,43 @@ void* leer_datos(int direccion, int tamanio_a_leer){
 */
 /*void* leer_datos(int direccion_fisica, int tamanio){
     t_list_iterator* iterador = list_iterator_create(sticks);
-    stk_estructura* el_estick = list_iterator_next(iterador); 
+    stk_estructura* el_estick;
     int suma_sticks = 0;
-    void* en_la_bolsa_de_doraemon;
+    void* en_la_bolsa_de_doraemon = NULL;
     while(list_iterator_has_next(iterador)){
+        el_estick = list_iterator_next(iterador); 
         suma_sticks += el_estick->tama_stk;
         if(suma_sticks > direccion_fisica){
 
             if(suma_sticks >= direccion_fisica + tamanio){
-                en_la_bolsa_de_doraemon = auxiliar_leer_datos(direccion_fisica, tamanio, el_estick->socket);
+                int offset_local = direccion_fisica - (suma_sticks - el_estick->tama_stk);
+                en_la_bolsa_de_doraemon = auxiliar_leer_datos(offset_local, tamanio, el_estick->socket);
                 log_info(logger, "recibiendo data del segmento desde primera mano :)");
+                break;
             }
             else{
                 int bytes_leidos_de_a_poquito = 0;
                 en_la_bolsa_de_doraemon = malloc(tamanio);
                 while (bytes_leidos_de_a_poquito < tamanio){   
                     int bytes_a_leer =  fmin(suma_sticks - (direccion_fisica + bytes_leidos_de_a_poquito), tamanio - bytes_leidos_de_a_poquito);
-                    int bytes_lecturizados = auxiliar_leer_datos(direccion_fisica + bytes_leidos_de_a_poquito, bytes_a_leer, el_estick->socket);
+                    int offset_local = (direccion_fisica + bytes_leidos_de_a_poquito) - (suma_sticks - el_estick->tama_stk);
+
+                    void* bytes_lecturizados = auxiliar_leer_datos(offset_local, bytes_a_leer, el_estick->socket);
                     memcpy(en_la_bolsa_de_doraemon + bytes_leidos_de_a_poquito, bytes_lecturizados, bytes_a_leer);
                     free(bytes_lecturizados);
                     log_info(logger, "data leída del segmento hasta el momento antes del loop");
                     bytes_leidos_de_a_poquito += bytes_a_leer;
                     if(suma_sticks == direccion_fisica + bytes_leidos_de_a_poquito){
-                        el_estick = list_iterator_next(iterador);
-                        suma_sticks += el_estick->tama_stk;
-                        log_info(logger, "se agregó stick (en la lectura de segmento):3");
+                        if(list_iterator_has_next(iterador)){
+                            el_estick = list_iterator_next(iterador);
+                            suma_sticks += el_estick->tama_stk;
+                            log_info(logger, "se agregó stick (en la lectura de segmento):3");
+                        }
                     }
                 }
             }
+            break;
         }
-        el_estick = list_iterator_next(iterador);
     }
     list_iterator_destroy(iterador);
     return en_la_bolsa_de_doraemon;
@@ -770,8 +832,8 @@ void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion){
 
 void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
     t_paquete* datos_a_leer = crear_paquete_op(LECTURA_DE_DATOS);
-    agregar_entero_a_paquete(datos_a_leer, direccion);
-    agregar_entero_a_paquete(datos_a_leer, tamanio);
+    agregar_a_paquete(datos_a_leer, direccion, sizeof(int));
+    agregar_a_paquete(datos_a_leer, tamanio, sizeof(int));
     enviar_paquete(datos_a_leer, conexion);
     log_info(logger, "paquete de datos que queremos leer a memory stick :b");
     eliminar_paquete(datos_a_leer);
@@ -1160,7 +1222,7 @@ void borrar_proceso(void* elemento) {
     if(proceso->segmentosss != NULL) {
         list_destroy(proceso->segmentosss);
     }
-    
+    free(el_proceso->registros);
     //liberamos el proceso
     free(proceso);
 }
@@ -1179,6 +1241,26 @@ bool ete_va_ante(estructura_bloques* bloque1, estructura_bloques* bloque2){
     }
     
 }
+
+int traduccion_log_to_fisica(int direccion_logica, estructura_del_proceso* proceso){
+    t_list_iterator* iterador = list_iterator_create(proceso->segmentosss);
+    estructura_del_segmento* segmento = list_iterator_next(iterador);
+
+    while(list_iterator_has_next(iterador)){
+        if(direccion_logica < segmento->tamanio_segmento){
+            int direccion_fisica = segmento->base_direccion + direccion_logica;
+            list_iterator_destroy(iterador);
+            return direccion_fisica;
+        }
+        else{
+            direccion_logica -= segmento->tamanio_segmento;
+            segmento = list_iterator_next(iterador);
+        }
+    }
+    list_iterator_destroy(iterador);
+    return -1; 
+}
+
 
 
 int recibir_instrucciones_del_cpu(int conexion_cpu){ //

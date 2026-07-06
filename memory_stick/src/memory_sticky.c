@@ -7,6 +7,7 @@ t_log* logger;
 t_config* config;
 char* tamanio_stk;
 int identificador;
+void* buffer_de_la_memoria;
 //falta chequear el como alojar los procesos acá al final
 int main(int argc, char* argv[]) {
     saludar("memory_stick");
@@ -28,6 +29,7 @@ int main(int argc, char* argv[]) {
     printf("El tamaño es: <%s>\n", tamanio_stk);
 
     printf("El tamaño con atoi es: <%d>\n", atoi(tamanio_stk));
+    buffer_de_la_memoria = malloc(atoi(tamanio_stk));
 
     enviar_entero(atoi(tamanio_stk), conexion_memoria_main);
 
@@ -38,7 +40,7 @@ int main(int argc, char* argv[]) {
     pthread_t atiende_cpu_stk, atiende_memoria_stk;
 
     // pthread_create(&atiende_cpu_stk, NULL, (void*) recibir_sticky, (void*) socket_cpu);
-    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_sticky, (void*) conexion_memoria_main);
+    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*) conexion_memoria_main);
     // pthread_detach(atiende_cpu_stk);
     //int basura;
     //recv(control_de_vivo, &basura, sizeof(int), MSG_WAITALL);
@@ -49,7 +51,7 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
-int recibir_sticky(int conexion){ //aca estuvo el zorro
+int recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
     t_list* lista;
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
@@ -72,6 +74,7 @@ int recibir_sticky(int conexion){ //aca estuvo el zorro
             escribir_datos(posicion, tamanio, dato);
             printf(tamanio_stk);
 			
+            list_destroy_and_destroy_elements(lista, free);
 			break;
 
         case LECTURA_DE_DATOS:
@@ -90,6 +93,7 @@ int recibir_sticky(int conexion){ //aca estuvo el zorro
 
             eliminar_paquete(el_paquete);
             free(dato_leido);//toda cosa creada debe ser eliminada :3
+            list_destroy_and_destroy_elements(lista, free);
 			break;
 
 		case -1:
@@ -107,7 +111,7 @@ int recibir_sticky(int conexion){ //aca estuvo el zorro
 //el indice (cual memory stick), la posicion inicial donde se guardaria , el dato y el tamaño del dato
 void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
 
-    memcpy(posicion, dato, tamanio_del_dato);
+    memcpy(buffer_de_la_memoria + posicion, dato, tamanio_del_dato);
     log_info(logger,"##Escritura de <%d> bytes\n", tamanio_del_dato);
     
 }
@@ -116,7 +120,7 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     
     void* dato = malloc(tamanio_de_lectura);
 
-    memcpy(dato, posicion, tamanio_de_lectura);
+    memcpy(dato, buffer_de_la_memoria + posicion, tamanio_de_lectura);
     log_info(logger, "## Lectura de <%d> bytes\n", tamanio_de_lectura);
     return dato;
 }
