@@ -91,7 +91,7 @@ sem_t sem_esperando_en_ready;
 sem_t sem_termina_kernel;
 sem_t sem_procesos_en_new;
 sem_t sem_hay_block_a_suspReady;
-
+pthread_mutex_t mutex_iniciar_pid;
 pthread_mutex_t mutex_cola_new,mutex_lista_mutex;
 pthread_mutex_t mutex_probador;
 pthread_mutex_t mutex_cola_ready;
