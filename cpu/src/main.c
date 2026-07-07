@@ -602,7 +602,14 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
 
     *bytes_disp_stick = limite_stick_actual - desplazamiento; // Calculamos cant bytes disponibles en este tramo fisico del stick
 
-    return base_direccion + desplazamiento;
+    uint32_t dir_fisica = base_direccion + desplazamiento;
+
+    t_paquete* paquete_kernel = crear_paquete_op(DIRECCION_FISICA_TRADUCIDA); // Se envia dir_fisica a kernel_memory
+    agregar_entero_a_paquete(paquete_kernel, dir_fisica);
+    enviar_paquete(paquete_kernel, conexion_kernel_memory);
+    eliminar_paquete(paquete_kernel);
+
+    return dir_fisica;
 }
 
 void ejecutar_MOV_IN(char* registro_datos){
@@ -649,20 +656,6 @@ void ejecutar_MOV_IN(char* registro_datos){
 
     }
 
-    /*uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick);
-
-    if(dir_fisica == UINT32_MAX){
-        return;
-    }
-
-    t_paquete* paquete = crear_paquete_op(LEER_MEMORIA);
-    agregar_entero_a_paquete(paquete, dir_fisica);
-    agregar_entero_a_paquete(paquete, tamanio);
-    enviar_paquete(paquete, socket_mem_stick);
-    eliminar_paquete(paquete);
-
-    uint32_t valor = recibir_entero(socket_mem_stick);
-    log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%u> - Valor: <%u>", pid_ejecutando, dir_fisica, valor); */
 
     setear_registro(registro_datos, valor_final);
 }
@@ -705,21 +698,6 @@ void ejecutar_MOV_OUT(char* registro_datos){
         bytes_escritos += escribir_ahora;
     }
 
-    /*uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick);
-
-    log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%u> - Valor: <%u>", pid_ejecutando, dir_fisica, valor);
-
-    if(dir_fisica == UINT32_MAX){
-        return;
-    }
-
-    t_paquete* paquete = crear_paquete_op(ESCRIBIR_MEMORIA);
-    agregar_entero_a_paquete(paquete, dir_fisica);
-    agregar_enterou32_a_paquete(paquete, valor);
-    enviar_paquete(paquete, socket_mem_stick);
-    eliminar_paquete(paquete);
-
-    recibir_operacion(socket_mem_stick);*/
 }
 
 void ejecutar_COPY_MEM(char* registro_tamanio){
@@ -799,37 +777,4 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
     }
     free(buffer_intermedio);
 
-/*
-    uint32_t origen_fisico = mmu_traducir_direccion(origen_logico, cantidad, &socket_mem_stick_origen);
-
-    if(origen_fisico == UINT32_MAX){
-        return;
-    }
-
-    uint32_t destino_fisico = mmu_traducir_direccion(destino_logico, cantidad, &socket_mem_stick_destino);
-
-    if(destino_fisico == UINT32_MAX){
-        return;
-    }
-
-    t_paquete* lectura = crear_paquete_op(LEER_MEMORIA);
-    agregar_entero_a_paquete(lectura, origen_fisico);
-    agregar_entero_a_paquete(lectura, cantidad);
-    enviar_paquete(lectura, socket_mem_stick_origen);
-    eliminar_paquete(lectura);*/
-
-    /*void* buffer = recibir_buffer(&cantidad, socket_mem_stick_origen);
-    log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %u - Valor: %s", pid_ejecutando, origen_fisico, (char*)buffer);
-
-    t_paquete* escritura = crear_paquete_op(ESCRIBIR_MEMORIA);
-    agregar_entero_a_paquete(escritura, destino_fisico);
-    agregar_a_paquete(escritura, buffer, cantidad);
-    enviar_paquete(escritura, socket_mem_stick_destino);
-    eliminar_paquete(escritura);
-
-    log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %s", pid_ejecutando, destino_fisico, (char*)buffer);
-
-    free(buffer);
-
-    recibir_operacion(socket_mem_stick_destino);*/
 }
