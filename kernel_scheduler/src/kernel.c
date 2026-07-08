@@ -683,6 +683,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             t_pcb* proceso_a_bloquear = list_remove_by_condition(cola_exec,buscar_pcb_x_pid);
             pthread_mutex_unlock(&mutex_cola_exec);
 
+            if(proceso_a_bloquear!=NULL){
             log_info(logger_obligatorio,"## %d - Solicitó syscall: STDOUT",cpu->pid_actual);
 
             proceso_a_bloquear->tiempo_block=temporal_create();
@@ -701,7 +702,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             agregar_entero_a_paquete( paquete_mem,proceso_a_bloquear->pid);
             
-            agregar_a_paquete(paquete_mem,dr_log,tam_leer);
+            agregar_enterou32_a_paquete(paquete_mem,dr_log);
 
             agregar_enterou32_a_paquete(paquete_mem,tam_leer);
 
@@ -710,21 +711,39 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             eliminar_paquete(paquete_mem);
 
             int r =recibir_operacion(conexion_memoria);
-
-            void* dir_l=recibir_buffer(conexion_memoria);
+            
+            if(r==OK){
+            
+                void* dir_l=recibir_buffer(conexion_memoria);
             
             //GESTION IO
             
             
-            t_io_k* io = buscar_io("STDOUT");
+                t_io_k* io = buscar_io("STDOUT");
 
-            t_paquete* paquete_io = crear_paquete_op(STDOUT);
+                t_paquete* paquete_io = crear_paquete_op(STDOUT);
   
-            agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
-            agregar_a_paquete(paquete_io,dir_l,tam_leer);
-            enviar_paquete(paquete_io,io->conexion_io_k);
-            eliminar_paquete(paquete_io);   
-            liberar_cpu(cpu);
+                agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
+            
+                agregar_a_paquete(paquete_io,dir_l,tam_leer);
+            
+                enviar_paquete(paquete_io,io->conexion_io_k);
+            
+                eliminar_paquete(paquete_io);   
+                
+                free(dir_l);
+
+                liberar_cpu(cpu);
+                }
+            else if(r==SEG_FAULT) {
+              log_error(logger,"Error al leer memoria para STDOUT, Finalizando Proceso %d",proceso_a_bloquear->pid);
+               phtread_mutex_lock(&mutex_cola_exit);
+                list_add(cola_exit,proceso_a_bloquear);
+               phtread_mutex_unlock(&mutex_cola_exit);
+               sem_post(&sem_listos_para_exit);
+               liberar_cpu(cpu);
+            }
+            }
 			break;
 		default:
 			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
@@ -732,8 +751,6 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 		}
 	}
 }
-
-
 
 //Otra funcion aux
 void liberar_cpu(t_cpu_k* cpu){
@@ -755,7 +772,6 @@ void liberar_cpu(t_cpu_k* cpu){
 
 }
 
-
 // FUN AUx
 t_io_k* buscar_io(char* tipo){
 
@@ -771,6 +787,7 @@ t_io_k* buscar_io(char* tipo){
 
     return io_tipo;
 }
+
 void cambiar_prioridad_proceso (t_pcb* pcb,uint32_t nuevaPrioridad){
    if(pcb->prioridad_actual==nuevaPrioridad) return;
 
@@ -811,16 +828,6 @@ uint32_t recalcular_prioridad_propietario(t_pcb*propietario){
 
     return max_prio;
 }
-
-
-
-
-
-
-
-
-
-
 
 //====================INIT Procesos
 
@@ -1160,7 +1167,6 @@ void* ejecutar_entrada_salida(void* arg){
     
 }
 
-
 void iniciar_planificacion(){
     planificar_largo_plazo();
     planificar_mediano_plazo();// io bloqueante   mutex cola_block mutex  
@@ -1303,6 +1309,7 @@ void ready_process(){
     }
 
 }
+
 void agregar_proceso_a_ready(t_pcb* pcb){
    
     if (strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0 && colas_cmn!=NULL)
@@ -1411,7 +1418,6 @@ t_pcb* buscar_primero_ready(){
     return proceso_f;
 }
 
-
 t_pcb* buscar_segunCMN_ready(){
     t_pcb* process=NULL;
     for(int i=0; i<niveles_cola;i++){
@@ -1473,6 +1479,7 @@ t_pcb* buscar_segunCMN_ready(){
     // }
     return NULL;
 }
+
 t_cpu_k* buscar_cpu_por_pid(int pid){
     bool es_pid_proceso(t_cpu_k* c){return c->pid_actual==pid;}
     
@@ -1519,6 +1526,7 @@ void ejecutar_proceso(t_pcb* proceso){
         agregar_proceso_a_ready(proceso);
        }
 }
+
 void iniciar_q_x_cpu(t_cpu_k *cpu, int pid){
     //Reservar memoria para pasarle argumentos al hilo
     t_q_args* arg=malloc(sizeof(t_q_args));
@@ -1573,7 +1581,6 @@ void enviar_interrupcion_rr(t_cpu_k * cpu, int pid){
 
 }
 
-
 bool ordenar_segun_prioridad(t_pcb* p1,t_pcb* p2){
             return p1->prioridad_act > p2->prioridad_act;
 }
@@ -1618,6 +1625,7 @@ void block_process(){
 
     }
 }
+
 void suspReady(){
     while(1){
     sem_wait(&sem_hay_block_a_suspReady);
