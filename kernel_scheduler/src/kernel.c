@@ -429,7 +429,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             eliminar_paquete(paque); 
             int solicitud_de_Compactacion_OK= recibir_operacion(conexion_memoria);
-            if (solicitud_de_Compactacion_Ok==COMPACTAR){
+            if (solicitud_de_Compactacion_OK==COMPACTAR){
                 
                 log_info(logger_obligatorio,"##Inicio de compactación");
 
@@ -740,8 +740,19 @@ void liberar_cpu(t_cpu_k* cpu){
     pthread_mutex_lock(&mutex_cpu);
     cpu->ocupada = false;
     cpu->pid_actual = -1;
+    bool pendiente_de_compactacion=cpu->pendiente_compactacion;
+    cpu->pendiente_compactacion=false;
     pthread_mutex_unlock(&mutex_cpu);
+    
     sem_post(&sem_cpu_libre);
+    pthread_mutex_lock(&mutex_compactacion);
+
+    if(se_compacto&&pendiente_de_compactacion){
+        pthread_mutex_unlock(&mutex_compactacion);
+        sem_post(&sem_compactacion);
+    }
+    
+
 }
 
 
@@ -1357,7 +1368,12 @@ void exect_process(){
          }
          pthread_mutex_unlock(&mutex_compactacion);
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
-         ejecutar_proceso(proceso_exect);
+         if(preceso_exect!=NULL){
+           ejecutar_proceso(proceso_exect);
+         }
+         else{
+            usleep(10000);
+         }
 
     }
    
@@ -1366,9 +1382,6 @@ void exect_process(){
 
 t_pcb* obtener_proceso_segunPlanificador(){
     t_pcb* proceso_a_elegir;
-    pthread_mutex_lock(&mutex_compactacion );
-    if(se_compacto!=true){
-    pthread_mutex_unlock(&mutex_compactacion );
     if(strcmp(kernel_scheduler.algoritmo_planificador,"FIFO")==0){
         proceso_a_elegir=buscar_primero_ready();
         
@@ -1380,11 +1393,13 @@ t_pcb* obtener_proceso_segunPlanificador(){
         proceso_a_elegir=buscar_segunCMN_ready();
     }
     log_info(logger,"## %d Pasa del Estado Ready al estado EXECT",proceso_a_elegir->pid);
-    }
+    
     return proceso_a_elegir;
 }
 
 t_pcb* buscar_primero_ready(){
+     t_pcb* process=NULL;
+    
     pthread_mutex_lock(&mutex_cola_ready);
     t_pcb* proceso_f=list_remove(cola_ready,0);
     pthread_mutex_unlock(&mutex_cola_ready);
@@ -1392,16 +1407,13 @@ t_pcb* buscar_primero_ready(){
     pthread_mutex_lock(&mutex_cola_exec);
     list_add(cola_exec,proceso_f);
     pthread_mutex_unlock(&mutex_cola_exec);
-
+     
     return proceso_f;
 }
 
 
 t_pcb* buscar_segunCMN_ready(){
     t_pcb* process=NULL;
-    pthread_mutex_lock(&mutex_compactacion);
-     if(se_compacto!=true){
-     pthread_mutex_unlock(&mutex_compactacion);
     for(int i=0; i<niveles_cola;i++){
         t_cmn_k* cola_actual=colas_cmn[i];
         pthread_mutex_lock(&cola_actual->mutex_cola);
@@ -1433,7 +1445,7 @@ t_pcb* buscar_segunCMN_ready(){
         }
         pthread_mutex_unlock(&cola_actual->mutex_cola);
       }
-    }
+    
    
     // else if(se_compacto==false){
     //     int cpu->pid_actual=sacar_pid_cpu();
@@ -1662,8 +1674,8 @@ void suspReady(){
 
             t_paquete* desuspecion= crear_paquete_op(DES_SUSPENCION_DE_PROCESO);
             agregar_entero_a_paquete(desuspecion,proceso->pid);
-            enviar_paquete(desuspencion);
-            eliminar_paquete(desuspencion);
+            enviar_paquete(desuspecion);
+            eliminar_paquete(desuspecion);
             int respuesta_para_pasar_blok=recibir_operacion(conexion_memoria);
             if(respuesta_para_pasar_blok==OK){
                 proceso->tiempo_block=temporal_create();
