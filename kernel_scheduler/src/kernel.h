@@ -27,6 +27,7 @@ typedef struct {
    uint32_t id;
    bool ocupada;
    uint32_t pid_actual;
+   bool pendiente_compactacion;
 }t_cpu_k;
 typedef struct 
 {
