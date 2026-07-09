@@ -495,13 +495,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                      pthread_mutex_unlock(&colas_cmn[prioridad]->mutex_cola);
                       }
                     } else {
-                      pthread_mutex_lock(&mutex_cola_ready);
+                        pthread_mutex_lock(&mutex_cola_ready);
                         list_add_in_index(cola_ready, 0, proceso_primero_compactado);
-                             pthread_mutex_unlock(&mutex_cola_ready);
-                              } 
+                        pthread_mutex_unlock(&mutex_cola_ready);
+                    } 
 
-                        sem_post(&sem_esperando_en_ready);
-                        sem_post(&sem_listos_para_exec);
+                    sem_post(&sem_esperando_en_ready);
+                    sem_post(&sem_listos_para_exec);
                     }
                        pthread_mutex_lock(&mutex_compactacion);
                 t_list_iterator* it2 = list_iterator_create(procesos_desaoljados);
@@ -1214,76 +1214,70 @@ void operaciones_de_memoria(){
             //PASAR TODOS LOS READY,EXECT;BLOCK;SUSPBLOC;SUSPREADY => COLA DE EXIT
             
             log_error(logger, "Blue Screen of Death - Finalizando todos los procesos");
+ 
             pthread_mutex_lock(&mutex_cola_block);
-            
-            int total_b=list_size(cola_block);
-            
-            while(0<total_b){
+            while(!list_is_empty(cola_block)){
                 t_pcb* p=list_remove(cola_block,0);
                 pthread_mutex_lock(&mutex_cola_exit);
                 list_add(cola_exit,p);
                 pthread_mutex_unlock(&mutex_cola_exit);
-                total_b--;
             }
-            list_clean(cola_block);
             pthread_mutex_unlock(&mutex_cola_block);
             
+
             pthread_mutex_lock(&mutex_cola_ready);
-            
-            int total_r=list_size(cola_ready);
-            
-            while(0<total_r){
+            while(!list_is_empty(cola_ready)){
                 t_pcb* p=list_remove(cola_ready,0);
                 pthread_mutex_lock(&mutex_cola_exit);
                 list_add(cola_exit,p);
                 pthread_mutex_unlock(&mutex_cola_exit);
-                total_r--;
             }
-            list_clean(cola_ready);
             pthread_mutex_unlock(&mutex_cola_ready);
             
+
             pthread_mutex_lock(&mutex_cola_new);
-            
-            int total_n=list_size(cola_new);
-            
-            while(0<total_n){
+            while(!list_is_empty(cola_new)){
                 t_pcb* p=list_remove(cola_new,0);
                 pthread_mutex_lock(&mutex_cola_exit);
                 list_add(cola_exit,p);
                 pthread_mutex_unlock(&mutex_cola_exit);
-                total_n--;
             }
-            list_clean(cola_new);
             pthread_mutex_unlock(&mutex_cola_new);
             
+
             pthread_mutex_lock(&mutex_cola_susp_block);
-            
-            int total_sb=list_size(cola_susp_block);
-            
-            while(0<total_sb){
+            while(!list_is_empty(cola_susp_block)){
                 t_pcb* p=list_remove(cola_susp_block,0);
                 pthread_mutex_lock(&mutex_cola_exit);
                 list_add(cola_exit,p);
                 pthread_mutex_unlock(&mutex_cola_exit);
-                total_sb--;
             }
-            list_clean(cola_susp_block);
             pthread_mutex_unlock(&mutex_cola_susp_block);
             
-            pthread_mutex_lock(&mutex_cola_exec);
-            int total_e=list_size(cola_exec);
+
+            pthread_mutex_lock(&mutex_cola_susp_ready);
+            while(!list_is_empty(cola_susp_ready)){
+                t_pcb* p=list_remove(cola_susp_ready,0);
+                pthread_mutex_lock(&mutex_cola_exit);
+                list_add(cola_exit,p);
+                pthread_mutex_unlock(&mutex_cola_exit);
+            }
+            pthread_mutex_unlock(&mutex_cola_susp_ready);
             
-            while(0<total_e){
+
+            pthread_mutex_lock(&mutex_cola_exec);
+            while(!list_is_empty(cola_exec)){
                 t_pcb* p=list_remove(cola_exec,0);
                 pthread_mutex_lock(&mutex_cola_exit);
                 list_add(cola_exit,p);
                 pthread_mutex_unlock(&mutex_cola_exit);
-                total_e--;
             }
-             list_clean(cola_exec);
             pthread_mutex_unlock(&mutex_cola_exec);
-            
+
+
             sem_post(&sem_listos_para_exit);
+
+            sem_post(&sem_termina_kernel);
         }
         else if(r==MEMORIA_DISPONIBLE){
             sem_post(&sem_hay_block_a_suspReady);
