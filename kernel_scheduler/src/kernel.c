@@ -363,6 +363,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             pthread_mutex_unlock(&mutex_cola_susp_block);
 
             if (p) {
+                if(p->timestamp_susp == 0){
+                    p->timestamp_susp = obtener_timestamp_actual();
+                }
 
                 pthread_mutex_lock(&mutex_cola_susp_ready);
 
@@ -855,10 +858,19 @@ t_pcb* crear_pcb(char* archivo, uint prioridad){
     pcb->prioridad_base=prioridad;
     pcb->prioridad_act=prioridad;
     pcb->tiempo_block=NULL;
+    pcb->timestamp_susp = 0;
     log_info(logger_obligatorio,"## (< %d >) Se crea el Proceso - Estado : New",pcb->pid);
 
     return pcb;
 
+}
+
+uint64_t obtener_timestamp_actual(){
+    t_temporal* temp = temporal_create();
+    uint64_t timestamp = (uint64_t)(temporal_gettime(temp) * 1000000);
+    temportal_destroy(temp);
+
+    return timestamp;
 }
 
 t_contexto_ejecucion iniciar_registro(){
@@ -1022,6 +1034,10 @@ void* ejecutar_entrada_salida(void* arg){
                 //logger de SuspBlock 
                 log_info(logger,"## < %d > Proceso pasa de Suspblock a SuspReady",proceso_a_quitar->pid);
 
+                if(proceso_a_quitar->timestamp_susp == 0){
+                    proceso_a_quitar->timestamp_susp = obtener_timestamp_actual();
+                }
+
                 pthread_mutex_lock(&mutex_cola_susp_ready);
 
                 list_add(cola_susp_ready,proceso_a_quitar);
@@ -1085,6 +1101,10 @@ void* ejecutar_entrada_salida(void* arg){
                 //logger de SuspBlock 
                 log_info(logger,"## < %d > Proceso pasa de Suspblock a SuspReady",proceso_a_quitar->pid);
 
+                if(proceso_a_quitar->timestamp_susp == 0){
+                    proceso_a_quitar->timestamp_susp = obtener_timestamp_actual();
+                }
+
                 pthread_mutex_lock(&mutex_cola_susp_ready);
 
                 list_add(cola_susp_ready,proceso_a_quitar);
@@ -1137,6 +1157,10 @@ void* ejecutar_entrada_salida(void* arg){
 
                 //logger de SuspBlock 
                 log_info(logger,"## < %d > Proceso pasa de Suspblock a SuspReady",proceso_a_quitar->pid);
+
+                if(proceso_a_quitar->timestamp_susp == 0){
+                    proceso_a_quitar->timestamp_susp = obtener_timestamp_actual();
+                }
 
                 pthread_mutex_lock(&mutex_cola_susp_ready);
 
@@ -1207,7 +1231,7 @@ void planificar_corto_plazo(){
 }
 
 void operaciones_de_memoria(){
-    while(1){
+    while(1){MUTEX_UNLOCK
 
         int r = recibir_operacion(conexion_memoria);
         if(r==BSC){
@@ -1578,8 +1602,13 @@ void enviar_interrupcion_rr(t_cpu_k * cpu, int pid){
 
 }
 
-bool ordenar_segun_prioridad(t_pcb* p1,t_pcb* p2){
-            return p1->prioridad_act > p2->prioridad_act;
+bool ordenar_suspendidos(t_pcb* p1,t_pcb* p2){
+
+    if(p1->prioridad_actual != p2->prioridad_actual){
+        return p1->prioridad_actual > p2->prioridad_actual;
+    }
+
+    return p1->timestamp_susp < p2->timestamp_susp;
 }
 
 void block_process(){
@@ -1599,8 +1628,11 @@ void block_process(){
             if( temporal_gettime(proceso->tiempo_block)>kernel_scheduler.suspension_timeout)
             {
               list_iterator_remove(cola_block_iterador);
+
+              proceso->timestamp_susp = obtener_timestamp_actual();
               
               proceso->tiempo_block=NULL;
+
               pthread_mutex_lock(&mutex_cola_susp_block);
               list_add(cola_susp_block,proceso);
               pthread_mutex_unlock(&mutex_cola_susp_block);
@@ -1618,7 +1650,7 @@ void block_process(){
 
         }
         list_iterator_destroy(cola_block_iterador);
-         pthread_mutex_unlock(&mutex_cola_block);
+        pthread_mutex_unlock(&mutex_cola_block);
 
     }
 }
@@ -1628,7 +1660,7 @@ void suspReady(){
     sem_wait(&sem_hay_block_a_suspReady);
 
     pthread_mutex_lock(&mutex_cola_susp_ready);
-    list_sort(cola_susp_ready,ordenar_segun_prioridad);
+    list_sort(cola_susp_ready, ordenar_suspendidos);
    
     t_list_iterator* l_susp = list_iterator_create(cola_susp_ready);
    
@@ -1662,7 +1694,7 @@ void suspReady(){
      pthread_mutex_unlock(&mutex_cola_susp_ready);
    }
     pthread_mutex_lock(&mutex_cola_susp_block);
-     list_sort(cola_susp_block,ordenar_segun_prioridad);
+     list_sort(cola_susp_block, ordenar_suspendidos);
    
     t_list_iterator* l_susp_block = list_iterator_create(cola_susp_block);
     while(list_iterator_has_next(l_susp_block)){

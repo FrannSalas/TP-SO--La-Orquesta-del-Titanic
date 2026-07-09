@@ -70,6 +70,7 @@ typedef struct {
     uint prioridad_actual;
     int max_stdin;
     t_temporal *tiempo_block;
+    uint64_t timestamp_susp;
 }t_pcb;
 int pid_generador=0;
 
@@ -122,5 +123,6 @@ void iniciar_serv_io();
 
 void* aceptar_io(int socket_io);
 
+uint64_t obtener_timestamp_actual();
 
 #endif
