@@ -868,7 +868,7 @@ t_pcb* crear_pcb(char* archivo, uint prioridad){
 uint64_t obtener_timestamp_actual(){
     t_temporal* temp = temporal_create();
     uint64_t timestamp = (uint64_t)(temporal_gettime(temp) * 1000000);
-    temportal_destroy(temp);
+    temporal_destroy(temp);
 
     return timestamp;
 }
@@ -1231,7 +1231,7 @@ void planificar_corto_plazo(){
 }
 
 void operaciones_de_memoria(){
-    while(1){MUTEX_UNLOCK
+    while(1){
 
         int r = recibir_operacion(conexion_memoria);
         if(r==BSC){
@@ -1392,7 +1392,7 @@ void exect_process(){
              
          }
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
-         if(preceso_exect!=NULL){
+         if(proceso_exect!=NULL){
            ejecutar_proceso(proceso_exect);
          }
          pthread_mutex_unlock(&mutex_compactacion);
@@ -1422,12 +1422,12 @@ t_pcb* obtener_proceso_segunPlanificador(){
 }
 
 t_pcb* buscar_primero_ready(){
-     t_pcb* process=NULL;
     
     pthread_mutex_lock(&mutex_cola_ready);
     t_pcb* proceso_f=list_remove(cola_ready,0);
+    
     pthread_mutex_unlock(&mutex_cola_ready);
-   if (process!=NULL)
+   if (proceso_f!=NULL)
    {
     pthread_mutex_lock(&mutex_cola_exec);
     list_add(cola_exec,proceso_f);
