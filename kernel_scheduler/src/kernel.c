@@ -178,7 +178,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             archivo=list_get(archivo_prioridad,0);
             
-            prioridad=list_get(archivo_prioridad,1);
+            prioridad= *(int*)list_get(archivo_prioridad,1);
 
             list_destroy(archivo_prioridad);
             
@@ -426,9 +426,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             int pid_pre_compactacion=cpu->pid_actual;
 
-            int id = list_get(id_seg_tam,0);
+            int id = *(int*)list_get(id_seg_tam,0);
 
-            int tam =list_get(id_seg_tam,1);
+            int tam = *(int*)list_get(id_seg_tam,1);
            
             bool es_estePID(t_pcb* p){return p->pid== cpu->pid_actual;}
 
@@ -640,9 +640,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
 			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
             
-            uint32_t tam_leer=list_get(tam_leer_y_dr_log,0);
+            uint32_t tam_leer= *(uint32_t*)list_get(tam_leer_y_dr_log,0);
             
-            uint32_t dr_log=list_get(tam_leer_y_dr_log,1);
+            uint32_t dr_log= *(uint32_t*)list_get(tam_leer_y_dr_log,1);
             
             list_destroy(tam_leer_y_dr_log);
 
@@ -705,8 +705,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
         case STDOUT:
 			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
             
-            uint32_t tam_leer=list_get(tam_leer_y_dr_log,1);
-            uint32_t dr_log=list_get(tam_leer_y_dr_log,0);
+            uint32_t tam_leer= *(uint32_t*)list_get(tam_leer_y_dr_log,1);
+            uint32_t dr_log= *(uint32_t*)list_get(tam_leer_y_dr_log,0);
             ///PROCESO DE EXECT TO BOLOCK
             list_destroy(tam_leer_y_dr_log);
 
