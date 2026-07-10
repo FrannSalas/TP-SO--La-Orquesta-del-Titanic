@@ -1420,6 +1420,11 @@ void exect_process(){
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
          if(proceso_exect!=NULL){
            ejecutar_proceso(proceso_exect);
+         } else{
+            sem_post(&sem_cpu_libre);
+            sem_post(&sem_listos_para_exec);
+            sem_post(&sem_esperando_en_ready);
+            usleep(10000);
          }
          pthread_mutex_unlock(&mutex_compactacion);
 
