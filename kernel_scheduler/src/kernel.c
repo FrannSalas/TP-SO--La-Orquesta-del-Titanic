@@ -736,6 +736,18 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
                 t_io_k* io = buscar_io("STDOUT");
 
+                //Verificar que el IO está conectado
+                if(!io){
+                    log_error(logger, "No hay IO de tipo STDOUT conectado");
+                    pthread_mutex_lock(&mutex_cola_exit);
+                    list_add(cola_exit, proceso_a_bloquear);
+                    pthread_mutex_unlock(&mutex_cola_exit);
+                    
+                    sem_post(&sem_listos_para_exit);
+                    liberar_cpu(cpu);
+                    break;
+                }
+
                 t_paquete* paquete_io = crear_paquete_op(STDOUT);
   
                 agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
