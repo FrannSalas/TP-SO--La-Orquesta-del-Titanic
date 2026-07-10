@@ -657,6 +657,18 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             //GESTION IO
             t_io_k* io = buscar_io("STDIN");
 
+            //Verificar que el IO está conectado
+            if(!io){
+                log_error(logger, "No hay IO de tipo STDIN conectado");
+                pthread_mutex_lock(&mutex_cola_exit);
+                list_add(cola_exit, proceso_a_bloquear);
+                pthread_mutex_unlock(&mutex_cola_exit);
+                
+                sem_post(&sem_listos_para_exit);
+                liberar_cpu(cpu);
+                break;
+            }
+
             t_paquete* paquete_io = crear_paquete_op(STDIN);
   
             agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
@@ -1425,7 +1437,7 @@ t_pcb* buscar_primero_ready(){
     
     pthread_mutex_lock(&mutex_cola_ready);
     t_pcb* proceso_f=list_remove(cola_ready,0);
-    
+
     pthread_mutex_unlock(&mutex_cola_ready);
    if (proceso_f!=NULL)
    {
