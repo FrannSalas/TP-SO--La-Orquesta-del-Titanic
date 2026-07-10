@@ -137,14 +137,31 @@ void* aceptar_cpu(int sockete){
 
 //====================Atender CPU=====
 
+//funcion aux
+bool es_cpu(t_cpu_k* cpu){
+    return cpu->id == cpu->id;
+}
+
 void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
     
     t_cpu_k* cpu=(t_cpu_k*) arg;
     int conexion=cpu->conexion_ks;
-   
+    
     
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
+
+        if(codigo_operacion == -1){
+            log_info(logger, "CPU %d desconectada", cpu->id):
+            pthread_mutex_lock(&mutex_cpu);
+            t_cpu_k* cpu_remov = list_remove_by_condition(lista_de_cpu, es_cpu);
+            pthread_mutex_unlock(&mutex_cpu);
+            if(cpu_remov){
+                free(cpu_remov);
+            }
+            break;
+        }
+
 		switch (codigo_operacion) {
 		case INIT_PROC:
 
@@ -1203,7 +1220,7 @@ void* ejecutar_entrada_salida(void* arg){
             se_desconecto = 1;
             break;
         }
-        
+
         if(se_desconecto){
             break;
         }
