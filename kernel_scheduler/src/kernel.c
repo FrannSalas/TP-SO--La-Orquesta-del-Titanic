@@ -1017,6 +1017,7 @@ pthread_mutex_init(&mutex_compactacion,NULL);
 //==================PLANIFICADORES
 
 void* ejecutar_entrada_salida(void* arg){
+    int se_desconecto = 0;
     t_io_k* io=(t_io_k*)arg;
     int conexion_io = io->conexion_io_k;
     while (1)
@@ -1199,6 +1200,11 @@ void* ejecutar_entrada_salida(void* arg){
         
         case -1:
             log_info(logger,"IO %s Desconetado",io->tipo_io);
+            se_desconecto = 1;
+            break;
+        }
+        
+        if(se_desconecto){
             break;
         }
     }
@@ -1419,7 +1425,7 @@ void exect_process(){
 
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
          pthread_mutex_unlock(&mutex_compactacion);
-         
+
          if(proceso_exect!=NULL){
            ejecutar_proceso(proceso_exect);
          } else{
