@@ -137,27 +137,32 @@ void* aceptar_cpu(int sockete){
 
 //====================Atender CPU=====
 
-//funcion aux
-bool es_cpu(t_cpu_k* cpu){
-    return cpu->id == cpu->id;
-}
-
 void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
     
     t_cpu_k* cpu=(t_cpu_k*) arg;
     int conexion=cpu->conexion_ks;
+    bool cpu_encontrada = false;
     
     
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
 
         if(codigo_operacion == -1){
-            log_info(logger, "CPU %d desconectada", cpu->id):
+            log_info(logger, "CPU %d desconectada", cpu->id);
             pthread_mutex_lock(&mutex_cpu);
-            t_cpu_k* cpu_remov = list_remove_by_condition(lista_de_cpu, es_cpu);
+            
+            for(int i = 0; i < list_size(lista_de_cpu); i++){
+                t_cpu_k* c = list_get(lista_de_cpu, i);
+                if(c->id == cpu->id){
+                    t_cpu_k* cpu_remov = list_remove(lista_de_cpu, i);
+                    free(cpu_remov);
+                    cpu_encontrada = true;
+                    break;
+                }
+            }
             pthread_mutex_unlock(&mutex_cpu);
-            if(cpu_remov){
-                free(cpu_remov);
+            if(!cpu_encontrada){
+                log_warning(logger, "No se encontró la CPU %d en la lista", cpu->id);
             }
             break;
         }
