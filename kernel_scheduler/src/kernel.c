@@ -981,11 +981,16 @@ t_kernel iniciar_kernel(){
         {
             colas_cmn[i]=malloc(sizeof(t_cmn_k));
             colas_cmn[i]->prioridad=i;
-            strcpy(colas_cmn[i]->algorit,lista_cmn[i]);
+            colas_cmn[i]->algorit = strdup(lista_cmn[i]);
             colas_cmn[i]->cola_procesos=list_create();
             pthread_mutex_init(&colas_cmn[i]->mutex_cola,NULL);
         }
         niveles_cola = num_list;
+
+        //Liberamos cada string del array antes de liberar el array entero :)
+        for(int i = 0; i < num_list; i++){
+            free(lista_cmn[i]);
+        }
 
         free(lista_cmn);
         
