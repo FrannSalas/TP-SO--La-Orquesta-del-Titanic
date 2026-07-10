@@ -13,13 +13,8 @@
 // Funciones Faltantes a desarrollar por completo:
 // - Desuspención de procesos (HECHO)
 // - Finalización de Procesos (HECHO)
-<<<<<<< HEAD
-// - Lectura de Datos STDIN/STDOUT (HECHO)
-// - Escritura de Datos STDIN/STDOUT (HECHO)
-=======
 // - Lectura de Datos STDIN/STDOUT (HECHO, falta ponerlo en las instruccioens de scheduler)
 // - Escritura de Datos STDIN/STDOUT (HECHO, falta ponerlo en las instruccioens de scheduler)
->>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
 
 // Parte de KM MAIN:
 // - rehacer las conexión con swap, scheduler y cpu (EN PROCESO)
@@ -30,11 +25,7 @@
 
 // Correcciones a realizar con la presencia del Peperonni (URGENTE A HACER)
 // corregir el tema del path (en el archivo de pseudocodigo), ta'mal y hay que ver como corregir con el nombre del archivo (verlo con Pizza)
-<<<<<<< HEAD
-
-=======
 // chequear swap que onda con los segmentos que se mandan a escribir (ya chequeado, se escriben a bloque.size completo) (HECHO)
->>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
 
 // To do de Zhang y Gret:
 // Finalización
@@ -125,12 +116,9 @@ void manejo_de_stick(){
     while(1){
         int socket_datos = esperar_cliente(socket_servidor_mem);
         printf("\n Puerto escucha <%s>\n", kernel_memory.puerto_memoria_sticky);
-<<<<<<< HEAD
         int cliente_vivo = esperar_cliente(socket_de_control);
         printf("conexion de control hecha");
-=======
         int socket_control_estoy_vivo = esperar_cliente(socket_servidor_mem);
->>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
 
         int tamanio_memory_stick;
         tamanio_memory_stick = recibir_tamanio_stk(socket_datos);
@@ -139,13 +127,9 @@ void manejo_de_stick(){
         memoria_Total += tamanio_memory_stick;
         printf("tamanio total antes de agregar el stick: %d\n", memoria_Total);
         stk_estructura* sticky = malloc(sizeof(stk_estructura));
-<<<<<<< HEAD
-        sticky->socket = cliente_stk;
         sticky->socket_vivo = cliente_vivo;
-=======
         sticky->socket = socket_datos;
         sticky->socket_control = socket_control_estoy_vivo;
->>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
         sticky->tama_stk = tamanio_memory_stick;
         list_add(sticks, sticky);
         printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
@@ -164,8 +148,6 @@ void manejo_de_stick(){
         pthread_create(&hilo_vigilante, NULL, monitorear_stick_conectado, (void*) sticky);
         pthread_detach(hilo_vigilante);
 
-<<<<<<< HEAD
-=======
         agregar_espacio_libre(tamanio_memory_stick);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
 
@@ -173,7 +155,6 @@ void manejo_de_stick(){
 
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", socket_datos, tamanio_memory_stick);
         
->>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
         /* printf("creando proceso\n");
         sleep(3);
         crear_proceso(13);
@@ -237,7 +218,8 @@ void recibir_KS(){
                 //TO DO
                 int pid_a_liberar=recibir_entero(cliente_KS);
                 //deberia buscara l proceso y liberar todos los segmenteos asociados
-
+                finalizacion_de_proceso(pid_a_liberar);
+                //logear_finalizacion de proceso
 
                     break;
             case OK_DESALOJO:
@@ -266,19 +248,31 @@ void recibir_KS(){
                     break;
             case LECTURA_DE_DATOS:
                     t_list*  pid_dr_log_tam_leer = recibir_3enteros(cliente_KS);
+                    int pid=list_get(pid_dr_log_tam_leer,0);
+                    int drLg=list_get(pid_dr_log_tam_leer,1);
+                    int tamanio=list_get(pid_dr_log_tam_leer,2);
+                    void* buf = leer_datos(drLg,tamanio)
+                    //TO DO CREAR PAQUETE y enviar
+                    
                     break;
             case ESCRITURA_DE_DATOS:
                     t_list* caracter_pid =recibir_string_entero(cliente_KS);
+
+                   // escritura_datos(dr,tamanio,);
+
                     break;
             case ELIMINACION_DE_SEGMENTO:
                 t_list* pid_id_segmento=recibir_2enteros(cliente_KS);
-
+                int pid=list_get(pid_id_segmento,0),id_seg=list_get(pid_id_segmento,1);
+                 eliminar_segmento(pid,id_seg);
                     break;
             case DES_SUSPENCION_DE_PROCESO:
                 int pid =recibir_entero(cliente_KS);
+                des_suspencion_de_proceso(cliente_swap,pid);
                     break;
             case SUSPECION_DE_PROCESO:
                 int pid =recibir_entero(cliente_KS);
+                suspencion_de_procesos(cliente_swap,pid);
                     break;
 
 
@@ -496,8 +490,33 @@ void recibir_peticiones_de_cpu(void* arg){
             free(instruccion_);
             
             break;
-        case 
+        case ACTUALIZAR_CONTEXTO:
+            
+            t_list* pid_contexto_actualizada=recibir_entero_contexto(conexion);
+            int pid= list_get(pid_contexto_actualizada,0);
+            t_contexto_ejecucion* context=list_get(pid_contexto_actualizada,1);
+            actualizar_contexto(pid,context);
+
+        break;
+        case CONTEXTO_EJECUCION:
+            int pid_ejecutando=recibir_entero(conexion);
+            estructura_bloques* pepe= buscar_proceso(pid_ejecutando);
+            t_paquete* p_context=crear_paquete_op(CONTEXTO_EJECUCION);
+            agregar_contexto(p_context,pepe);
+            enviar_paquete(p_context,conexion);
+
+            break;
+        case DIRECCION_FISICA_TRADUCCIDA:
+                int cpu_dir_fisica=recibir_entero(conexion);
+                
+            break;
+        case CONSULTAR_SEGMENTO:
+            
+            t_list* pid_num_segmento=recibir_2enteros(conexion);
+
+            break;
         
+
         default:
             break;
         }
