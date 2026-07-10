@@ -1406,7 +1406,7 @@ void exect_process(){
          sem_wait(&sem_cpu_libre);
          pthread_mutex_lock(&mutex_compactacion);
          if(se_compacto){
-           pthread_mutex_unlock(&mutex_compactacion); 
+             pthread_mutex_unlock(&mutex_compactacion); 
              sem_post(&sem_cpu_libre);
              sem_post(&sem_listos_para_exec);
              sem_post(&sem_esperando_en_ready);
@@ -1415,9 +1415,11 @@ void exect_process(){
              continue;
              
          }
-         pthread_mutex_unlock(&mutex_compactacion);
+         
 
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
+         pthread_mutex_unlock(&mutex_compactacion);
+         
          if(proceso_exect!=NULL){
            ejecutar_proceso(proceso_exect);
          } else{
