@@ -795,7 +795,7 @@ void liberar_cpu(t_cpu_k* cpu){
         pthread_mutex_unlock(&mutex_compactacion);
         sem_post(&sem_compactacion);
     }
-    
+    pthread_mutex_unlock(&mutex_compactacion);
 
 }
 
@@ -1426,7 +1426,7 @@ void exect_process(){
             sem_post(&sem_esperando_en_ready);
             usleep(10000);
          }
-         pthread_mutex_unlock(&mutex_compactacion);
+         
 
     }
    
