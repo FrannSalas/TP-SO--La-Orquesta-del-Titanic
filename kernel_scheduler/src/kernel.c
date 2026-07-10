@@ -1415,6 +1415,8 @@ void exect_process(){
              continue;
              
          }
+         pthread_mutex_unlock(&mutex_compactacion);
+
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
          if(proceso_exect!=NULL){
            ejecutar_proceso(proceso_exect);
