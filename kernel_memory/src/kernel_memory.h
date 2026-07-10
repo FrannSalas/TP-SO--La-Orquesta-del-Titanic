@@ -7,6 +7,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include <commons/temporal.h>
+//ap
+//T_CPU_KM
+typedef struct 
+{
+    int identificador_cpu;
+    int conexion_cpu;
+
+}t_cpu_km;
+
+t_list** lista_instruciones_pid;
 
 typedef struct {
     char*segmento_max,

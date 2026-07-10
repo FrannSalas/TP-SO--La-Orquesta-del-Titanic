@@ -220,11 +220,11 @@ void recibir_KS(){
     conexion_KS = iniciar_servidor(kernel_memory.puerto_scheduler);
     int cliente_KS = esperar_cliente(conexion_KS);
     while(1){
-        int codigo_operacion = recibir_operacion(conexion_KS);
+        int codigo_operacion = recibir_operacion(cliente_KS);
         switch(codigo_operacion){
-            case CREAR_SEGMENTO:
+            case CREACION_DE_SEGMENTO:
                 log_info(logger, "Recibiendo solicitud de creación de segmento desde el scheduler\n");
-                t_list* elementos_paquete = recibir_paquete(conexion_KS);
+                t_list* elementos_paquete = recibir_paquete(cliente_KS);
                 int pidDelProceso = (int)(uintptr_t) list_get(elementos_paquete, 0);
                 int idDelSegmento = (int)(uintptr_t) list_get(elementos_paquete, 1);
                 int tamanioDelNuevoSegmento = (int)(uintptr_t) list_get(elementos_paquete, 2);
@@ -233,12 +233,117 @@ void recibir_KS(){
                 list_clean_and_destroy_elements(elementos_paquete, free);
                 list_destroy(elementos_paquete);
                 break;
-            case COMPACTAR:
-                log_info(logger, "Recibiendo solicitud de compactación desde el scheduler\n");
+            case FINALIZACION_DE_PROCESO:
+                //TO DO
+                int pid_a_liberar=recibir_entero(cliente_KS);
+                //deberia buscara l proceso y liberar todos los segmenteos asociados
+
+
+                    break;
+            case OK_DESALOJO:
+                // Es cuando KS desaloja todas las Cpus entonces manda OK_SESALOJO para empezar la compactacion
+
                 compactacion();
-                break;
+                //TO DO Agregar el FIN_COMPACTACION y el USARel delay 
+
+             
+                    break;
+            case CREACION_DE_PROCESO:
+                t_list* pid_archivo= recibir_string_entero(cliente_KS);
+                char* nombre_archivo= list_get(pid_archivo,0);
+                int pid = (int)(uintpter_t)list_get(pid_archivo,1);
+                log_info(logger,"## Proceso <Creado/Destruido> -  PID: <%d>",pid);
+                
+                crear_proceso(pid); 
+
+                lista_instruciones_pid=realloc(lista_instruciones_pid,sizeof(t_list*)*list_size(lista_de_procesos));
+                
+                cargar_instrucciones_desde_archi(nombre_archivo,lista_instruciones_pid[list_size(lista_de_procesos)-1]);
+ 
+                t_paquete* paquete_res=crear_paquete_op(OK);
+                enviar_paquete(paquete_res,cliente_KS);
+                eliminar_paquete(paquete_res);
+                    break;
+            case LECTURA_DE_DATOS:
+                    t_list*  pid_dr_log_tam_leer = recibir_3enteros(cliente_KS);
+                    break;
+            case ESCRITURA_DE_DATOS:
+                    t_list* caracter_pid =recibir_string_entero(cliente_KS);
+                    break;
+            case ELIMINACION_DE_SEGMENTO:
+                t_list* pid_id_segmento=recibir_2enteros(cliente_KS);
+
+                    break;
+            case DES_SUSPENCION_DE_PROCESO:
+                int pid =recibir_entero(cliente_KS);
+                    break;
+            case SUSPECION_DE_PROCESO:
+                int pid =recibir_entero(cliente_KS);
+                    break;
+
+
+                
         }
     }
+
+}
+
+t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
+    
+    t_instruccion *devolver;
+    
+    for(int i =0; i<list_size(lista_de_procesos);i++){
+        estructura_del_proceso* pr = list_get(lista_de_procesos,i);
+        if(pr->pid_proceso==pid_instruccion){
+            devolver=list_get(lista_instruciones_pid[i],pc_insturccion);
+        }
+    }
+    return devolver;
+}
+
+void cargar_instrucciones_desde_archi(char* nombre_archivo,t_list* lista_instrucciones){
+    
+    FILE* archivo =fopen(nombre_archivo, "r");
+
+    int indice_instruccion=0;
+
+    char linea [200];
+
+    while(fgets(linea,200,archivo)!=NULL && indice_instruccion<200){
+        t_instruccion* instruccion =malloc(sizeof(t_instruccion));
+        
+        char* tokken =strtok(linea,"\t\n");
+
+        int param_count=0;
+
+        while((token!=NULL&&param_count<3)){
+            switch (param_count)
+            {
+            case 0 :
+                instruccion->parametros1="";
+                instruccion->parametros1=strdup(tokken);
+
+                break;
+            case 1 :
+                instruccion->parametros2="";
+                instruccion->parametros2=strdup(tokken);
+                
+                break;
+            case 2 :
+                instruccion->parametros3="";
+                instruccion->parametros3=strdup(tokken);
+                
+                break;
+            default:
+                break;
+            }
+            tokken = strtok(NULL,"\t\n");
+            param_count++;
+        }
+        list_add(lista_instrucciones,instruccion);
+        indice_instruccion++;
+    }
+    fclose(archivo);
 
 }
 
@@ -267,6 +372,138 @@ void inicializar_array_de_bloques(){
         array_de_bloques[i].pid_process = -1;
     }
 
+}
+
+void manejo_de_cpu(){
+     conexiones_cpu=list_create();
+     int socket_servidor_mem = iniciar_servidor(kernel_memory.puerto_cpu);
+     while(1){
+      int conexion_cpu_n= esperar_cliente(socket_servidor_mem);
+      int r= recibir_operacion(conexion_cpu_n);
+      int id_cpu=recibir_entero(conexion_cpu_n);
+      t_cpu_km* cpu_n=malloc(sizeof(t_cpu_km));
+      cpu_n->conexion_cpu=conexion_cpu_n;
+      cpu_n->identificador_cpu=id_cpu;
+     
+      list_add(conexiones_cpu,cpu_n);
+
+      log_info(logger,"## CPU %d conectada ",id_cpu);
+ 
+      pthread_t atender_peticiones_cpu;
+
+      pthread_create(&atender_peticiones_cpu,NULL,(void*) recibir_peticiones_de_cpu,(void*) cpu_n);
+      pthread_detach(&atender_peticiones_cpu);
+
+     }
+}
+
+void recibir_peticiones_de_cpu(void* arg){
+    t_cpu_km* cpu=(t_cpu_km*) arg;
+    int conexion=cpu->conexion_cpu;
+    while (1)
+    {
+        int cod_op=recibir_operacion(conexion);
+        
+        switch (cod_op)
+        {
+        case PEDIR_INSTRUCCION:
+            t_list* prg_counter_pid=recibir_2enteros(conexion);
+
+            uint32_t pc=list_get(prg_counter_pid,0);
+            int pid= list_get(prg_counter_pid,1);
+
+            t_instruccion* instruccion_ = buscar_instruccion(pc,pid);
+
+                if(strcmp(instruccion_->parametros1,"NOOP")==0){
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+
+                if (strcmp(instruccion_->parametros1, "SET") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "SUM") == 0)
+                {
+                     log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "SUB") == 0)
+                {
+                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    
+                }
+                if (strcmp(instruccion_->parametros1, "MOV_IN") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "MOV_OUT") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+            
+                if (strcmp(instruccion_->parametros1, "JNZ") == 0)
+                {
+                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    
+                }
+                if (strcmp(instruccion_->parametros1, "STDOUT") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "STDIN") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "SLEEP") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "INIT_PROC") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)                                       
+                }
+
+                if (strcmp(instruccion_->parametros1, "MUTEX_CREATE") == 0)
+                {
+                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;) 
+                }
+                if (strcmp(instruccion_->parametros1, "MUTEX_LOCK") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "MUTEX_UNLOCK") == 0)
+                {
+                  log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "MEM_ALLOC") == 0)
+                {
+                     log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)                  
+                }
+                if (strcmp(instruccion_->parametros1, "MEM_FREE") == 0)
+                {
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                if (strcmp(instruccion_->parametros1, "COPY_MEM") == 0)
+                {
+                      log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                }
+                
+            usleep(kernel_memory.intruccion_delay*1000);
+            t_paquete* paquete_instruccion_cpu= crear_paquete_op(PEDIR_INSTRUCCION);
+            agregar_instruccion_a_paquete(paquete_instruccion_cpu,instruccion_);
+            enviar_paquete(paquete_instruccion_cpu,conexion);
+
+            eliminar_paquete(paquete_instruccion_cpu);
+            free(instruccion_);
+            
+            break;
+        case 
+        
+        default:
+            break;
+        }
+
+    }
+    
 }
 
 //Cada memory stick se va apilando 
@@ -893,7 +1130,7 @@ void actualizar_contexto(int pid, t_contexto_ejecucion* contexto){
 
 }
 
- estructura_del_proceso* buscar_proceso(int pid){
+estructura_del_proceso* buscar_proceso(int pid){
 
     bool pid_del_proceso(void* ptr){
         estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
@@ -904,19 +1141,19 @@ void actualizar_contexto(int pid, t_contexto_ejecucion* contexto){
     return proceso;
 }
 
-void* archivo_de_pseudocodigo(int pid, int pc){
+// void* archivo_de_pseudocodigo(int pid, int pc){
 
-    FILE* archivo = fopen(kernel_memory.script_base, "r");//TO DO: corregir el tema del path, ta'mal y hay que ver como corregir con el nombre del archivo
-    for(int i = 0; i < pc; i++){
-        char* linea = malloc(25);
-        fgets(linea, 25, archivo);
-        free(linea);
-    }
-    char* linea = malloc(25);
-    fgets(linea, 25, archivo);
-    fclose(archivo);
-    return linea;
-}
+//     FILE* archivo = fopen(kernel_memory.script_base, "r");//TO DO: corregir el tema del path, ta'mal y hay que ver como corregir con el nombre del archivo
+//     for(int i = 0; i < pc; i++){
+//         char* linea = malloc(25);
+//         fgets(linea, 25, archivo);
+//         free(linea);
+//     }
+//     char* linea = malloc(25);
+//     fgets(linea, 25, archivo);
+//     fclose(archivo);
+//     return linea;
+// }
 
 t_instruccion instruccion_a_mandar(char* linea){
     char buffer = strdup(linea);
@@ -1302,7 +1539,7 @@ int recibir_instrucciones_del_cpu(int conexion_cpu){ //
 }
 
 //Kernel nos indica cuando un proceso va a ir a swap
-
+/*
 int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recibo instrucciones
 
 //aca recibo syscall de que se genera un proceso
@@ -1337,8 +1574,97 @@ int recibir_instrucciones_del_planificador(int conexion_scheduler){ // aca recib
 		}
 	}
 }
-
+*/
 // ------------------------------ahezthethik---------------
+
+//AGREGAR A UTILS
+
+void agregar_instruccion_a_paquete(t_paquete *paquete, t_instruccion *instruccion_nueva)
+{
+    agregar_a_paquete(paquete, instruccion_nueva->parametros1, strlen(instruccion_nueva->parametros1) + 1);
+
+    if(strcmp(instruccion_nueva->parametros1,"NOOP")==0){}
+
+    if (strcmp(instruccion_nueva->parametros1, "SET") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        agregar_a_paquete(paquete, instruccion_nueva->parametros3, strlen(instruccion_nueva->parametros3) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "SUM") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        agregar_a_paquete(paquete, instruccion_nueva->parametros3, strlen(instruccion_nueva->parametros3) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "SUB") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        agregar_a_paquete(paquete, instruccion_nueva->parametros3, strlen(instruccion_nueva->parametros3) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "MOV_IN") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "MOV_OUT") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+    }
+    
+    if (strcmp(instruccion_nueva->parametros1, "JNZ") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        agregar_a_paquete(paquete, instruccion_nueva->parametros3, strlen(instruccion_nueva->parametros3) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "STDOUT") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        agregar_a_paquete(paquete, instruccion_nueva->parametros3, strlen(instruccion_nueva->parametros3) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "STDIN") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        agregar_a_paquete(paquete, instruccion_nueva->parametros3, strlen(instruccion_nueva->parametros3) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "SLEEP") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "INIT_PROC") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        agregar_a_paquete(paquete, instruccion_nueva->parametros3, strlen(instruccion_nueva->parametros3) + 1);
+       
+    }
+    
+    if (strcmp(instruccion_nueva->parametros1, "MUTEX_CREATE") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "MUTEX_LOCK") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "MUTEX_UNLOCK") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "MEM_ALLOC") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        agregar_a_paquete(paquete, instruccion_nueva->parametros3, strlen(instruccion_nueva->parametros3) + 1);
+    }
+    if (strcmp(instruccion_nueva->parametros1, "MEM_FREE") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        
+    }
+    if (strcmp(instruccion_nueva->parametros1, "COPY_MEM") == 0)
+    {
+        agregar_a_paquete(paquete, instruccion_nueva->parametros2, strlen(instruccion_nueva->parametros2) + 1);
+        
+    }
+}
+
+//
 
 t_kernel_memory  iniciar_kernel_memory(){
     t_kernel_memory k;
