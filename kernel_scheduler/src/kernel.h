@@ -113,16 +113,37 @@ pthread_mutex_t mutex_cpu;
 sem_t sem_cpu_libre;
 
 void iniciar_serv_cpu();
-void crear_proceso_init(char* path_archivo,uint prioridad);
+void crear_proceso_init(char* path_archivo);
 t_contexto_ejecucion iniciar_registro();
 t_kernel iniciar_kernel();
-void crear_proceso_init(char*archivo);
+void crear_proceso_init(char*archivo,int p);
 int recibir_scheduler(int conexion);
-
+t_pcb * crear_pcb(char* archivo,int prioridad);
+t_contexto_ejecucion iniciar_registro();
 void iniciar_serv_io();
 
 void* aceptar_io(int socket_io);
-
+void* aceptar_cpu(int socket_cpu);
+void* ejecutar_entrada_salida;
 uint64_t obtener_timestamp_actual();
-
+void* ejecutar_entrada_salida(void* arg);
+void iniciar_planificacion();
+void planificar_largo_plazo();
+void* ready_process();
+void* exit_process();
+void *block_process();
+bool ordenar_suspendidos(t_pcb* p1,t_pcb* p2);
+void enviar_interrupcion_rr(t_cpu_k * cpu, int pid);
+void *suspReady();
+void * exect_process();
+void* operaciones_de_memoria();
+void agregar_proceso_a_ready(t_pcb* pcb);
+t_pcb* obtener_proceso_segunPlanificador();
+t_pcb* buscar_primero_ready();
+t_pcb* buscar_segunCMN_ready();
+t_cpu_k* buscar_cpu_por_pid(int pid);
+t_cpu_k* obtener_cpu_libre();
+void ejecutar_proceso(t_pcb* proceso);
+void iniciar_q_x_cpu(t_cpu_k *cpu, int pid);
+void* timer_quantum(void* arg);
 #endif
