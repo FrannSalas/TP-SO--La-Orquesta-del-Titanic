@@ -388,7 +388,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
            if (p) {
             uint32_t nueva_prioridad=recalcular_prioridad_propietario(p);
-            if(p->prioridad_actual!=nueva_prioridad)?cambiar_prioridad_proceso(p):continue;;
+            (p->prioridad_actual!=nueva_prioridad)?cambiar_prioridad_proceso(p):continue;;
             agregar_proceso_a_ready(p);
             log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a READY", p->pid);
             log_info(logger_obligatorio,"## (%d) pasa del estadoBLOCK al estado READY", p->pid);
@@ -1898,10 +1898,11 @@ void* exit_process(){
                         }
 
                 }
-                else if(mutex->proceso_propietario!= p->pid){
-                    bool liberarse(t_pcb* proces){
+                  bool liberarse(t_pcb* proces){
                         return proces->pid==p->pid;
                     }
+                else if(mutex->proceso_propietario->pid!= p->pid){
+                  
                     list_remove_by_condition(mutex->p_blocked,liberarse);
 
                 } 
@@ -1913,3 +1914,4 @@ void* exit_process(){
     }
     return NULL;
 }
+void reubicar_proceso_en_ready(t_pcb* p){} 
