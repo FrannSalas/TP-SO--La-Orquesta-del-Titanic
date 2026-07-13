@@ -230,7 +230,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
         }
 			break;
-        case FIN_QUANTUM:
+        case INTERRUPCION:
             int pid_devuelto = recibir_entero(conexion);
             // Lo comento para no borrar -> manejar_fin_quantum(pid);
 
@@ -338,6 +338,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 if(prop->prioridad_actual<proceso_actual->prioridad_actual){
                     cambiar_prioridad_proceso(prop,proceso_actual->prioridad_actual);
+                    reubicar_proceso_en_ready(prop);
                 }
                 pthread_mutex_unlock(&mutex_lista_mutex);
                 liberar_cpu(cpu);
@@ -388,8 +389,11 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
            if (p) {
             uint32_t nueva_prioridad=recalcular_prioridad_propietario(p);
-            (p->prioridad_actual!=nueva_prioridad)?cambiar_prioridad_proceso(p):continue;;
-            agregar_proceso_a_ready(p);
+            if(p->prioridad_actual!=nueva_prioridad){
+                cambiar_prioridad_proceso(p);
+              reubicar_proceso_en_ready(p);
+            }
+            //agregar_proceso_a_ready(p);
             log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a READY", p->pid);
             log_info(logger_obligatorio,"## (%d) pasa del estadoBLOCK al estado READY", p->pid);
 
@@ -422,7 +426,10 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
         //recalcular_prioridad_propietario
         uint32_t nueva_prioridad_despertado=recalcular_prioridad_propietario(despertado);
-        if(nueva_prioridad_despertado!=despertado->prioridad_actual){cambiar_prioridad_proceso(despertado,nueva_prioridad_despertado);}
+        if(nueva_prioridad_despertado!=despertado->prioridad_actual){
+            cambiar_prioridad_proceso(despertado,nueva_prioridad_despertado);
+            reubicar_proceso_en_ready(despertado);
+        }
         mutex->proceso_propietario = despertado;
         mutex->estado = 0; 
        } else {
@@ -434,6 +441,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
           uint32_t nueva_prio = recalcular_prioridad_propietario(proceso_liberador);
           if (nueva_prio != proceso_liberador->prioridad_actual) {
                     cambiar_prioridad_proceso(proceso_liberador, nueva_prio);
+                    reubicar_proceso_en_ready(proceso_liberador);
         
           }
 
@@ -1379,6 +1387,10 @@ void* operaciones_de_memoria(){
         else if(r==MEMORIA_DISPONIBLE){
             sem_post(&sem_hay_block_a_suspReady);
         }
+        else if (r==-1){
+            sem_post(&sem_terminar_kernel);
+            return NULL;
+        }
     }
     return NULL;
 }
@@ -1410,10 +1422,11 @@ void agregar_proceso_a_ready(t_pcb* pcb){
            if(prioridad_pcb<niveles_cola){
                if(kernel_scheduler.queue_preemption){
                 bool es_menor_prio(t_pcb* proceso){return proceso->prioridad_actual<prioridad_pcb;}
+                pthread_mutex_lock(&mutex_cpu);
                 pthread_mutex_lock(&mutex_cola_exec);
                 t_pcb* proceso_ejecutando=list_find(cola_exec,es_menor_prio);
                 if(proceso_ejecutando){
-                    pthread_mutex_lock(&mutex_cpu);
+                   
 
                     bool es_cpu_de_pid(t_cpu_k* c){return c->pid_actual == proceso_ejecutando->pid;}
                     t_cpu_k* cpu_a_interrumpir = list_find(lista_de_cpu,es_cpu_de_pid);
@@ -1674,7 +1687,7 @@ void* timer_quantum(void* arg){
 
 void enviar_interrupcion_rr(t_cpu_k * cpu, int pid){
 
-    t_paquete * paquete_inter=crear_paquete_op(INTERRUPCION);
+    t_paquete * paquete_inter=crear_paquete_op(FIN_QUANTUM);
     
     agregar_entero_a_paquete(paquete_inter,pid);
 
@@ -1830,88 +1843,99 @@ void* exit_process(){
                 log_info(logger_obligatorio, "## (%d) finalizó su ejecución con motivo de EXIT", p->pid);
                 free(p->archivo);
                 if (p->tiempo_block) temporal_destroy(p->tiempo_block);
-                free(p);
-                bool es_pid_mutex(t_cpu_k* m){
-                    return m->proceso_propietario->pid==p->pid;
-                }
                 pthread_mutex_lock(&mutex_lista_mutex);
-                t_mutex_k* mutex = list_find(lista_mutex,es_pid_mutex);
-                if(mutex->proceso_propietario==p->pid){
-                    mutex->proceso_propietario=NULL;
-                        if (!list_is_empty(mutex->p_blocked)) {
+                for(int i=0;i<list_size(lista_mutex);i++){
+                    t_mutex_k* m=list_get(lista_mutex,i);
+                    if(m->proceso_propietario==p){
+                        m->proceso_propietario=NULL;
+                        if(!list_is_empty(m->p_blocked)){
+                            t_pcb* despedtando = list_remove(m->p_blocked,0);
+                            bool es_despertado(t_pcb* x){return x->pid==despedtando->pid;}
+                            pthread_mutex_lock(&mutex_cola_block);
+                            t_pcb* proceso_a_despertar=list_remove_by_condition(cola_block,es_despertado);
 
-                        t_pcb* despertado = list_remove(mutex->p_blocked, 0);
-                        bool es_despertado(t_pcb* p_) { return p_->pid == despertado->pid; }
+                            pthread_mutex_unlock(&mutex_cola_block);
+                            if (proceso_a_despertar)
+                            {
+                                agregar_proceso_a_ready(proceso_a_despertar);
+                                log_info(logger_obligatorio,"## (%d) finalizo espera de mutex y pasa a READY",proceso_a_despertar->pid);
+                                log_info(logger_obligatorio,"## (%d) pasa del estado BLOCK al estado  READY",proceso_a_despertar->pid);
+                            }
+                            else{
+                            pthread_mutex_lock(&mutex_cola_susp_block);
+                            
+                            proceso_a_despertar=list_remove_by_condition(cola_susp_block,es_despertado);
 
-                        pthread_mutex_lock(&mutex_cola_block);
-                        t_pcb* px = list_remove_by_condition(cola_block, es_despertado);
-                        pthread_mutex_unlock(&mutex_cola_block);
+                            pthread_mutex_unlock(&mutex_cola_susp_block);
+                            
+                            if (proceso_a_despertar)
+                            {
+                                pthread_mutex_lock(&mutex_cola_susp_ready);
+                            
+                                list_add(cola_susp_ready,proceso_a_despertar);
 
-                        if (px) {
+                                pthread_mutex_unlock(&mutex_cola_susp_ready);
+                            
+                                log_info(logger_obligatorio,"## (%d) finalizo espera de mutex y pasa a SUSP READY",proceso_a_despertar->pid);
 
-                        agregar_proceso_a_ready(p);
-                        log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a READY", px->pid);
-                        log_info(logger_obligatorio,"## (%d) pasa del estado BLOCK al estado READY", px->pid);
+                                log_info(logger_obligatorio,"## (%d) pasa del estado SUSP BLOCK al estado SUSP READY",proceso_a_despertar->pid);
 
-                        } else {
-
-                        pthread_mutex_lock(&mutex_cola_susp_block);
-
-                        px = list_remove_by_condition(cola_susp_block, es_despertado);
-
-                        pthread_mutex_unlock(&mutex_cola_susp_block);
-
-                        if (px) {
-                        if(px->timestamp_susp == 0){
-                        px->timestamp_susp = obtener_timestamp_actual();
+                            }
+                            
+                            }
+                            uint32_t nueva_prio=recalcular_prioridad_propietario(proceso_a_despertar);
+                            if(nueva_prio!=proceso_a_despertar->prioridad_actual){
+                                cambiar_prioridad_proceso(proceso_a_despertar,nueva_prio);
+                                reubicar_proceso_en_ready(proceso_a_despertar);
+                                m->proceso_propietario=proceso_a_despertar;
+                                mutex->estado=0;
+                            }
+                            else{
+                                m->estodo=1;
+                                m->proceso_propietario=NULL;
+                            }
                         }
-
-                        pthread_mutex_lock(&mutex_cola_susp_ready);
-
-                        list_add(cola_susp_ready, px);
-
-                        pthread_mutex_unlock(&mutex_cola_susp_ready);
-
-                        log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a SUSP. READY", px->pid);
-                        log_info(logger_obligatorio,"## (%d) pasa del estadoEXEC al estado SUSP. READY", px->pid);
-
-
-                        sem_post(&sem_hay_block_a_suspReady);
-                        }
-                        }
-
-                        //recalcular_prioridad_propietario
-                        uint32_t nueva_prioridad_despertado=recalcular_prioridad_propietario(despertado);
-                        if(nueva_prioridad_despertado!=despertado->prioridad_actual){cambiar_prioridad_proceso(despertado,nueva_prioridad_despertado);}
-                        mutex->proceso_propietario = despertado;
-                        mutex->estado = 0; 
-                        } else {
-                        mutex->estado = 1;
-                        mutex->proceso_propietario = NULL;
-                        }
-
-
-                        uint32_t nueva_prio = recalcular_prioridad_propietario(px);
-                        if (nueva_prio != px->prioridad_actual) {
-                        cambiar_prioridad_proceso(px, nueva_prio);
-
-                        }
-
-                }
-                  bool liberarse(t_pcb* proces){
-                        return proces->pid==p->pid;
                     }
-                else if(mutex->proceso_propietario->pid!= p->pid){
-                  
-                    list_remove_by_condition(mutex->p_blocked,liberarse);
-
-                } 
-
-                pthread_mutex_unlock(&mutex_lista_mutex);
+                }
+                free(p);
+                
             }
         }
         pthread_mutex_unlock(&mutex_cola_exit);
     }
     return NULL;
 }
-void reubicar_proceso_en_ready(t_pcb* p){} 
+void reubicar_proceso_en_ready(t_pcb* p){
+    if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")!=0) return;
+    bool encontrado=false;
+    for (int i=0;i<niveles_cola&& !encontrado;i++){
+        
+        pthread_mutex_lock(&colas_cmn[i]->mutex_cola);
+        for (int j = 0 ; j < list_size(colas_cmn[i]->cola_procesos) ;j++){
+            
+            t_pcb* candidato_a_remover= list_get(cola_cmn[i]->cola_procesos,j);
+
+            if(candidato_a_remover->pid==p->pid){
+                list_remove(colas_cmn[i]->cola_procesos,j);
+                encontrado=true;
+                break;
+            }
+        }
+        pthread_mutex_unlock(&colas_cmn[i]->mutex_cola);
+
+    }
+    if(encontrado){
+        int nueva_prio=p->prioridad_actual;
+        if(nueva_prio<niveles_cola){
+            pthread_mutex_lock(&colas_cmn[nueva_prio]->mutex_cola);
+            list_add(colas_cmn[nueva_prio]->cola_procesos,p);
+            pthread_mutex_unlock(&colas_cmn[nueva_prio]->mutex_cola);
+        }else{
+            pthread_mutex_lock(&colas_cmn[niveles_cola-1]->mutex_cola);
+            list_add(colas_cmn[niveles_cola-1]->cola_procesos,p);
+            pthread_mutex_unlock(&colas_cmn[niveles_cola-1]->mutex_cola);
+        }
+        sem_post(&sem_esperando_en_ready);
+        sem_post(&sem_listo_para_exec);
+    }
+} 

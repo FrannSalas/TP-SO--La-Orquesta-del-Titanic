@@ -121,7 +121,7 @@ int recibir_scheduler(int conexion);
 t_pcb * crear_pcb(char* archivo,int prioridad);
 t_contexto_ejecucion iniciar_registro();
 void iniciar_serv_io();
-
+void reubicar_proceso_en_ready(t_pcb* p);
 void* aceptar_io(int socket_io);
 void* aceptar_cpu(int socket_cpu);
 void* ejecutar_entrada_salida;
