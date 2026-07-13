@@ -427,6 +427,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
 
                 sem_post(&sem_hay_block_a_suspReady);
+                mutex_paraLiberar->proceso_propietario=p;
+                mutex_paraLiberar->estado=0;
             }
            }
         
@@ -1888,6 +1890,8 @@ void* exit_process(){
 
                                 log_info(logger_obligatorio,"## (%d) pasa del estado SUSP BLOCK al estado SUSP READY",proceso_a_despertar->pid);
 
+                                m->proceso_propietario=p;
+                                m->estado=0;
                             }
                             
                             }
