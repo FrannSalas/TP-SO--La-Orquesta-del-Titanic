@@ -396,8 +396,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                
                
             }
-            mutex->proceso_propietario = p;
-            mutex->estado = 0; 
+            mutex_paraLiberar->proceso_propietario = p;
+            mutex_paraLiberar->estado = 0; 
             agregar_proceso_a_ready(p);
             //recalcular_prioridad_propietario
             log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a READY", p->pid);
@@ -428,7 +428,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 sem_post(&sem_hay_block_a_suspReady);
             }
-           }}
+           }
+        
+        }
 
         
 
@@ -1874,7 +1876,7 @@ void* exit_process(){
 
                             pthread_mutex_unlock(&mutex_cola_susp_block);
                             
-                            if (proceso_a_despertar)
+                            if (proceso_a_despertar!=NULL)
                             {
                                 pthread_mutex_lock(&mutex_cola_susp_ready);
                             
@@ -1889,6 +1891,7 @@ void* exit_process(){
                             }
                             
                             }
+
                             
                         }
                     }
