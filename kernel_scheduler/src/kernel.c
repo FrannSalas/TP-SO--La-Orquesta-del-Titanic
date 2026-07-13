@@ -400,11 +400,6 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             mutex->estado = 0; 
             agregar_proceso_a_ready(p);
             //recalcular_prioridad_propietario
-                else {
-                    mutex->estado = 1;
-                    mutex->proceso_propietario = NULL;
-                }
-           
             log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a READY", p->pid);
             log_info(logger_obligatorio,"## (%d) pasa del estado BLOCK al estado READY", p->pid);
 
@@ -1861,17 +1856,14 @@ void* exit_process(){
                                 uint32_t nueva_prio=recalcular_prioridad_propietario(proceso_a_despertar);
                                 if(nueva_prio!=proceso_a_despertar->prioridad_actual){
                                     cambiar_prioridad_proceso(proceso_a_despertar,nueva_prio);
-                                    agregar_proceso_a_ready(proceso_a_despertar);
-                                    reubicar_proceso_en_ready(proceso_a_despertar);
+                                    
+                                    
                                    
                                     }
                                 m->proceso_propietario=proceso_a_despertar;
                                 m->estado=0;
-                                else{
-                                m->estado=1;
-                                m->proceso_propietario=NULL;
-                                }
                                 agregar_proceso_a_ready(proceso_a_despertar);
+                                reubicar_proceso_en_ready(proceso_a_despertar);
                                 log_info(logger_obligatorio,"## (%d) finalizo espera de mutex y pasa a READY",proceso_a_despertar->pid);
                                 log_info(logger_obligatorio,"## (%d) pasa del estado BLOCK al estado  READY",proceso_a_despertar->pid);
                             }
