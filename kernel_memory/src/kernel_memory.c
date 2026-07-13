@@ -52,7 +52,7 @@ int cantidad_de_bloques;
 estructura_bloques* array_de_bloques;
 int swapito;
 int conexion_KS;
-
+ int cliente_swap;
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
@@ -87,12 +87,12 @@ int main(int argc, char* argv[]) {
 
     pthread_create(&atiende_scheduler, NULL, (void*) recibir_KS, NULL);
 
-    //pthread_create(&atiende_cpu, NULL, (void*) manejo_de_cpu, NULL);
+    pthread_create(&atiende_cpu, NULL, (void*) manejo_de_cpu, NULL);
 
-    pthread_join(atiende_memory_stk, NULL);
-    pthread_join(atiende_swap, NULL);
-    pthread_join(atiende_scheduler, NULL);
-    //pthread_join(atiende_cpu, NULL);
+    pthread_detach(atiende_memory_stk, NULL);
+    pthread_detach(atiende_swap, NULL);
+    pthread_detach(atiende_scheduler, NULL);
+    pthread_detach(atiende_cpu, NULL);
     //TO DO: HAY QUE HACER EL PTHREAD_JOIN
 
 
@@ -180,7 +180,7 @@ void manejo_de_stick(){
 
 void recibir_swap(){
     swapito = iniciar_servidor(kernel_memory.puerto_swap);
-    int cliente_swap = esperar_cliente(swapito);
+     cliente_swap = esperar_cliente(swapito);
 
     t_list* paquete_de_swap = recibir_2enteros(cliente_swap);
 
@@ -508,12 +508,12 @@ void recibir_peticiones_de_cpu(void* arg){
             break;
         case DIRECCION_FISICA_TRADUCCIDA:
                 int cpu_dir_fisica=recibir_entero(conexion);
-                
+ 
             break;
         case CONSULTAR_SEGMENTO:
             
             t_list* pid_num_segmento=recibir_2enteros(conexion);
-
+                
             break;
         
 
@@ -586,6 +586,7 @@ void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSeg
 
 
     espacio_disponible->direccion_memoria_disp += tamanioDelNuevoSegmento;
+    
     espacio_disponible->tamanio_espacio_disp -= tamanioDelNuevoSegmento; 
 
     log_info(logger,"## PID: <%d> - Segmento Creado <%d> - Tamaño: <%d>\n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);//TO DO: mandar este mensaje dentro de las instrucciones cuando se crea el segmento, no acá dentro
