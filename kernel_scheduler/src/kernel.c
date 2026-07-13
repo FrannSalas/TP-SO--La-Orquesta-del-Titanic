@@ -393,19 +393,20 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             uint32_t nueva_prioridad=recalcular_prioridad_propietario(p);
             if(p->prioridad_actual!=nueva_prioridad){
                 cambiar_prioridad_proceso(p,nueva_prioridad);
-                agregar_proceso_a_ready(p);
-               reubicar_proceso_en_ready(p);
-                mutex->proceso_propietario = p;
-                mutex->estado = 0; 
+               
+               
             }
+            mutex->proceso_propietario = p;
+            mutex->estado = 0; 
+            agregar_proceso_a_ready(p);
             //recalcular_prioridad_propietario
                 else {
                     mutex->estado = 1;
                     mutex->proceso_propietario = NULL;
                 }
-            agregar_proceso_a_ready(p);
+           
             log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a READY", p->pid);
-            log_info(logger_obligatorio,"## (%d) pasa del estadoBLOCK al estado READY", p->pid);
+            log_info(logger_obligatorio,"## (%d) pasa del estado BLOCK al estado READY", p->pid);
 
            } else {
            
@@ -953,6 +954,10 @@ void crear_proceso_init(char*archivo){
     
     t_pcb* pcb = crear_pcb(archivo,0);
    
+    pthread_mutex_lock(&mutex_cola_new);
+    list_add(cola_new,pcb);
+    pthread_mutex_unlock(&mutex_cola_new);
+
     sem_post(&sem_procesos_en_new);
 }
 
@@ -1440,6 +1445,9 @@ void agregar_proceso_a_ready(t_pcb* pcb){
             }
            else{
                 log_error(logger,"Prioridad %d Fuera del Rango de Prioridad",prioridad_pcb);
+                pthread_mutex_lock(&colas_cmn[niveles_cola-1]->mutex_cola);
+               list_add(colas_cmn[niveles_cola-1]->cola_procesos,pcb);
+               pthread_mutex_unlock(&colas_cmn[niveles_cola-1]->mutex_cola);
            }
         }
         else{
@@ -1853,16 +1861,17 @@ void* exit_process(){
                                 uint32_t nueva_prio=recalcular_prioridad_propietario(proceso_a_despertar);
                                 if(nueva_prio!=proceso_a_despertar->prioridad_actual){
                                     cambiar_prioridad_proceso(proceso_a_despertar,nueva_prio);
-                                    agregar_proceso_a_ready(proceso_a_despartar);
+                                    agregar_proceso_a_ready(proceso_a_despertar);
                                     reubicar_proceso_en_ready(proceso_a_despertar);
-                                    m->proceso_propietario=proceso_a_despertar;
-                                    m->estado=0;
+                                   
                                     }
+                                m->proceso_propietario=proceso_a_despertar;
+                                m->estado=0;
                                 else{
                                 m->estado=1;
                                 m->proceso_propietario=NULL;
                                 }
-                                //agregar_proceso_a_ready(proceso_a_despertar);
+                                agregar_proceso_a_ready(proceso_a_despertar);
                                 log_info(logger_obligatorio,"## (%d) finalizo espera de mutex y pasa a READY",proceso_a_despertar->pid);
                                 log_info(logger_obligatorio,"## (%d) pasa del estado BLOCK al estado  READY",proceso_a_despertar->pid);
                             }
