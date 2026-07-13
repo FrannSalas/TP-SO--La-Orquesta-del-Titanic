@@ -1890,7 +1890,7 @@ void* exit_process(){
 
                                 log_info(logger_obligatorio,"## (%d) pasa del estado SUSP BLOCK al estado SUSP READY",proceso_a_despertar->pid);
 
-                                m->proceso_propietario=p;
+                                m->proceso_propietario=proceso_a_despertar;
                                 m->estado=0;
                             }
                             
