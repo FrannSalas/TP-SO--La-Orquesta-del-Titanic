@@ -38,11 +38,7 @@ typedef struct {
 
 typedef struct{
     int socket;
-<<<<<<< HEAD
-    int socket_vivo;
-=======
     int socket_control;
->>>>>>> 9ec1d316a70dfa066cff445ec2de5eb18abb5a8c
     int tama_stk;
 }stk_estructura;
 

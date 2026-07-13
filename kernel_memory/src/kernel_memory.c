@@ -60,7 +60,7 @@ int main(int argc, char* argv[]) {
     config=iniciar_config(argv[1]);
 
     kernel_memory = iniciar_kernel_memory();
-
+    lista_instruciones_pid=NULL;
     sticks = list_create();
     estructura_de_tamanios = list_create();
     lista_de_procesos = list_create();
@@ -233,7 +233,7 @@ void recibir_KS(){
             case CREACION_DE_PROCESO:
                 t_list* pid_archivo= recibir_string_entero(cliente_KS);
                 char* nombre_archivo= list_get(pid_archivo,0);
-                int pid = (int)(uintpter_t)list_get(pid_archivo,1);
+                int pid = (int)(uintptr_t)list_get(pid_archivo,1);
                 log_info(logger,"## Proceso <Creado/Destruido> -  PID: <%d>",pid);
                 
                 crear_proceso(pid); 
@@ -245,26 +245,36 @@ void recibir_KS(){
                 t_paquete* paquete_res=crear_paquete_op(OK);
                 enviar_paquete(paquete_res,cliente_KS);
                 eliminar_paquete(paquete_res);
+                list_destroy_and_destroy_elements(pid_archivo,free);
                     break;
             case LECTURA_DE_DATOS:
                     t_list*  pid_dr_log_tam_leer = recibir_3enteros(cliente_KS);
                     int pid=list_get(pid_dr_log_tam_leer,0);
                     int drLg=list_get(pid_dr_log_tam_leer,1);
                     int tamanio=list_get(pid_dr_log_tam_leer,2);
-                    void* buf = leer_datos(drLg,tamanio)
+                    void* buf = leer_datos(drLg,tamanio);
+                    t_paquete* p_lectura=crear_paquete_op(OK);
+                    agregar_void_a_paquete(p_lectura,buf,tamanio);
+                    enviar_paquete(p_lectura,cliente_KS);
+                    eliminar_paquete(p_lectura);
+                
                     //TO DO CREAR PAQUETE y enviar
-                    
+                    list_destroy_and_destroy_elements(pid_archivo,free);
                     break;
             case ESCRITURA_DE_DATOS:
                     t_list* caracter_pid =recibir_string_entero(cliente_KS);
-
+                    char* caracter=list_get(caracter_pid,0);
+                    int pid_proceso=list_get(caracter_pid,1);
+                    estructura_del_proceso* p=buscar_proceso(pid_proceso);
+                    //TO DO 
                    // escritura_datos(dr,tamanio,);
-
+                    list_destroy_and_destroy_elements(pid_archivo,free);
                     break;
             case ELIMINACION_DE_SEGMENTO:
                 t_list* pid_id_segmento=recibir_2enteros(cliente_KS);
                 int pid=list_get(pid_id_segmento,0),id_seg=list_get(pid_id_segmento,1);
                  eliminar_segmento(pid,id_seg);
+                 list_destroy_and_destroy_elements(pid_archivo,free);
                     break;
             case DES_SUSPENCION_DE_PROCESO:
                 int pid =recibir_entero(cliente_KS);
@@ -310,7 +320,7 @@ void cargar_instrucciones_desde_archi(char* nombre_archivo,t_list* lista_instruc
 
         int param_count=0;
 
-        while((token!=NULL&&param_count<3)){
+        while((tokken!=NULL&&param_count<3)){
             switch (param_count)
             {
             case 0 :
@@ -487,7 +497,7 @@ void recibir_peticiones_de_cpu(void* arg){
             enviar_paquete(paquete_instruccion_cpu,conexion);
 
             eliminar_paquete(paquete_instruccion_cpu);
-            free(instruccion_);
+            
             
             break;
         case ACTUALIZAR_CONTEXTO:
@@ -500,21 +510,22 @@ void recibir_peticiones_de_cpu(void* arg){
         break;
         case CONTEXTO_EJECUCION:
             int pid_ejecutando=recibir_entero(conexion);
-            estructura_bloques* pepe= buscar_proceso(pid_ejecutando);
+            estructura_del_proceso* pepe= buscar_proceso(pid_ejecutando);
             t_paquete* p_context=crear_paquete_op(CONTEXTO_EJECUCION);
-            agregar_contexto(p_context,pepe);
+            agregar_contexto(p_context,pepe->registros);
             enviar_paquete(p_context,conexion);
+            eliminar_paquete(p_context);
 
             break;
-        case DIRECCION_FISICA_TRADUCCIDA:
-                int cpu_dir_fisica=recibir_entero(conexion);
+        // case DIRECCION_FISICA_TRADUCCIDA:
+        //         int cpu_dir_fisica=recibir_entero(conexion);
  
-            break;
-        case CONSULTAR_SEGMENTO:
+        //     break;
+        // case CONSULTAR_SEGMENTO:
             
-            t_list* pid_num_segmento=recibir_2enteros(conexion);
+        //     t_list* pid_num_segmento=recibir_2enteros(conexion);
                 
-            break;
+        //     break;
         
 
         default:
@@ -1520,43 +1531,43 @@ int traduccion_log_to_fisica(int direccion_logica, estructura_del_proceso* proce
 
 
 
-int recibir_instrucciones_del_cpu(int conexion_cpu){ //
-//Esto tiene que recibir instrucciones o lo que llegue del cpu
-// que corno va aca? un struct de algo? o que corno iria?
-//De cpu recibo el codigo de Operacion y contenido ()
-//paquete del socket (pid, contexto de ejecucion)  
-//nos llega el paquete, tenemos el pid, buscar en el pcb 
+// int recibir_instrucciones_del_cpu(int conexion_cpu){ //
+// //Esto tiene que recibir instrucciones o lo que llegue del cpu
+// // que corno va aca? un struct de algo? o que corno iria?
+// //De cpu recibo el codigo de Operacion y contenido ()
+// //paquete del socket (pid, contexto de ejecucion)  
+// //nos llega el paquete, tenemos el pid, buscar en el pcb 
 
-//cada cpu esta asociadoa con un pid, esta manda el pid, el tamaño y el/los segmentos
-    while (1) {
-            int codigo_operacion = recibir_operacion(conexion_cpu);
+// //cada cpu esta asociadoa con un pid, esta manda el pid, el tamaño y el/los segmentos
+//     while (1) {
+//             int codigo_operacion = recibir_operacion(conexion_cpu);
             
-            switch (codigo_operacion) {
-            case MENSAJE:
-                recibir_mensaje(conexion_cpu); //aca solo muestra el mensaje que recibe
-                break;
+//             switch (codigo_operacion) {
+//             case MENSAJE:
+//                 recibir_mensaje(conexion_cpu); //aca solo muestra el mensaje que recibe
+//                 break;
 
-            // case CONTEXTO_EJECUCION:
-            //     int pid = recibir_entero(conexion_cpu);
-            //     t_list* lista;
+//             // case CONTEXTO_EJECUCION:
+//             //     int pid = recibir_entero(conexion_cpu);
+//             //     t_list* lista;
                 
-            //     log_info(logger, "Me llegaron los siguientes valores:\n");
-            //     list_iterate(lista, (void*) iterator);
+//             //     log_info(logger, "Me llegaron los siguientes valores:\n");
+//             //     list_iterate(lista, (void*) iterator);
 
-            //     free(lista);
-            //     break;
+//             //     free(lista);
+//             //     break;
 
-            case -1:
-                log_error(logger, "el cliente se desconecto. Terminando servidor");
-                return EXIT_FAILURE;
+//             case -1:
+//                 log_error(logger, "el cliente se desconecto. Terminando servidor");
+//                 return EXIT_FAILURE;
 
-            default:
-                log_warning(logger,"Operacion desconocida. No quieras meter la pata");
-                break;
-            }
-        }
+//             default:
+//                 log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+//                 break;
+//             }
+//         }
 
-}
+// }
 
 //Kernel nos indica cuando un proceso va a ir a swap
 /*
@@ -1685,6 +1696,12 @@ void agregar_instruccion_a_paquete(t_paquete *paquete, t_instruccion *instruccio
 }
 
 //
+void agregar_void_a_paquete(t_paquete* p,void* contenido,int tamanio){
+    p->buffer->stream=realloc(p->buffer->stream,p->buffer->size+tamanio);
+    memccpy(p->buffer->stream+p->buffer->size,contenido,tamanio);
+    p->buffer->size+=tamanio;
+}
+
 
 t_kernel_memory  iniciar_kernel_memory(){
     t_kernel_memory k;
