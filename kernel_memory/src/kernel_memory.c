@@ -139,7 +139,7 @@ void manejo_de_stick(){
         pthread_mutex_unlock(&mutex_estructuras_memoria);
         //enviar_entero(sticky->socket, cliente_stk); //envio el socket para identificar cada stick
         
-        send(cliente_stk, &sticky->socket, sizeof(int), 0);
+        send(cliente_vivo, &sticky->socket, sizeof(int), 0);
 
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", sticky->socket, tamanio_memory_stick);
         
@@ -179,10 +179,9 @@ void manejo_de_stick(){
 }
 
 void recibir_swap(){
-    swapito = iniciar_servidor(kernel_memory.puerto_swap);
-     cliente_swap = esperar_cliente(swapito);
+    swapito = realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"KERNEL MEMORY","SWAP");
 
-    t_list* paquete_de_swap = recibir_2enteros(cliente_swap);
+    t_list* paquete_de_swap = recibir_2enteros(swapito);
 
     tamanio_bloque = (int)(uintptr_t) list_get(paquete_de_swap, 0);
     tamanio_del_file = (int)(uintptr_t) list_get(paquete_de_swap, 1);
@@ -294,7 +293,7 @@ void recibir_KS(){
 
 t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     
-    t_instruccion *devolver;
+    t_instruccion *devolver=NULL;
     
     for(int i =0; i<list_size(lista_de_procesos);i++){
         estructura_del_proceso* pr = list_get(lista_de_procesos,i);
@@ -419,76 +418,76 @@ void recibir_peticiones_de_cpu(void* arg){
             t_instruccion* instruccion_ = buscar_instruccion(pc,pid);
 
                 if(strcmp(instruccion_->parametros1,"NOOP")==0){
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
 
                 if (strcmp(instruccion_->parametros1, "SET") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "SUM") == 0)
                 {
-                     log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                     log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "SUB") == 0)
                 {
-                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                     
                 }
                 if (strcmp(instruccion_->parametros1, "MOV_IN") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "MOV_OUT") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
             
                 if (strcmp(instruccion_->parametros1, "JNZ") == 0)
                 {
-                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                     
                 }
                 if (strcmp(instruccion_->parametros1, "STDOUT") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "STDIN") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "SLEEP") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "INIT_PROC") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)                                       
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);                                       
                 }
 
                 if (strcmp(instruccion_->parametros1, "MUTEX_CREATE") == 0)
                 {
-                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;) 
+                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1); 
                 }
                 if (strcmp(instruccion_->parametros1, "MUTEX_LOCK") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "MUTEX_UNLOCK") == 0)
                 {
-                  log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                  log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "MEM_ALLOC") == 0)
                 {
-                     log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)                  
+                     log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);                  
                 }
                 if (strcmp(instruccion_->parametros1, "MEM_FREE") == 0)
                 {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 if (strcmp(instruccion_->parametros1, "COPY_MEM") == 0)
                 {
-                      log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1;)
+                      log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s ",pid,instruccion_->parametros1);
                 }
                 
             usleep(kernel_memory.intruccion_delay*1000);
@@ -1698,7 +1697,7 @@ void agregar_instruccion_a_paquete(t_paquete *paquete, t_instruccion *instruccio
 //
 void agregar_void_a_paquete(t_paquete* p,void* contenido,int tamanio){
     p->buffer->stream=realloc(p->buffer->stream,p->buffer->size+tamanio);
-    memccpy(p->buffer->stream+p->buffer->size,contenido,tamanio);
+    memcpy(p->buffer->stream+p->buffer->size,contenido,tamanio);
     p->buffer->size+=tamanio;
 }
 
