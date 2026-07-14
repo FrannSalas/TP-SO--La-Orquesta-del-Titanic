@@ -89,10 +89,10 @@ int main(int argc, char* argv[]) {
 
     pthread_create(&atiende_cpu, NULL, (void*) manejo_de_cpu, NULL);
 
-    pthread_detach(atiende_memory_stk, NULL);
-    pthread_detach(atiende_swap, NULL);
-    pthread_detach(atiende_scheduler, NULL);
-    pthread_detach(atiende_cpu, NULL);
+    pthread_join(atiende_memory_stk, NULL);
+    pthread_join(atiende_swap, NULL);
+    pthread_join(atiende_scheduler, NULL);
+    pthread_join(atiende_cpu, NULL);
     //TO DO: HAY QUE HACER EL PTHREAD_JOIN
 
 
@@ -133,7 +133,7 @@ void manejo_de_stick(){
         sticky->tama_stk = tamanio_memory_stick;
         list_add(sticks, sticky);
         printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
-
+        
         agregar_espacio_libre(tamanio_memory_stick);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
         pthread_mutex_unlock(&mutex_estructuras_memoria);
@@ -148,7 +148,9 @@ void manejo_de_stick(){
         pthread_create(&hilo_vigilante, NULL, monitorear_stick_conectado, (void*) sticky);
         pthread_detach(hilo_vigilante);
 
+        pthread_mutex_lock(&mutex_estructuras_memoria);
         agregar_espacio_libre(tamanio_memory_stick);
+        pthread_mutex_unlock(&mutex_estructuras_memoria);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
 
         enviar_entero(sticky.socket, socket_datos); //envio el socket para identificar cada stick
@@ -187,9 +189,9 @@ void recibir_swap(){
     tamanio_del_file = (int)(uintptr_t) list_get(paquete_de_swap, 1);
 
     cantidad_de_bloques = tamanio_del_file / tamanio_bloque;
-
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     array_de_bloques = malloc(cantidad_de_bloques * sizeof(estructura_bloques));
-
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
     inicializar_array_de_bloques();
 
     list_destroy(paquete_de_swap);
@@ -236,11 +238,11 @@ void recibir_KS(){
                 log_info(logger,"## Proceso <Creado/Destruido> -  PID: <%d>",pid);
                 
                 crear_proceso(pid); 
-
+                pthread_mutex_lock(&mutex_estructuras_memoria);
                 lista_instruciones_pid=realloc(lista_instruciones_pid,sizeof(t_list*)*list_size(lista_de_procesos));
-                
+
                 cargar_instrucciones_desde_archi(nombre_archivo,lista_instruciones_pid[list_size(lista_de_procesos)-1]);
- 
+                pthread_mutex_unlock(&mutex_estructuras_memoria);
                 t_paquete* paquete_res=crear_paquete_op(OK);
                 enviar_paquete(paquete_res,cliente_KS);
                 eliminar_paquete(paquete_res);
@@ -258,7 +260,7 @@ void recibir_KS(){
                     eliminar_paquete(p_lectura);
                 
                     //TO DO CREAR PAQUETE y enviar
-                    list_destroy_and_destroy_elements(pid_archivo,free);
+                    list_destroy_and_destroy_elements(pid_dr_log_tam_leer,free);
                     break;
             case ESCRITURA_DE_DATOS:
                     t_list* caracter_pid =recibir_string_entero(cliente_KS);
@@ -267,13 +269,13 @@ void recibir_KS(){
                     estructura_del_proceso* p=buscar_proceso(pid_proceso);
                     //TO DO 
                    // escritura_datos(dr,tamanio,);
-                    list_destroy_and_destroy_elements(pid_archivo,free);
+                    list_destroy_and_destroy_elements(caracter_pid,free);
                     break;
             case ELIMINACION_DE_SEGMENTO:
                 t_list* pid_id_segmento=recibir_2enteros(cliente_KS);
                 int pid=list_get(pid_id_segmento,0),id_seg=list_get(pid_id_segmento,1);
                  eliminar_segmento(pid,id_seg);
-                 list_destroy_and_destroy_elements(pid_archivo,free);
+                 list_destroy_and_destroy_elements(pid_id_segmento,free);
                     break;
             case DES_SUSPENCION_DE_PROCESO:
                 int pid =recibir_entero(cliente_KS);
@@ -294,13 +296,15 @@ void recibir_KS(){
 t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     
     t_instruccion *devolver=NULL;
-    
+    pthread_mutex_lock(&mutex_estructuras_memoria);    
+ 
     for(int i =0; i<list_size(lista_de_procesos);i++){
         estructura_del_proceso* pr = list_get(lista_de_procesos,i);
         if(pr->pid_proceso==pid_instruccion){
             devolver=list_get(lista_instruciones_pid[i],pc_insturccion);
         }
     }
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
     return devolver;
 }
 
@@ -370,11 +374,11 @@ void* monitorear_stick_conectado(void* arg) {
 }
 
 void inicializar_array_de_bloques(){
-
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     for(int i = 0; i < cantidad_de_bloques ; i++){
         array_de_bloques[i].pid_process = -1;
     }
-
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
 }
 
 void manejo_de_cpu(){
@@ -612,7 +616,9 @@ void agregar_procesos_a_lista(int pidDelProceso, int idDelSegmento, int tamanioD
         proceso = malloc(sizeof(estructura_del_proceso));
         proceso->pid_proceso = pidDelProceso;
         proceso->segmentosss = list_create();
+        pthread_mutex_lock(&mutex_estructuras_memoria);
         list_add(lista_de_procesos, proceso);
+        pthread_mutex_unlock(&mutex_estructuras_memoria);
     }
 
     segmento->id_segmento = idDelSegmento;
@@ -836,9 +842,9 @@ void gestion_eliminar_segmentos(estructura_del_segmento* segmento){
 
 void compactacion(){
     t_list* segmentos_totales = list_create();
-    
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     t_list_iterator* iterador = list_iterator_create(lista_de_procesos);
-    
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
 
     while(list_iterator_has_next(iterador)){
         estructura_del_proceso* proceso = list_iterator_next(iterador);
@@ -1136,9 +1142,9 @@ void crear_proceso(int pid){ //TO DO: en la sección de crear proceso al recibir
     patata->pid_proceso = pid;
     patata->segmentosss = list_create();
     printf("pid y lista de segmentos creados en proceso\n");
-
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     list_add(lista_de_procesos, patata);
-    
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
     printf("proceso encolado\n");
 }
 
@@ -1166,8 +1172,9 @@ estructura_del_proceso* buscar_proceso(int pid){
         estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
         return proceso0->pid_proceso == pid;
     };
-
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     estructura_del_proceso* proceso = list_find(lista_de_procesos, (void*) pid_del_proceso);
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
     return proceso;
 }
 
@@ -1382,12 +1389,15 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
     t_list* lista_de_los_bloques = list_create(); 
     
     int i = 0;
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     while( i < cantidad_de_bloques){ 
+        
         if(array_de_bloques[i].pid_process == pid){
             list_add_sorted(lista_de_los_bloques, &(array_de_bloques[i]), ete_va_ante);
         }
         i++;
     }
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
 
     if(list_is_empty(lista_de_los_bloques)){
         printf("no hay nada en swap");
@@ -1397,6 +1407,7 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
 
     // Tomamos el tamaño del segmento del primer bloque de forma segura (sin avanzar iteradores)
     estructura_bloques* primer_bloque = list_get(lista_de_los_bloques, 0);
+
     void* buffer = malloc(primer_bloque->tamanio_del_segmento);
     int el_tamanio_del_segmento = primer_bloque->tamanio_del_segmento;
     int bytes_leidos = 0;
