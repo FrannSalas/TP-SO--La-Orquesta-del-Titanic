@@ -212,6 +212,9 @@ void recibir_KS(){
                 int tamanioDelNuevoSegmento = (int)(uintptr_t) list_get(elementos_paquete, 2);
                 void* bytes_a_escribir = list_get(elementos_paquete, 3);
                 crear_segmento(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, bytes_a_escribir, buscar_espacio(tamanioDelNuevoSegmento));
+                t_paquete* p=crear_paquete_op(OK);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
                 list_clean_and_destroy_elements(elementos_paquete, free);
                 list_destroy(elementos_paquete);
                 break;
@@ -221,14 +224,20 @@ void recibir_KS(){
                 //deberia buscara l proceso y liberar todos los segmenteos asociados
                 finalizacion_de_proceso(pid_a_liberar);
                 //logear_finalizacion de proceso
+                t_paquete* p=crear_paquete_op(OK);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
 
                     break;
             case OK_DESALOJO:
                 // Es cuando KS desaloja todas las Cpus entonces manda OK_SESALOJO para empezar la compactacion
 
                 compactacion();
+                usleep(kernel_memory.compactacion_delay*1000);
                 //TO DO Agregar el FIN_COMPACTACION y el USARel delay 
-
+                t_paquete* p=crear_paquete_op(FIN_COMPACTACION);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
              
                     break;
             case CREACION_DE_PROCESO:
@@ -247,6 +256,10 @@ void recibir_KS(){
                 enviar_paquete(paquete_res,cliente_KS);
                 eliminar_paquete(paquete_res);
                 list_destroy_and_destroy_elements(pid_archivo,free);
+                 t_paquete* p=crear_paquete_op(OK);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
+                
                     break;
             case LECTURA_DE_DATOS:
                     t_list*  pid_dr_log_tam_leer = recibir_3enteros(cliente_KS);
@@ -261,6 +274,9 @@ void recibir_KS(){
                 
                     //TO DO CREAR PAQUETE y enviar
                     list_destroy_and_destroy_elements(pid_dr_log_tam_leer,free);
+                     t_paquete* p=crear_paquete_op(OK);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
                     break;
             case ESCRITURA_DE_DATOS:
                     t_list* caracter_pid =recibir_string_entero(cliente_KS);
@@ -270,20 +286,32 @@ void recibir_KS(){
                     //TO DO 
                    // escritura_datos(dr,tamanio,);
                     list_destroy_and_destroy_elements(caracter_pid,free);
+                     t_paquete* p=crear_paquete_op(OK);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
                     break;
             case ELIMINACION_DE_SEGMENTO:
                 t_list* pid_id_segmento=recibir_2enteros(cliente_KS);
                 int pid=list_get(pid_id_segmento,0),id_seg=list_get(pid_id_segmento,1);
                  eliminar_segmento(pid,id_seg);
                  list_destroy_and_destroy_elements(pid_id_segmento,free);
+                  t_paquete* p=crear_paquete_op(OK);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
                     break;
             case DES_SUSPENCION_DE_PROCESO:
                 int pid =recibir_entero(cliente_KS);
                 des_suspencion_de_proceso(cliente_swap,pid);
+                 t_paquete* p=crear_paquete_op(OK);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
                     break;
             case SUSPECION_DE_PROCESO:
                 int pid =recibir_entero(cliente_KS);
                 suspencion_de_procesos(cliente_swap,pid);
+                 t_paquete* p=crear_paquete_op(OK);
+                enviar_paquete(p,cliente_KS);
+                eliminar_paquete(p);
                     break;
 
 
