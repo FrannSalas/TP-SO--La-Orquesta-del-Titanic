@@ -148,9 +148,9 @@ void manejo_de_stick(){
         pthread_create(&hilo_vigilante, NULL, monitorear_stick_conectado, (void*) sticky);
         pthread_detach(hilo_vigilante);
 
-        pthread_mutex_lock(&mutex_estructuras_memoria);
-        agregar_espacio_libre(tamanio_memory_stick);
-        pthread_mutex_unlock(&mutex_estructuras_memoria);
+        // pthread_mutex_lock(&mutex_estructuras_memoria);
+        // agregar_espacio_libre(tamanio_memory_stick);
+        // pthread_mutex_unlock(&mutex_estructuras_memoria);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
 
         enviar_entero(sticky.socket, socket_datos); //envio el socket para identificar cada stick
@@ -872,7 +872,7 @@ void compactacion(){
     t_list* segmentos_totales = list_create();
     pthread_mutex_lock(&mutex_estructuras_memoria);
     t_list_iterator* iterador = list_iterator_create(lista_de_procesos);
-    pthread_mutex_unlock(&mutex_estructuras_memoria);
+   
 
     while(list_iterator_has_next(iterador)){
         estructura_del_proceso* proceso = list_iterator_next(iterador);
@@ -916,7 +916,7 @@ void compactacion(){
     nuevo_espacio_disponible->tamanio_espacio_disp = memoria_Total - desplazamiento_libre;
     
     list_add(estructura_de_tamanios, nuevo_espacio_disponible);
-
+  pthread_mutex_unlock(&mutex_estructuras_memoria);
     /* estructura_tamanios* nuevo_espacio_disponible = malloc(sizeof(estructura_tamanios));
     nuevo_espacio_disponible->direccion_memoria_disp = segmento_actual->base_direccion + segmento_actual->tamanio_segmento;
     nuevo_espacio_disponible->tamanio_espacio_disp = memoria_Total - nuevo_espacio_disponible->direccion_memoria_disp;
@@ -1013,7 +1013,7 @@ void* leer_segmento(estructura_del_segmento* segmento){
     
     log_info(logger, "Iniciando lectura del segmento completo...");
     
-    return leer(segmento->base_direccion, segmento->tamanio_segmento);
+    return leer_datos(segmento->base_direccion, segmento->tamanio_segmento);
 }
 /*
 void* leer_datos(int direccion, int tamanio_a_leer){
@@ -1434,6 +1434,9 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
     }
 
     // Tomamos el tamaño del segmento del primer bloque de forma segura (sin avanzar iteradores)
+
+    t_list* grupo_segmento=list_create();
+
     estructura_bloques* primer_bloque = list_get(lista_de_los_bloques, 0);
 
     void* buffer = malloc(primer_bloque->tamanio_del_segmento);
