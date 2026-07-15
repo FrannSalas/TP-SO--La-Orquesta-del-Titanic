@@ -16,6 +16,13 @@ typedef struct
 
 }t_cpu_km;
 
+typedef struct 
+{
+    int id_segmento;
+    t_list* bloques;
+}t_grupo_segmento;
+
+
 t_list** lista_instruciones_pid;
 
 typedef struct {

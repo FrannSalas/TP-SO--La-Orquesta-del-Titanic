@@ -152,7 +152,7 @@ void manejo_de_stick(){
         // agregar_espacio_libre(tamanio_memory_stick);
         // pthread_mutex_unlock(&mutex_estructuras_memoria);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
-
+ 
         enviar_entero(sticky.socket, socket_datos); //envio el socket para identificar cada stick
 
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", socket_datos, tamanio_memory_stick);
@@ -234,7 +234,7 @@ void recibir_KS(){
 
                 compactacion();
                 usleep(kernel_memory.compactacion_delay*1000);
-                //TO DO Agregar el FIN_COMPACTACION y el USARel delay 
+               
                 t_paquete* p=crear_paquete_op(FIN_COMPACTACION);
                 enviar_paquete(p,cliente_KS);
                 eliminar_paquete(p);
@@ -266,30 +266,37 @@ void recibir_KS(){
                     int pid=list_get(pid_dr_log_tam_leer,0);
                     int drLg=list_get(pid_dr_log_tam_leer,1);
                     int tamanio=list_get(pid_dr_log_tam_leer,2);
+                    
+                    
                     void* buf = leer_datos(drLg,tamanio);
+                    
                     t_paquete* p_lectura=crear_paquete_op(OK);
                     agregar_void_a_paquete(p_lectura,buf,tamanio);
                     enviar_paquete(p_lectura,cliente_KS);
                     eliminar_paquete(p_lectura);
-                
-                    //TO DO CREAR PAQUETE y enviar
+                    
+                        
                     list_destroy_and_destroy_elements(pid_dr_log_tam_leer,free);
-                     t_paquete* p=crear_paquete_op(OK);
-                enviar_paquete(p,cliente_KS);
-                eliminar_paquete(p);
-                    break;
+                    t_paquete* p=crear_paquete_op(OK);
+                    enviar_paquete(p,cliente_KS);
+                    eliminar_paquete(p);
+                        break;
             case ESCRITURA_DE_DATOS:
                     t_list* caracter_pid =recibir_string_entero(cliente_KS);
                     char* caracter=list_get(caracter_pid,0);
                     int pid_proceso=list_get(caracter_pid,1);
                     estructura_del_proceso* p=buscar_proceso(pid_proceso);
+
+                    
+
+
                     //TO DO 
-                   // escritura_datos(dr,tamanio,);
+                    // escritura_datos(dr,tamanio,);
                     list_destroy_and_destroy_elements(caracter_pid,free);
-                     t_paquete* p=crear_paquete_op(OK);
-                enviar_paquete(p,cliente_KS);
-                eliminar_paquete(p);
-                    break;
+                    t_paquete* p=crear_paquete_op(OK);
+                    enviar_paquete(p,cliente_KS);
+                    eliminar_paquete(p);
+                        break;
             case ELIMINACION_DE_SEGMENTO:
                 t_list* pid_id_segmento=recibir_2enteros(cliente_KS);
                 int pid=list_get(pid_id_segmento,0),id_seg=list_get(pid_id_segmento,1);
@@ -1435,8 +1442,55 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
 
     // Tomamos el tamaño del segmento del primer bloque de forma segura (sin avanzar iteradores)
 
-    t_list* grupo_segmento=list_create();
+    t_list* grupo_de_segmento=list_create();
 
+    cosa_de_chino(lista_de_los_bloques,conexion_swap);
+
+    t_list_iterator* it=list_iterator_create(lista_de_los_bloques);
+    
+    while(list_iterator_has_next(it)){
+        estructura_bloques* bloque= list_iterator_next(it);
+       
+         bool mismo_id(void* elem){
+            t_grupo_segmento*g=(t_grupo_segmento*)elem;
+            return g->id_segmento==bloque->id_segmento;
+        }
+        t_grupo_segmento * grupo_seg=list_find(grupo_de_segmento,mismo_id);
+        if(grupo_seg==NULL){
+            grupo_seg=malloc(sizeof(t_grupo_segmento));
+            grupo_seg->id_segmento=bloque->id_segmento;
+            grupo_seg->bloques=list_create();
+            list_add(grupo_de_segmento,grupo_seg);
+        }
+        list_add(grupo_seg->bloques,bloque);
+    }
+    list_iterator_destroy(it);
+
+    t_list_iterator* it_grupo_de_segm=list_iterator_create(grupo_de_segmento);
+    while(list_iterator_has_next(it_grupo_de_segm)){
+
+        t_grupo_segmento* grupo=list_iterator_next(it_grupo_de_segm);
+
+        list_sort(grupo->bloques,ete_va_ante);
+
+        estructura_bloques* f_bloque=list_get(grupo->bloques,0);
+        int tam_segm=f_bloque->tamanio_del_segmento;
+        void* buffer=malloc(tam_segm);
+        int offset=0;
+
+        t_list_iterator* it_bloques= list_iterator_create(grupo->bloques);
+        while(list_iterator_has_next(it_bloques)){
+            estructura_bloques* blk=list_iterator_next(it_bloques);
+            t_paquete* pa=crear_paquete_op(READ_BLOCK);
+            
+        }
+
+    }
+
+
+    
+}
+void cosa_de_chino(t_list* lista_de_los_bloques,int conexion_swap){
     estructura_bloques* primer_bloque = list_get(lista_de_los_bloques, 0);
 
     void* buffer = malloc(primer_bloque->tamanio_del_segmento);
@@ -1484,8 +1538,6 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
     free(buffer);
     list_destroy(lista_de_los_bloques);
 }
-
-
 void finalizacion_de_proceso(int pid){
     
     estructura_del_proceso* el_proceso = buscar_proceso(pid);
