@@ -12,6 +12,8 @@
 extern t_log* logger;
 extern t_config* config;
 
+extern pthread_mutex_t mutex_interrupcion;
+
 typedef struct {   // REGISTRO DE CPU
    uint32_t pc;
    uint8_t ax, bx, cx, dx;
@@ -42,8 +44,8 @@ t_cpu iniciar_cpu();
 
 
 
-int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT);
-int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH);
+void* recibir_kernel_interrupt(void* SOCKET_CLIENTE_KERNEL_INTERRUPT);
+void* recibir_kernel_dispatch(void* SOCKET_CLIENTE_KERNEL_DISPATCH);
 int obtener_socket_mem_stick(char* ip, char* puerto);
 
 t_instruccion* fetch();

@@ -20,6 +20,8 @@ t_cpu cpu;
 uint32_t tam_max_segmento;
 t_dictionary* conexiones_mem_sticks;
 
+pthread_mutex_t mutex_interrupcion = PTHREAD_MUTEX_INITIALIZER;
+
 int main(int argc, char* argv[]) {
     saludar("cpu");
 
@@ -127,10 +129,15 @@ void* recibir_kernel_dispatch(void* args) {
 
                 if (contexto_ejecutando != NULL) { //Libero el contexto anterior antes de pisarlo (me evito memory leaks)
                     free(contexto_ejecutando);
+                    contexto_ejecutando = NULL;
                 }
 
                 contexto_ejecutando = recibir_entero_contexto(conexion_kernel_memory);
 
+                pthread_mutex_lock(&mutex_interrupcion);
+                hay_interrupcion = 0; 
+                pthread_mutex_unlock(&mutex_interrupcion);
+                
                 ejecutar_ciclo_instruccion();
 
                 break;
@@ -162,9 +169,11 @@ void* recibir_kernel_interrupt(void* args) {
                 break;
 
             case FIN_QUANTUM:
+                pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = 1;
                 log_info(logger,"## Interrupción recibida");//LOGGER OBLIGATORIO
                 pid_interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
+                pthread_mutex_unlock(&mutex_interrupcion);
 			    break;
             
             case -1:
@@ -185,26 +194,35 @@ void ejecutar_ciclo_instruccion(){
 	seguir_ejecutando = 1;
     while(seguir_ejecutando){
     
-    t_instruccion* instruccion = fetch(); 
+        t_instruccion* instruccion = fetch(); 
+        if (instruccion == NULL) {
+            log_error(logger, "Error al traer la instrucción (Fetch vació)");
+            break;
+        } 
 
-    //LOGGER OBLIGATORIO
-    log_info(logger,"## PID: %d - FETCH - Program Counter: %d", pid_ejecutando, contexto_ejecutando->pc);
+        //LOGGER OBLIGATORIO
+        log_info(logger,"## PID: %d - FETCH - Program Counter: %d", pid_ejecutando, contexto_ejecutando->pc);
 
-    contexto_ejecutando->pc++;
+        contexto_ejecutando->pc++;
 
-    op_code instruccion_nombre = decode(instruccion->parametros1);
+        op_code instruccion_nombre = decode(instruccion->parametros1);
 
-    execute(instruccion_nombre, instruccion);
+        execute(instruccion_nombre, instruccion);
 
-    if(seguir_ejecutando){
-        checkInturrupt();
+        if(seguir_ejecutando){
+            checkInturrupt();
+        }
+
+        destruir_instruccion(instruccion);
     }
+}
 
-    free(instruccion->parametros1);
-    free(instruccion->parametros2);
-    free(instruccion->parametros3);
-    free(instruccion->parametros4);
-    free(instruccion);
+void destruir_instruccion(t_instruccion* instr) {
+    if (instr != NULL) {
+        if (instr->parametros1 != NULL) free(instr->parametros1);
+        if (instr->parametros2 != NULL) free(instr->parametros2);
+        if (instr->parametros3 != NULL) free(instr->parametros3);
+        free(instr);
     }
 }
 
@@ -266,27 +284,30 @@ op_code decode(char* nombre_instruccion) {
 }
 
 void checkInturrupt() {
+    pthread_mutex_lock(&mutex_interrupcion);
     if(hay_interrupcion){
         hay_interrupcion = 0;
         if(pid_ejecutando == pid_interrupcion) {
             seguir_ejecutando = 0;
+            hay_interrupcion = 0;
+
+            pthread_mutex_unlock(&mutex_interrupcion);
 
             t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
-
             agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
             agregar_contexto(paquete_memoria, contexto_ejecutando);
-
             enviar_paquete(paquete_memoria, conexion_kernel_memory);
             eliminar_paquete(paquete_memoria);
 
             t_paquete* paquete_kernel = crear_paquete_op(INTERRUPCION);
-
             agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
-
             enviar_paquete(paquete_kernel, socket_kernel_dispatch);
             eliminar_paquete(paquete_kernel);
+
+            return;
         }
     }
+    pthread_mutex_unlock(&mutex_interrupcion);
 }
 
 void execute(op_code instruccion_nombre, t_instruccion* instruccion){
@@ -597,8 +618,8 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
 
     int base_direccion = recibir_entero(conexion_kernel_memory);
     int tamanio_segmento = recibir_entero(conexion_kernel_memory);
-    char* ip_mem_stick = recibir_string(conexion_kernel_memory); 
-    char* puerto_mem_stick = recibir_string(conexion_kernel_memory);    
+    char* ip_mem_stick = recibir_string(conexion_kernel_memory, logger);
+    char* puerto_mem_stick = recibir_string(conexion_kernel_memory, logger);   
 
     int limite_stick_actual = recibir_entero(conexion_kernel_memory); // Se tiene que recibir tamanio max del tramo de stick
 
