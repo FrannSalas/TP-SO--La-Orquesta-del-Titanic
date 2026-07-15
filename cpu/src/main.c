@@ -2,8 +2,21 @@
 #include <cpu.h>
 #include <commons/collections/dictionary.h>
 
+t_log* logger;
+t_config* config;
+t_contexto_ejecucion* contexto_ejecutando = NULL;
+
+int hay_interrupcion = 0;
+int pid_ejecutando = 0;
+int pid_interrupcion = 0;
+int seguir_ejecutando = 0;
+int socket_kernel_dispatch = -1;
+int socket_kernel_interrupt = -1;
+
+int conexion_kernel_memory = -1;
+int conexion_mem_stk = -1;
+
 t_cpu cpu;
-//t_log* logger_obligatorio;
 uint32_t tam_max_segmento;
 t_dictionary* conexiones_mem_sticks;
 
@@ -43,12 +56,11 @@ int main(int argc, char* argv[]) {
 
     pthread_t thread_dispatch, thread_interrupt;
 
-    pthread_create(&thread_dispatch, NULL, (void*)recibir_kernel_dispatch, (void*)socket_kernel_dispatch);
+    pthread_create(&thread_dispatch, NULL, recibir_kernel_dispatch, (void*)(intptr_t)socket_kernel_dispatch);
     pthread_detach(thread_dispatch);
 
-    pthread_create(&thread_interrupt, NULL, (void*)recibir_kernel_interrupt, (void*)socket_kernel_interrupt);
+    pthread_create(&thread_interrupt, NULL, recibir_kernel_interrupt, (void*)(intptr_t)socket_kernel_interrupt);
     pthread_join(thread_interrupt, NULL);
-
 
     close(socket_kernel_dispatch);
     close(socket_kernel_interrupt);
@@ -90,7 +102,8 @@ int obtener_socket_mem_stick(char* ip, char* puerto){
     }
 }
 
-int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH) {
+void* recibir_kernel_dispatch(void* args) {
+    int SOCKET_CLIENTE_KERNEL_DISPATCH = (int)(intptr_t)args;
     int noFinalizar = 0;
 
     while(noFinalizar != -1){
@@ -136,7 +149,8 @@ int recibir_kernel_dispatch(int SOCKET_CLIENTE_KERNEL_DISPATCH) {
     return 0;
 }
 
-int recibir_kernel_interrupt(int SOCKET_CLIENTE_KERNEL_INTERRUPT) {
+void* recibir_kernel_interrupt(void* args) {
+    int SOCKET_CLIENTE_KERNEL_INTERRUPT = (int)(intptr_t)args;
     int noFinalizar = 0;
 
     while(noFinalizar != -1){
@@ -705,9 +719,6 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
     uint32_t cantidad = obtener_valor_registro(registro_tamanio);
     uint32_t origen_logico = contexto_ejecutando->si;
     uint32_t destino_logico = contexto_ejecutando->di;
-    
-    int socket_mem_stick_origen;
-    int socket_mem_stick_destino;
 
     if(cantidad == 0) return;
 
@@ -744,7 +755,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
         memcpy((uint8_t*)buffer_intermedio + bytes_leidos, stream_parcial, size_recibido);
         free(stream_parcial);
 
-        log_info(logger, "PID: %d - Acción: COPY_MEM(LEER) - Dirección Física: %u - Bytes: %s", pid_ejecutando, dir_fisica_origen, leer_ahora);
+        log_info(logger, "PID: %d - Acción: COPY_MEM(LEER) - Dirección Física: %u - Bytes: %u", pid_ejecutando, dir_fisica_origen, leer_ahora);
         bytes_leidos += leer_ahora;
     }
     // ESCRITURA A DESTINO
@@ -772,7 +783,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
 
         recibir_operacion(socket_mem_stick_destino);
 
-        log_info(logger, "PID: %d - Acción: COPY_MEM(ESCRIBIR) - Dirección Física: %u - Bytes: %s", pid_ejecutando, dir_fisica_destino, escribir_ahora);
+        log_info(logger, "PID: %d - Acción: COPY_MEM(ESCRIBIR) - Dirección Física: %u - Bytes: %u", pid_ejecutando, dir_fisica_destino, escribir_ahora);
         bytes_escritos += escribir_ahora;
     }
     free(buffer_intermedio);

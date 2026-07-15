@@ -9,8 +9,8 @@
 #include <commons/temporal.h>
 
 
-t_log* logger;
-t_config* config;
+extern t_log* logger;
+extern t_config* config;
 
 typedef struct {   // REGISTRO DE CPU
    uint32_t pc;
