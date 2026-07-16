@@ -66,7 +66,7 @@ int main(int argc, char* argv[]) {
 
     close(socket_kernel_dispatch);
     close(socket_kernel_interrupt);
-
+    dictionary_destroy_and_destroy_elements(conexiones_mem_sticks, (void*)close);
     return 0;
 }
 
@@ -88,7 +88,7 @@ t_cpu iniciar_cpu(char* identificador){
 
 }
 
-int Sobtener_socket_mem_stick(char* ip, char* puerto){
+int obtener_socket_mem_stick(char* ip, char* puerto){
 
     char key[50];
     sprintf(key, "%s:%s", ip, puerto);
@@ -445,6 +445,10 @@ uint32_t obtener_valor_registro (char* parametro) {
         valor_registro = contexto_ejecutando->ecx;
     } else if (strcmp(parametro, "EDX") == 0) {
         valor_registro = contexto_ejecutando->edx;
+    } else if (strcpm(parametro, "SI") == 0) {
+        valor_registro = contexto_ejecutando -> si;
+    } else if (strcpm(parametro, "DI") == 0) {
+        valor_registro = contexto_ejecutando -> di;
     } else {
         printf("Registro desconocido: %s\n", parametro);
         return 0;
@@ -469,6 +473,10 @@ void setear_registro (char* registro, uint32_t valor) {
         contexto_ejecutando->ecx = valor;
     } else if (strcmp(registro, "EDX") == 0) {
         contexto_ejecutando->edx = valor;
+    } else if (strcpm(registro->si, "SI") == 0) {
+        contexto_ejecutando->si = valor;
+    } else if (strcpm(registro->di, "DI") == 0) {
+        contexto_ejecutando->di = valor;
     } else {
         printf("Registro desconocido: %s\n", registro);
         return;
@@ -479,9 +487,11 @@ uint32_t tamanio_registro(char* reg){
 
     if(strcmp(reg,"AX")== 0 || strcmp(reg,"BX")== 0 || strcmp(reg,"CX")== 0 || strcmp(reg,"DX")== 0){
         return sizeof(uint8_t);
+    } else if (strcmp(reg, "EAX") == 0 || strcmp(reg, "EBX") == 0 || strcmp(reg, "ECX") == 0 || strcmp(reg, "EDX") == 0 || strcmp(reg, "SI") == 0 || strcmp(reg, "DI") == 0) {
+        return sizeof(uint32_t);
     }
 
-    return sizeof(uint32_t);
+    return 0; // registro invalido
 }
 
 void ejecutar_SET (char* parametro1, char* parametro2) {
@@ -616,26 +626,26 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
     enviar_paquete(paquete, conexion_kernel_memory);
     eliminar_paquete(paquete);
 
-    int id_stick = recibir_entero(conexion_kernel_memory);
+    int id_stick = recibir_entero(conexion_kernel_memory); 
     int base_direccion = recibir_entero(conexion_kernel_memory);
     int tamanio_segmento = recibir_entero(conexion_kernel_memory);
-    //char* ip_mem_stick = recibir_string(conexion_kernel_memory, logger);
-    //char* puerto_mem_stick = recibir_string(conexion_kernel_memory, logger);   
+    char* ip_mem_stick = recibir_string(conexion_kernel_memory, logger);
+    char* puerto_mem_stick = recibir_string(conexion_kernel_memory, logger);   
 
     int limite_stick_actual = recibir_entero(conexion_kernel_memory); // Se tiene que recibir tamanio max del tramo de stick
 
     if(desplazamiento + tamanio_operacion > tamanio_segmento){
         enviar_syscall_a_kernel(SEG_FAULT, NULL, 0);
-        //free(ip_mem_stick);
-        //free(puerto_mem_stick);
+        free(ip_mem_stick);
+        free(puerto_mem_stick);
         return UINT32_MAX;
     }
 
-    *socket_memory_stick = id_stick;
-//    *socket_memory_stick = obtener_socket_mem_stick(ip_mem_stick, puerto_mem_stick);
+//    *socket_memory_stick = id_stick;
+    *socket_memory_stick = obtener_socket_mem_stick(ip_mem_stick, puerto_mem_stick);
 
-    //free(ip_mem_stick);
-    //free(puerto_mem_stick);
+    free(ip_mem_stick);
+    free(puerto_mem_stick);
 
     *bytes_disp_stick = limite_stick_actual - desplazamiento; // Calculamos cant bytes disponibles en este tramo fisico del stick
 
@@ -684,7 +694,7 @@ void ejecutar_MOV_IN(char* registro_datos){
         void* stream_parcial = recibir_buffer(&size_recibido, socket_mem_stick);
         memcpy(&valor_parcial, stream_parcial, size_recibido);
         free(stream_parcial);
-        log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %u - Valor: %u", pid_ejecutando, dir_fisica, valor_parcial);
+        log_info(logger, "## PID: %d - Acción: LEER - Dirección Física: %u - Valor: %u", pid_ejecutando, dir_fisica, valor_parcial);
 
         uint8_t* puntero_dest = (uint8_t*) &valor_final;
         memcpy(puntero_dest + bytes_leidos, &valor_parcial, leer_ahora);
@@ -722,7 +732,7 @@ void ejecutar_MOV_OUT(char* registro_datos){
         uint8_t* puntero_bytes = (uint8_t*) &valor;
         uint32_t valor_parcial = 0;
         memcpy(&valor_parcial, puntero_bytes + bytes_escritos, escribir_ahora);
-        log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u", pid_ejecutando, dir_fisica, valor_parcial);
+        log_info(logger, "## PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u", pid_ejecutando, dir_fisica, valor_parcial);
 
         t_paquete* paquete = crear_paquete_op(ESCRIBIR_MEMORIA);
         agregar_entero_a_paquete(paquete, dir_fisica);
@@ -778,7 +788,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
         memcpy((uint8_t*)buffer_intermedio + bytes_leidos, stream_parcial, size_recibido);
         free(stream_parcial);
 
-        log_info(logger, "PID: %d - Acción: COPY_MEM(LEER) - Dirección Física: %u - Bytes: %u", pid_ejecutando, dir_fisica_origen, leer_ahora);
+        log_info(logger, "## PID: %d - Acción: COPY_MEM(LEER) - Dirección Física: %u - Bytes: %u", pid_ejecutando, dir_fisica_origen, leer_ahora);
         bytes_leidos += leer_ahora;
     }
     // ESCRITURA A DESTINO
@@ -806,7 +816,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
 
         recibir_operacion(socket_mem_stick_destino);
 
-        log_info(logger, "PID: %d - Acción: COPY_MEM(ESCRIBIR) - Dirección Física: %u - Bytes: %u", pid_ejecutando, dir_fisica_destino, escribir_ahora);
+        log_info(logger, "## PID: %d - Acción: COPY_MEM(ESCRIBIR) - Dirección Física: %u - Bytes: %u", pid_ejecutando, dir_fisica_destino, escribir_ahora);
         bytes_escritos += escribir_ahora;
     }
     free(buffer_intermedio);
