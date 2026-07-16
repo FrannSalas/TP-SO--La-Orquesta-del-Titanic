@@ -12,6 +12,12 @@ int main(int argc, char* argv[]) {
 
     int conexion_kernel_sche= realizar_handshake(io.ip_kernel_sche,io.puerto_kernel_sche,"IO","Kernel Planif");
     
+    if(conexion_kernel_sche<0){
+        log_error(logger,"No se puede conectar a Kernel Scheduler");
+        close(conexion_kernel_sche);
+        exit(1);
+    }
+
     log_info(logger,"## Conectado a Kernel Scheduler");
 
 
@@ -20,7 +26,7 @@ int main(int argc, char* argv[]) {
     pthread_t ejecutar_kernel_scheduler;
     pthread_create(&ejecutar_kernel_scheduler,NULL,(void*)exect_request_kernel_sch,(void*)conexion_kernel_sche);
     pthread_join(ejecutar_kernel_scheduler,NULL);
-   
+    close(conexion_kernel_sche);
 
 
     return 0;
@@ -39,7 +45,7 @@ int exect_request_kernel_sch(int conexion){
         uint32_t pid =0;
         
         op_code operacion=recibir_operacion(conexion);
-        if(operacion==-1){
+        if(operacion<=0){
             break;
         }
         
