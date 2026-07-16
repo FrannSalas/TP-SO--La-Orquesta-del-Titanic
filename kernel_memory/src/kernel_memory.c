@@ -1444,7 +1444,7 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
 
     t_list* grupo_de_segmento=list_create();
 
-    cosa_de_chino(lista_de_los_bloques,conexion_swap);
+   // cosa_de_chino(lista_de_los_bloques,conexion_swap);
 
     t_list_iterator* it=list_iterator_create(lista_de_los_bloques);
     
@@ -1494,16 +1494,6 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
                 
             }
             blk->pid_process=-1;
-            pthread_mutex_lock(&mutex_estructuras_memoria);
-            while( i < cantidad_de_bloques){ 
-
-            if(array_de_bloques[i].pid_process == pid){
-                array_de_bloques[i].pid_process=-1;
-                break;
-            }
-            i++;
-            }
-            pthread_mutex_unlock(&mutex_estructuras_memoria);
         }
         estructura_de_tamanios * hueco=buscar_espacio(tam_segm);
         if(hueco==NULL){
