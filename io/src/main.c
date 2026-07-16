@@ -55,15 +55,15 @@ int exect_request_kernel_sch(int conexion){
                 t_list* pid_sleep=recibir_2enteros(conexion);
                 pid=(uint32_t)list_get(pid_sleep,0);
 
-                log_info(logger,"## PID : <%d> - Inicio de IO",pid);
+                log_info(logger,"## PID: <%d> - Inicio de IO",pid);
                 
                 uint ejecutar_sleep=(uint)list_get(pid_sleep,1);
 
-                log_info(logger,"## PID : <%d> - Haciendo sleep por <%d> milisegundos",pid,ejecutar_sleep);
+                log_info(logger,"## PID: <%d> - Haciendo sleep por <%d> milisegundos.",pid,ejecutar_sleep);
 
                 usleep(ejecutar_sleep*1000);
                 
-                log_info(logger,"## PID : <%d> - Fin de IO",pid);
+                log_info(logger,"## PID: <%d> - Fin de IO",pid);
 
                 t_paquete* fin_io = crear_paquete_op(FIN_IO_SLEEP);
 
@@ -84,7 +84,7 @@ int exect_request_kernel_sch(int conexion){
 
             uint32_t  tamanio = (uint32_t)list_get(pid_conTam,1);
 
-            log_info(logger,"## PID : <%d> - Inicio de IO",pid);
+            log_info(logger,"## PID: <%d> - Inicio de IO",pid);
 
             list_destroy(pid_conTam);
 
@@ -119,7 +119,7 @@ int exect_request_kernel_sch(int conexion){
 
             free(teclado_recortado_o_llenado);
 
-            log_info(logger,"## PID : <%d> - Fin de IO",pid);
+            log_info(logger,"## PID: <%d> - Fin de IO",pid);
 
             break;
         case STDOUT:
@@ -131,7 +131,7 @@ int exect_request_kernel_sch(int conexion){
             pid = (uint32_t) list_get(imprimir_pid,0);
 
             
-            log_info(logger,"## PID : (%d) - Inicio de IO",pid);            
+            log_info(logger,"## PID: (%d) - Inicio de IO",pid);            
 
             printf("%s\n",cadena_aImprimir);
 
@@ -151,7 +151,7 @@ int exect_request_kernel_sch(int conexion){
 
             fflush(stdout);
 
-            log_info(logger,"## PID : <%d> - Fin de IO",pid);
+            log_info(logger,"## PID: <%d> - Fin de IO",pid);
             
             break;
         case -1:
