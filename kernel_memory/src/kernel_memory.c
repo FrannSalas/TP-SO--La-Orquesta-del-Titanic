@@ -1471,7 +1471,7 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
 
         t_grupo_segmento* grupo=list_iterator_next(it_grupo_de_segm);
 
-        list_sort(grupo->bloques,ete_va_ante);
+        list_sort(grupo->bloques,comparar_por_parte);
 
         estructura_bloques* f_bloque=list_get(grupo->bloques,0);
         int tam_segm=f_bloque->tamanio_del_segmento;
@@ -1482,13 +1482,54 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
         while(list_iterator_has_next(it_bloques)){
             estructura_bloques* blk=list_iterator_next(it_bloques);
             t_paquete* pa=crear_paquete_op(READ_BLOCK);
-            
+            agregar_entero_a_paquete(pa,blk->numero_de_bloque);
+            enviar_paquete(pa,conexion_swap);
+            eliminar_paquete(pa);
+            int co=recibir_operacion(conexion_swap);
+            if(co==FIN_READ_BLOCK){
+                void* beaf=recibir_buffer(conexion_swap);
+                int bytes_a_copiar = (tam_segm - offset < tamanio_bloque) ? tam_segm - offset : tamanio_bloque;
+                memcpy((char*)buffer+offset,beaf,bytes_a_copiar);
+                offset+=bytes_a_copiar;
+                
+            }
+            blk->pid_process=-1;
+            pthread_mutex_lock(&mutex_estructuras_memoria);
+            while( i < cantidad_de_bloques){ 
+
+            if(array_de_bloques[i].pid_process == pid){
+                array_de_bloques[i].pid_process=-1;
+                break;
+            }
+            i++;
+            }
+            pthread_mutex_unlock(&mutex_estructuras_memoria);
         }
+        estructura_de_tamanios * hueco=buscar_espacio(tam_segm);
+        if(hueco==NULL){
+            log_info(logger,"No hay espacio para restaurar segmento %d del PID %d",grupo->id_segmento,pid);
+            free(buffer);
+        }
+        agregar_procesos_a_lista(pid,grupo->id_segmento,tam_segm,hueco->direccion_memoria_disp);
+
+        escribir_segmento_en_memoria(tam_segm,buffer,hueco->direccion_memoria_disp,hueco->tamanio_espacio_disp);
+        hueco->direccion_memoria_disp+=tam_segm;
+        hueco->tamanio_espacio_disp -= tam_segm;
+
+        free(buffer);
+        
 
     }
-
+    list_iterator_destroy(it_grupo_de_segm);
+    list_destroy(grupo_de_segmento);
+    list_destroy_and_destroy_elements(lista_de_los_bloques,free);
 
     
+}
+bool comparar_por_parte(void* a, void* b) {
+    estructura_bloques* blk1 = (estructura_bloques*) a;
+    estructura_bloques* blk2 = (estructura_bloques*) b;
+    return blk1->parte_segmento < blk2->parte_segmento;
 }
 void cosa_de_chino(t_list* lista_de_los_bloques,int conexion_swap){
     estructura_bloques* primer_bloque = list_get(lista_de_los_bloques, 0);
@@ -1561,6 +1602,13 @@ void finalizacion_de_proceso(int pid){
             borrar_proceso
         );
     }
+    pthread_mutex_lock(&mutex_estructuras_memoria);
+    for (int i=0;i<cantidad_de_bloques;i++){
+        if (array_de_bloques[i].pid_process==pid){
+            array_de_bloques[i].pid_process=-1;
+        }
+    }
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
 }
 
 int buscar_indice_del_proceso(int pid_buscado){
