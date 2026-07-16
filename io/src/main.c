@@ -19,7 +19,7 @@ int main(int argc, char* argv[]) {
 
     pthread_t ejecutar_kernel_scheduler;
     pthread_create(&ejecutar_kernel_scheduler,NULL,(void*)exect_request_kernel_sch,(void*)conexion_kernel_sche);
-    pthread_detach(&ejecutar_kernel_scheduler);
+    pthread_join(ejecutar_kernel_scheduler,NULL);
    
 
 
@@ -39,6 +39,9 @@ int exect_request_kernel_sch(int conexion){
         uint32_t pid =0;
         
         op_code operacion=recibir_operacion(conexion);
+        if(operacion==-1){
+            break;
+        }
         
         switch (operacion)
         {
@@ -64,6 +67,8 @@ int exect_request_kernel_sch(int conexion){
                 
                 eliminar_paquete(fin_io);
 
+                list_destroy(pid_sleep);
+
                 break;
         case STDIN:
 
@@ -80,6 +85,9 @@ int exect_request_kernel_sch(int conexion){
             log_info(logger,"## PID: <%d> - Ingrese <%d> caracteres:",pid,tamanio);
 
             char* teclado = readline("> ");
+            if(teclado==NULL){
+                teclado=strdup("");
+            }
             uint32_t len_teclado = strlen(teclado);
                 // 12
                 //2>1
@@ -116,9 +124,10 @@ int exect_request_kernel_sch(int conexion){
                 //HOLA
             pid = (uint32_t) list_get(imprimir_pid,0);
 
-            list_destroy(imprimir_pid);
+            
+            log_info(logger,"## PID : (%d) - Inicio de IO",pid);            
 
-            log_info(logger,"## PID : <%d> - Inicio de IO",pid);            
+            printf("%s\n",cadena_aImprimir);
 
             log_info(logger,"## PID: <%d> - <%s>",pid,cadena_aImprimir);
 
@@ -130,18 +139,18 @@ int exect_request_kernel_sch(int conexion){
 
             eliminar_paquete(fin_iosto);
 
+            free(cadena_aImprimir);
+
+            list_destroy(imprimir_pid);
 
             fflush(stdout);
 
-            t_paquete* fin_io= crear_paquete_op(FIN_IO_STDOUT);
-
-            agregar_entero_a_paquete(fin_io,pid);
-
-            enviar_paquete(fin_io,conexion);
-            eliminar_paquete(fin_io);
             log_info(logger,"## PID : <%d> - Fin de IO",pid);
             
             break;
+        case -1:
+            break;
+
         default:
             break;
         }
