@@ -45,7 +45,7 @@ typedef struct {
 
 typedef struct{
     int socket;
-    int socket_control;
+    int socket_vivo;
     int tama_stk;
 }stk_estructura;
 
@@ -85,6 +85,8 @@ pthread_mutex_t mutex_estructuras_memoria;
 void manejo_de_stick();
 void recibir_swap();
 void recibir_KS();
+void manejo_de_cpu();
+void recibir_peticiones_de_cpu(void* arg);
 estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios);
 estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios);
 estructura_tamanios* buscar_espacio(int tamanio);
@@ -118,5 +120,6 @@ void* monitorear_stick_conectado(void* arg);
 int buscar_indice_del_proceso(int pid_buscado);
 void borrar_proceso(void* elemento);
 bool ete_va_ante(estructura_bloques* bloque1, estructura_bloques* bloque2);
+bool comparar_por_parte(void* a, void* b);
 
 #endif

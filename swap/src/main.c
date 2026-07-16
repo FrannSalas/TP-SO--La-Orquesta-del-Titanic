@@ -11,8 +11,10 @@ int main(int argc, char* argv[]) {
     config=iniciar_config(argv[1]);
     swapy=iniciar_swap();
 
-    int conexion_kernel_memory=realizar_handshake(swapy.ip_kernel_memory,swapy.puerto_kernel_memory,"SWAP","KERNEL_MEMORY");
-    log_info(logger,"## Contecado a Kernel Memory");
+    int conexion_kernel_memory = iniciar_servidor(swapy.puerto_kernel_memory);
+    int cliente_KM = esperar_cliente(conexion_kernel_memory);
+//    int conexion_kernel_memory=realizar_handshake(swapy.ip_kernel_memory,swapy.puerto_kernel_memory,"SWAP","KERNEL_MEMORY");
+    log_info(logger,"## Conectado a Kernel Memory");
 
     t_paquete* paquete=crear_paquete_op(SWAP);
 
