@@ -88,7 +88,7 @@ t_cpu iniciar_cpu(char* identificador){
 
 }
 
-int obtener_socket_mem_stick(char* ip, char* puerto){
+int Sobtener_socket_mem_stick(char* ip, char* puerto){
 
     char key[50];
     sprintf(key, "%s:%s", ip, puerto);
@@ -616,24 +616,26 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
     enviar_paquete(paquete, conexion_kernel_memory);
     eliminar_paquete(paquete);
 
+    int id_stick = recibir_entero(conexion_kernel_memory);
     int base_direccion = recibir_entero(conexion_kernel_memory);
     int tamanio_segmento = recibir_entero(conexion_kernel_memory);
-    char* ip_mem_stick = recibir_string(conexion_kernel_memory, logger);
-    char* puerto_mem_stick = recibir_string(conexion_kernel_memory, logger);   
+    //char* ip_mem_stick = recibir_string(conexion_kernel_memory, logger);
+    //char* puerto_mem_stick = recibir_string(conexion_kernel_memory, logger);   
 
     int limite_stick_actual = recibir_entero(conexion_kernel_memory); // Se tiene que recibir tamanio max del tramo de stick
 
     if(desplazamiento + tamanio_operacion > tamanio_segmento){
         enviar_syscall_a_kernel(SEG_FAULT, NULL, 0);
-        free(ip_mem_stick);
-        free(puerto_mem_stick);
+        //free(ip_mem_stick);
+        //free(puerto_mem_stick);
         return UINT32_MAX;
     }
 
-    *socket_memory_stick = obtener_socket_mem_stick(ip_mem_stick, puerto_mem_stick);
+    *socket_memory_stick = id_stick;
+//    *socket_memory_stick = obtener_socket_mem_stick(ip_mem_stick, puerto_mem_stick);
 
-    free(ip_mem_stick);
-    free(puerto_mem_stick);
+    //free(ip_mem_stick);
+    //free(puerto_mem_stick);
 
     *bytes_disp_stick = limite_stick_actual - desplazamiento; // Calculamos cant bytes disponibles en este tramo fisico del stick
 
