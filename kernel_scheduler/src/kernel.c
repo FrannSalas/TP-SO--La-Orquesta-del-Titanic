@@ -661,13 +661,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
          
         case STDIN:
 
-			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
+			t_list*  tam_leer_y_dr_fis= recibir_2enteros(conexion);
             
-            uint32_t tam_leer= *(uint32_t*)list_get(tam_leer_y_dr_log,0);
+            uint32_t tam_leer= *(uint32_t*)list_get(tam_leer_y_dr_fis,0);
             
-            uint32_t dr_log= *(uint32_t*)list_get(tam_leer_y_dr_log,1);
+            uint32_t dr_fis= *(uint32_t*)list_get(tam_leer_y_dr_fis,1);
             
-            list_destroy(tam_leer_y_dr_log);
+            list_destroy(tam_leer_y_dr_fis);
 
             ///PROCESO DE EXECT TO BOLOCK
             bool buscar_pcb_x_pid(t_pcb* p1){
@@ -680,7 +680,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             pthread_mutex_unlock(&mutex_cola_exec);
 
-            proceso_a_bloquear->registros.si=dr_log;
+            proceso_a_bloquear->registros.si=dr_fis;
 
             liberar_cpu(cpu);
             
@@ -726,12 +726,12 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
 			break;
         case STDOUT:
-			t_list*  tam_leer_y_dr_log= recibir_2enteros(conexion);
+			t_list*  tam_leer_y_dr_fis= recibir_2enteros(conexion);
             
-            uint32_t tam_leer= *(uint32_t*)list_get(tam_leer_y_dr_log,1);
-            uint32_t dr_log= *(uint32_t*)list_get(tam_leer_y_dr_log,0);
+            uint32_t tam_leer= *(uint32_t*)list_get(tam_leer_y_dr_fis,1);
+            uint32_t dr_fis= *(uint32_t*)list_get(tam_leer_y_dr_fis,0);
             ///PROCESO DE EXECT TO BOLOCK
-            list_destroy(tam_leer_y_dr_log);
+            list_destroy(tam_leer_y_dr_fis);
 
             //BUSCA el procseso a parti de la cpu
 
@@ -762,7 +762,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             agregar_entero_a_paquete( paquete_mem,proceso_a_bloquear->pid);
             
-            agregar_enterou32_a_paquete(paquete_mem,dr_log);
+            agregar_enterou32_a_paquete(paquete_mem,dr_fis);
 
             agregar_enterou32_a_paquete(paquete_mem,tam_leer);
 
@@ -774,7 +774,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             if(r==OK){
             
-                void* dir_l=recibir_buffer(conexion_memoria);
+                void* dir_f=recibir_buffer(conexion_memoria);
             
             //GESTION IO
             
@@ -797,13 +797,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
   
                 agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
             
-                agregar_a_paquete(paquete_io,dir_l,tam_leer);
+                agregar_a_paquete(paquete_io,dir_f,tam_leer);
             
                 enviar_paquete(paquete_io,io->conexion_io_k);
             
                 eliminar_paquete(paquete_io);   
                 
-                free(dir_l);
+                free(dir_f);
 
                 liberar_cpu(cpu);
                 }
