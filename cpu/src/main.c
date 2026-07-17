@@ -502,9 +502,9 @@ uint32_t obtener_valor_registro (char* parametro) {
         valor_registro = contexto_ejecutando->ecx;
     } else if (strcmp(parametro, "EDX") == 0) {
         valor_registro = contexto_ejecutando->edx;
-    } else if (strcpm(parametro, "SI") == 0) {
+    } else if (strcmp(parametro, "SI") == 0) {
         valor_registro = contexto_ejecutando -> si;
-    } else if (strcpm(parametro, "DI") == 0) {
+    } else if (strcmp(parametro, "DI") == 0) {
         valor_registro = contexto_ejecutando -> di;
     } else {
         printf("Registro desconocido: %s\n", parametro);
@@ -530,9 +530,9 @@ void setear_registro (char* registro, uint32_t valor) {
         contexto_ejecutando->ecx = valor;
     } else if (strcmp(registro, "EDX") == 0) {
         contexto_ejecutando->edx = valor;
-    } else if (strcpm(registro->si, "SI") == 0) {
+    } else if (strcmp(registro->si, "SI") == 0) {
         contexto_ejecutando->si = valor;
-    } else if (strcpm(registro->di, "DI") == 0) {
+    } else if (strcmp(registro->di, "DI") == 0) {
         contexto_ejecutando->di = valor;
     } else {
         printf("Registro desconocido: %s\n", registro);
@@ -632,19 +632,44 @@ void ejecutar_SLEEP(char* tiempo){
     enviar_syscall_a_kernel(SLEEP, tiempo, strlen(tiempo)+1);
 }
 
-void ejecutar_STDOUT(char* dir_logica, char* tamanio){
+void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){
+    
+    uint32_t dir_logica = obtener_valor_registro(dir_logica_reg);
+    uint32_t tamanio = obtener_valor_registro(tamanio_reg);
+
+    int socket_mem_stick;
+    uint32_t bytes_disp = 0;
+    uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick, &bytes_disp);
+    if (dir_fisica = UINT32_MAX) {
+        return;
+    }
     t_paquete* buffer = crear_paquete_op(0);
-    //agregar_a_paquete(buffer, mmu_traducir_direccion(dir_logica, tamanio, ), strlen(dir_logica)+1);
-    agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
+    agregar_enterou32_a_paquete(buffer, dir_fisica);
+    agregar_enterou32_a_paquete(buffer, tamanio);
+    //agregar_a_paquete(buffer, dir_fisica, strlen(dir_fisica)+1);
+    //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
 
     enviar_syscall_a_kernel(STDOUT, buffer->buffer->stream, buffer->buffer->size);
     eliminar_paquete(buffer);
 }
 
-void ejecutar_STDIN(char* dir_logica, char* tamanio){
+void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
+    uint32_t dir_logica = obtener_valor_registro(dir_logica_reg);
+    uint32_t tamanio = obtener_valor_registro(tamanio_reg);
+
+    int socket_mem_stick;
+    uint32_t bytes_disp = 0;
+    uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick, &bytes_disp);
+    if (dir_fisica == UINT32_MAX) {
+        return;
+    }
+
     t_paquete* buffer = crear_paquete_op(0);
-    agregar_a_paquete(buffer, dir_logica, strlen(dir_logica)+1);
-    agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
+    agregar_enterou32_a_paquete(buffer, dir_fisica);
+    agregar_enterou32_a_paquete(buffer, tamanio);
+    
+    //agregar_a_paquete(buffer, dir_logica, strlen(dir_logica)+1);
+    //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
 
     enviar_syscall_a_kernel(STDIN, buffer->buffer->stream, buffer->buffer->size);
     eliminar_paquete(buffer);
