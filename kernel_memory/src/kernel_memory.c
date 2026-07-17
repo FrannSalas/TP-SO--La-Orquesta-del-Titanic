@@ -291,7 +291,7 @@ void recibir_KS(){
 
                     //TO DO 
                     
-                    // escritura_datos(dr,tamanio,);
+                    //escritura_datos(dr,tamanio,);
                     list_destroy_and_destroy_elements(caracter_pid,free);
                     t_paquete* f = crear_paquete_op(OK);
                     enviar_paquete(f,cliente_KS);
@@ -557,8 +557,8 @@ void recibir_peticiones_de_cpu(void* arg){
             break;
         case PEDIR_TAM_MAX_SEGMENTO:
                 log_info(logger, "CPU solicitó el tamaño máximo de segmento.");
-                tam_max_segmento = atoi(kernel_config.segmento_max);
-                enviar_entero(tam_max_segmento, conexion_cpu);
+                int tam_max_segmento = atoi(kernel_memory.segmento_max);
+                enviar_entero(tam_max_segmento, conexion);
                 log_info(logger, "Se envió el tamaño máximo de segmento: %d", tam_max_segmento);
                 break;
         // case DIRECCION_FISICA_TRADUCCIDA:
