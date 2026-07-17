@@ -45,9 +45,10 @@ int main(int argc, char* argv[]) {
     int conexion_kernel_scheduler=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_dispatch,"CPU","Kenrel_planif");
 
     conexion_kernel_memory=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU","Kenrel_Memory");
+    puertos_sticks_activos = list_create();
     recibir_tabla_sticks_en_cpu(conexion_kernel_memory) ;
     pedir_tam_max_segmento();
-    puertos_sticks_activos = list_create();
+    
 
     conexiones_mem_sticks = dictionary_create();
     //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
@@ -60,13 +61,16 @@ int main(int argc, char* argv[]) {
     socket_kernel_dispatch = esperar_cliente(server_dispatch); // ESPERAMOS CONEXIONES
     socket_kernel_interrupt = esperar_cliente(server_interrupt);
 
-    pthread_t thread_dispatch, thread_interrupt;
+    pthread_t thread_dispatch, thread_interrupt, thread_kernel_memory;
 
     pthread_create(&thread_dispatch, NULL, recibir_kernel_dispatch, (void*)(intptr_t)socket_kernel_dispatch);
     pthread_detach(thread_dispatch);
 
     pthread_create(&thread_interrupt, NULL, recibir_kernel_interrupt, (void*)(intptr_t)socket_kernel_interrupt);
     pthread_join(thread_interrupt, NULL);
+
+    pthread_create(&thread_kernel_memory, NULL, escuchar_cambios_KM, (void*)(intptr_t)conexion_kernel_memory); // Para atender aviso NUEVO_STICK
+    pthread_join(thread_kernel_memory, NULL);
 
     close(socket_kernel_dispatch);
     close(socket_kernel_interrupt);
@@ -110,6 +114,34 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
         list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
         log_info(logger, "Stick registrado en CPU por Puerto: %d", puerto_stick_id);
     }
+}
+
+void registrar_nuevo_stick_en_cpu (int conexion_kernel_memory) {
+    int puerto_stick_id = recibir_entero (conexion_kernel_memory);
+    list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
+    log_info(logger, "## Actualización: Nuevo stick registrado en Puerto %d", puerto_stick_id);
+}
+
+void* escuchar_cambios_KM(void* conexion_a_kernel) {
+    int conexion_km = (int)(intptr_t)conexion_a_kernel;
+    int conectado = 1;
+    while(conectado) {
+        int cod_op = recibir_operacion(conexion_km);
+        
+        switch(cod_op) {
+            case NUEVO_STICK:
+                registrar_nuevo_stick_en_cpu(conexion_km);
+                break;
+            case -1:
+                log_error(logger, "Terminando hilo de escucha de sticks, perdida de conexión con Kernel Memory.");
+                conectado = 0;
+                break;
+            default:
+                log_warning(logger, "Hilo asíncronico recibe codigo de operacion no valido: %d", cod_op);
+                break;
+        }
+    }
+    return NULL;
 }
 
 int obtener_socket_mem_stick(int puerto_id){
@@ -659,8 +691,11 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
     int puerto_id_stick = recibir_entero(conexion_kernel_memory); 
     int base_direccion = recibir_entero(conexion_kernel_memory);
     int tamanio_segmento = recibir_entero(conexion_kernel_memory);
+    int base_stick_actual = recibir_entero(conexion_kernel_memory); // KM debe enviar base de stick y tamanio para calcular el limite
+    int tamanio_stick_actual = recibir_entero(conexion_kernel_memory);
 
-    int limite_stick_actual = recibir_entero(conexion_kernel_memory); // Se tiene que recibir tamanio max del tramo de stick
+
+    int limite_stick_actual = base_stick_actual + tamanio_stick_actual; // Se calcula max limite para el stick
 
     if(desplazamiento + tamanio_operacion > tamanio_segmento){
         enviar_syscall_a_kernel(SEG_FAULT, NULL, 0);
