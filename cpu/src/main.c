@@ -734,10 +734,11 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
 
     uint32_t dir_fisica = base_direccion + desplazamiento;
 
+    /*
     t_paquete* paquete_kernel = crear_paquete_op(DIRECCION_FISICA_TRADUCIDA); // Se envia dir_fisica a kernel_memory
     agregar_entero_a_paquete(paquete_kernel, dir_fisica);
     enviar_paquete(paquete_kernel, conexion_kernel_memory);
-    eliminar_paquete(paquete_kernel);
+    eliminar_paquete(paquete_kernel);*/
 
     return dir_fisica;
 }
