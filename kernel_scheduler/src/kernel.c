@@ -1147,10 +1147,14 @@ void* ejecutar_entrada_salida(void* arg){
                agregar_proceso_a_ready(proceso_a_quitar);
 
                t_paquete * p_meme=crear_paquete_op(ESCRITURA_DE_DATOS);
-
-               agregar_a_paquete(p_meme,proceso_a_quitar->registros.si,strlen(caracter_leer)+1);
             
                agregar_entero_a_paquete(p_meme,pid);
+
+               agregar_entero_a_paquete(p_meme,proceso_a_quitar->registros.si);
+
+               agregar_entero_a_paquete(p_meme,strlen(caracter_leer)+1);
+
+               agregar_a_paquete(p_meme,caracter_leer, strlen(caracter_leer)+1);
 
                enviar_paquete(p_meme,conexion_memoria);
 
