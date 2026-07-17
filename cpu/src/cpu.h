@@ -47,6 +47,7 @@ t_cpu iniciar_cpu();
 void* recibir_kernel_interrupt(void* SOCKET_CLIENTE_KERNEL_INTERRUPT);
 void* recibir_kernel_dispatch(void* SOCKET_CLIENTE_KERNEL_DISPATCH);
 int obtener_socket_mem_stick(char* ip, char* puerto);
+void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory);
 
 t_instruccion* fetch();
 op_code decode(char* nombre_instruccion);

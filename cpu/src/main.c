@@ -16,6 +16,8 @@ int socket_kernel_interrupt = -1;
 int conexion_kernel_memory = -1;
 int conexion_mem_stk = -1;
 
+t_list* puertos_sticks_activos;
+
 t_cpu cpu;
 uint32_t tam_max_segmento;
 t_dictionary* conexiones_mem_sticks;
@@ -43,7 +45,9 @@ int main(int argc, char* argv[]) {
     int conexion_kernel_scheduler=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_dispatch,"CPU","Kenrel_planif");
 
     conexion_kernel_memory=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU","Kenrel_Memory");
+    recibir_tabla_sticks_en_cpu(conexion_kernel_memory) ;
     pedir_tam_max_segmento();
+    puertos_sticks_activos = list_create();
 
     conexiones_mem_sticks = dictionary_create();
     //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
@@ -88,17 +92,38 @@ t_cpu iniciar_cpu(char* identificador){
 
 }
 
-int obtener_socket_mem_stick(char* ip, char* puerto){
+void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
+    t_paquete* paquete_consultar_tabla = crear_paquete_op(PEDIR_TABLA_STICKS);
+    enviar_paquete(paquete_consultar_tabla, conexion_kernel_memory);
+    eliminar_paquete(paquete_consultar_tabla);
 
+    // rta de KM por consulta de tabla:
+    int cod_op = recibir_operacion(conexion_kernel_memory);
+    if(cod_op != ENVIAR_TABLA_STICKS) {
+        log_error(logger, "Error: No se pudo recibir la tabla de sticks")
+        return;
+    }
+    int cantidad_sticks = recibir_entero(conexion_kernel_memory);
+    list_clean(puertos_sticks_activos);
+    for(int i = 0; i < cantidad_sticks; i++) {
+        int puerto_stick_id = recibir_entero(conexion_kernel_memory);
+        list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
+        log_info(logger, "Stick registrado en CPU por Puerto: %d", puerto_stick_id);
+    }
+}
+
+int obtener_socket_mem_stick(int puerto_id){
+    char puerto_str[10];
+    sprintf(puerto_str, "%d", puerto_id); // puerto_id -> int a char
     char key[50];
-    sprintf(key, "%s:%s", ip, puerto);
+    sprintf(key, "%s:%s", cpu.ip_mem_stk, puerto_str);
     
     if (dictionary_has_key(conexiones_mem_sticks, key)) {
         return (int)(intptr_t)dictionary_get(conexiones_mem_sticks, key);
     } 
 
     else {
-        int nuevo_socket = realizar_handshake(ip, puerto, "CPU", "Memory_STK");
+        int nuevo_socket = realizar_handshake(cpu.ip_mem_stk, puerto_str, "CPU", "Memory_STK");
         dictionary_put(conexiones_mem_sticks, key, (void*)(intptr_t)nuevo_socket);
         return nuevo_socket;
     }
@@ -577,7 +602,7 @@ void ejecutar_SLEEP(char* tiempo){
 
 void ejecutar_STDOUT(char* dir_logica, char* tamanio){
     t_paquete* buffer = crear_paquete_op(0);
-    agregar_a_paquete(buffer, dir_logica, strlen(dir_logica)+1);
+    //agregar_a_paquete(buffer, mmu_traducir_direccion(dir_logica, tamanio, ), strlen(dir_logica)+1);
     agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
 
     enviar_syscall_a_kernel(STDOUT, buffer->buffer->stream, buffer->buffer->size);
@@ -626,26 +651,24 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
     enviar_paquete(paquete, conexion_kernel_memory);
     eliminar_paquete(paquete);
 
-    int id_stick = recibir_entero(conexion_kernel_memory); 
+    int cod_op = recibir_operacion(conexion_kernel_memory);
+    if (cod_op != RESPUESTA_SEGMENTO) {
+        log_error(logger, "Error: No se pudo recibir respuesta de segmento");
+        return UINT32_MAX;
+    }
+    int puerto_id_stick = recibir_entero(conexion_kernel_memory); 
     int base_direccion = recibir_entero(conexion_kernel_memory);
     int tamanio_segmento = recibir_entero(conexion_kernel_memory);
-    char* ip_mem_stick = recibir_string(conexion_kernel_memory, logger);
-    char* puerto_mem_stick = recibir_string(conexion_kernel_memory, logger);   
 
     int limite_stick_actual = recibir_entero(conexion_kernel_memory); // Se tiene que recibir tamanio max del tramo de stick
 
     if(desplazamiento + tamanio_operacion > tamanio_segmento){
         enviar_syscall_a_kernel(SEG_FAULT, NULL, 0);
-        free(ip_mem_stick);
-        free(puerto_mem_stick);
         return UINT32_MAX;
     }
 
-//    *socket_memory_stick = id_stick;
-    *socket_memory_stick = obtener_socket_mem_stick(ip_mem_stick, puerto_mem_stick);
+    *socket_memory_stick = obtener_socket_mem_stick(puerto_id_stick);
 
-    free(ip_mem_stick);
-    free(puerto_mem_stick);
 
     *bytes_disp_stick = limite_stick_actual - desplazamiento; // Calculamos cant bytes disponibles en este tramo fisico del stick
 
