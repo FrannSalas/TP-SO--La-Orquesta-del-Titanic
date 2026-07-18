@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["kernel_memory.config"],
+      "args": ["kernel_memory_pbase.config"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],

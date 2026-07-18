@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["kernel_scheduler.config"],
+      "args": ["kernel_scheduler_pbase.config", "../kernel_memory/prueba/PLANI_PRE_1.prc"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],

@@ -16,6 +16,7 @@ typedef struct {
         *log_level,
         *puerto_memoria,
         *puerto_cpu,
+        *puerto_inter,
         *cola_algoritmo,*ip_io,*puerto_io;
     int quantum,suspension_timeout;
     bool queue_preemption;    
@@ -105,6 +106,10 @@ pthread_mutex_t mutex_entrada_salida;
 pthread_mutex_t mutex_cola_susp_block;
 pthread_mutex_t mutex_cola_susp_ready;
 pthread_mutex_t mutex_cpu;
+typedef struct 
+{
+    int sokete_dis,sokete_inter;
+}odio_op;
 
 
 
@@ -124,7 +129,7 @@ t_contexto_ejecucion iniciar_registro();
 void iniciar_serv_io();
 void reubicar_proceso_en_ready(t_pcb* p);
 void* aceptar_io(int socket_io);
-void* aceptar_cpu(int socket_cpu);
+void* aceptar_cpu(void* socket_cpu);
 
 uint64_t obtener_timestamp_actual();
 void* ejecutar_entrada_salida(void* arg);

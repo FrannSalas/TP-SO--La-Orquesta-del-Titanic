@@ -51,11 +51,11 @@ int main(int argc, char* argv[]) {
             void* buffer = malloc(tamanio_bloque__); */
 
             t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
-            int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
+            int numero_del_bloque = (int*)list_get(paquetito_de_KM, 0);
 
             log_info(logger,"## Lectura del Bloque: %d \n",numero_del_bloque);
 
-            list_destroy(paquetito_de_KM);
+            list_destroy_and_destroy_elements(paquetito_de_KM, free);
             
             void* buffer = malloc(tamanio_bloque__);
 
@@ -81,7 +81,7 @@ int main(int argc, char* argv[]) {
 
             void*data = recibir_buffer(&data_size,conexion_kernel_memory); */
             t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
-            int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
+            int numero_del_bloque = (int*)list_get(paquetito_de_KM, 0);
 
             log_info(logger,"## Escritura del Bloque: %d \n",numero_del_bloque);
 
@@ -94,7 +94,7 @@ int main(int argc, char* argv[]) {
             enviar_paquete( p_, conexion_kernel_memory);
             
             eliminar_paquete( p_);
-            list_destroy(paquetito_de_KM);
+            list_destroy_and_destroy_elements(paquetito_de_KM, free);
             break;
         }
         default:
@@ -112,25 +112,40 @@ int main(int argc, char* argv[]) {
 
 int crear_dirs_recursivo(char* path){
 
-    char*dir_solo=dirname(path);
+    char* path_copia = strdup(path);
+    char*dir_solo=dirname(path_copia);
 
     struct stat st;
-
-    if (stat(dir_solo,&st)==-1)
-    {
-        if(crear_dirs_recursivo(dir_solo)==-1){
-            free(dir_solo);
-            return -1;
+    
+    if (stat(dir_solo, &st) == -1) {
+        // Caso base: si es "." o "/", paramos la recursión
+        if (strcmp(dir_solo, ".") != 0 && strcmp(dir_solo, "/") != 0) {
+            crear_dirs_recursivo(dir_solo); 
         }
-        if(mkdir(dir_solo,0755)==-1 &&errno!=EEXIST){
-            free(dir_solo);
+        
+        // Intentamos crear este nivel
+        if (mkdir(dir_solo, 0755) == -1 && errno != EEXIST) {
+            free(path_copia);
             return -1;
         }
     }
-    free(dir_solo);
+    /*
+    if (stat(dir_solo,&st)==-1)
+    {
+        if(crear_dirs_recursivo(dir_solo)==-1){
+            //free(dir_solo);
+            return -1;
+        }
+        if(mkdir(dir_solo,0755)==-1 &&errno!=EEXIST){
+            //free(dir_solo);
+            return -1;
+        }
+    }*/
+    //free(dir_solo);
+    free(path_copia);
     return 0;
 }
-
+/*
 int open_file(char* rt_completa,int tamanio){
 
     char*dir_solo=dirname(rt_completa);
@@ -146,6 +161,23 @@ int open_file(char* rt_completa,int tamanio){
 
     return file;
 
+}*/
+int open_file(char* rt_completa, int tamanio) {
+    // Creamos la estructura de directorios usando la función corregida
+    if (crear_dirs_recursivo(rt_completa) == -1) {
+        printf("Fallo al crear directorios para SWAP");
+        return -1;
+    }
+
+    // rt_completa está intacto porque la función recursiva usó copias.
+    // open() recibirá una ruta válida, no basura de memoria.
+    int file = open(rt_completa, O_RDWR | O_CREAT, 0666);
+    
+    if (file != -1) {
+        ftruncate(file, tamanio);
+    }
+    
+    return file;
 }
 
 

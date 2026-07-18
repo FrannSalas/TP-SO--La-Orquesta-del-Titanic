@@ -24,6 +24,7 @@
 typedef enum
 {	TIPO_IO,
 	MENSAJE,
+	CASO_DE_PRUEBA,
 	PAQUETE,
 	OK,
 	FIN_QUANTUM,

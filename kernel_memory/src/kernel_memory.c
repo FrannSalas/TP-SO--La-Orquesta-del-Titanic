@@ -95,7 +95,7 @@ void manejo_de_stick(){
         free(el_puerto_en_string);
         //TO DO LISTDESTYo
         printf("antes del sleep\n");
-        sleep(20);
+
         pthread_mutex_lock(&mutex_conexiones_cpu);
         printf("entrando al cpu mutex\n");
         if(list_size(conexiones_cpu) != 0){

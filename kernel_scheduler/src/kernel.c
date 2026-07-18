@@ -30,17 +30,21 @@ int main(int argc, char* argv[]) {
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
     conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
     log_info(logger_obligatorio,"## Conectado a Kernel Memory \n");
-
+    iniciar_planificacion();
    
+    iniciar_serv_io();
+
+    crear_proceso_init(argv[2],0);
+
     iniciar_serv_cpu();
  
-    iniciar_serv_io();
+    
  
     printf("despues de IO, antes de crear_proceso_init");
     
-    crear_proceso_init(argv[2],0);
+    
   
-    iniciar_planificacion();
+    
 
     sem_wait(&sem_termina_kernel);
     config_destroy(config);
@@ -103,73 +107,69 @@ void* aceptar_io(int socket_io){
 }
 
 void iniciar_serv_cpu(){
-    printf("intentnado conectar con las cpus");
+   
     int socket_cpu=iniciar_servidor(kernel_scheduler.puerto_cpu);
-
+    int socket_inter=iniciar_servidor(kernel_scheduler.puerto_inter);
+    odio_op* pcausa=malloc((sizeof(odio_op)));
+    pcausa->sokete_dis=socket_cpu;
+    pcausa->sokete_inter=socket_inter;
     pthread_t hilo_cpu_acepct;
-    pthread_create(&hilo_cpu_acepct,NULL,(void*) aceptar_cpu,(void*) socket_cpu);
+    pthread_create(&hilo_cpu_acepct,NULL,(void*) aceptar_cpu,(void*) pcausa);
     pthread_detach(&hilo_cpu_acepct);
 }
 
-void* aceptar_cpu(int sockete){
+void* aceptar_cpu(void* sockete){
+
+    odio_op* esta_locura=(odio_op*)sockete;
+
     while(1){
-        int conexion_cpu_n=esperar_cliente(sockete);
+        printf("se conecto dis");
+        int conexion_cpu_n=esperar_cliente(esta_locura->sokete_dis);
+        int conexion_cpu_inter=esperar_cliente(esta_locura->sokete_inter);
+
         int r = recibir_operacion(conexion_cpu_n);
         uint32_t id_cpu = recibir_entero(conexion_cpu_n);
-
         log_info(logger_obligatorio,"## CPU %d Conectada \n",id_cpu);
-       
 
         bool buscar_cpu_por_id(t_cpu_k* c){
             return c->id == id_cpu;
         }
          pthread_mutex_lock(&mutex_cpu);
         t_cpu_k* cpu_existente = list_find(lista_de_cpu, (void*)buscar_cpu_por_id);
+         pthread_mutex_unlock(&mutex_cpu);
 
-        if(cpu_existente == NULL){
-            //Asumimos DISPATCH
-
+        if(cpu_existente == NULL){ //Asumimos DISPATCH
             t_cpu_k* cpu_conectada = malloc(sizeof(t_cpu_k));
             cpu_conectada->conexion_ks = conexion_cpu_n;
-            cpu_conectada->conexion_interrupt = -1;
+            cpu_conectada->conexion_interrupt = conexion_cpu_inter;
             cpu_conectada->id = id_cpu;
             cpu_conectada->ocupada = false;
             cpu_conectada->pid_actual = -1;
             cpu_conectada->pendiente_compactacion=false;
-         
-
+          
+            pthread_mutex_lock(&mutex_cpu);
             list_add(lista_de_cpu, cpu_conectada);
             pthread_mutex_unlock(&mutex_cpu);
 
             log_info(logger, "## CPU %d - Conexion Dispatch recibida \n", id_cpu);
+
             pthread_t hilo_atiende_cpu_dispatch;
-            pthread_create(&hilo_atiende_cpu_dispatch,NULL,(void*)recibir_cpu_dispatch,(void*) cpu_existente);
+
+            printf("pre hilo\n");
+
+            pthread_create(&hilo_atiende_cpu_dispatch,NULL,(void*)recibir_cpu_dispatch,(void*) cpu_conectada);
+            printf("antes del detach\n");
+
             pthread_detach(&hilo_atiende_cpu_dispatch);
         }
-        else{
-            //Asumimos el INTERRUPT
-
-            cpu_existente->conexion_interrupt = conexion_cpu_n;
-            pthread_mutex_unlock(&mutex_cpu);
-
-            log_info(logger_obligatorio,"## CPU %d conectada \n",id_cpu);
-
-            //Avisar al planificador que hay una CPU lista
-           // sem_post(&sem_cpu_libre);
-
-
-        }
-
-        
-
     }
-
+    return NULL;
 }
 
 //====================Atender CPU=====
 
 void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
-    
+    printf("PEDAZO DE PUTITO ");
     t_cpu_k* cpu=(t_cpu_k*) arg;
     int conexion=cpu->conexion_ks;
     bool cpu_encontrada = false;
@@ -986,7 +986,7 @@ t_kernel iniciar_kernel(){
     k.log_level=config_get_string_value(config,"LOG_LEVEL");
     k.algoritmo_planificador=config_get_string_value(config,"PLANIFICATION_ALGORITHM");
     k.ip_cpu=config_get_string_value(config,"IP_CPU");
-   
+    k.puerto_inter=config_get_string_value(config,"PUERTO_ESCUCHA_INTERRUPT");
     //Ints
     k.puerto_cpu=config_get_string_value(config,"PUERTO_CPU");
     k.puerto_memoria=config_get_string_value(config,"PUERTO_KERNEL_MEMORIA");
@@ -1502,8 +1502,7 @@ void *exect_process(){
              continue;
              
          }
-         
-
+         printf("estoy por ensima de proceos_exct");
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
          if(proceso_exect!=NULL){
            ejecutar_proceso(proceso_exect);
@@ -1559,11 +1558,14 @@ t_pcb* buscar_primero_ready(){
 
 t_pcb* buscar_segunCMN_ready(){
     t_pcb* process=NULL;
+    printf("%d",niveles_cola);
+
     for(int i=0; i<niveles_cola;i++){
         t_cmn_k* cola_actual=colas_cmn[i];
         pthread_mutex_lock(&cola_actual->mutex_cola);
 
         if(list_size(cola_actual->cola_procesos)>0){
+            printf("%d",list_size(cola_actual->cola_procesos));
             if(strcmp(cola_actual->algorit,"FIFO")==0){
                 process=list_remove(cola_actual->cola_procesos,0);
                 pthread_mutex_unlock(&cola_actual->mutex_cola);

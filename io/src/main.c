@@ -4,15 +4,19 @@
 
 t_io io;
 int main(int argc, char* argv[]) {
+    printf("%s ",argv[1]);
     saludar("io");
+
     logger= iniciar_logger(IO);
+    printf("precofing"); 
     config= iniciar_config(argv[1]);
+    printf("pre IO");
     io= iniciar_io(argv[2]);
 
-
+    printf("Pre Handshake");
     int conexion_kernel_sche= realizar_handshake(io.ip_kernel_sche,io.puerto_kernel_sche,"IO","Kernel Planif");
     
-    if(conexion_kernel_sche<0){
+    if(conexion_kernel_sche <= 0){
         log_error(logger,"No se puede conectar a Kernel Scheduler \n");
         close(conexion_kernel_sche);
         exit(1);

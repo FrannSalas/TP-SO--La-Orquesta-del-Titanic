@@ -59,8 +59,8 @@ int main(int argc, char* argv[]) {
    
     pthread_t  atiende_memoria_stk, hilo_servidor_cpu;
    
-    pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(uintptr_t)socket_servidor_cpu);
-    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(uintptr_t) conexion_memoria_main);
+    pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(intptr_t)socket_servidor_cpu);
+    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(intptr_t)conexion_memoria_main);
     pthread_join(&hilo_servidor_cpu, NULL);
     
     //pthread_detach(&hilo_servidor_cpu);
@@ -85,19 +85,21 @@ int main(int argc, char* argv[]) {
 }
 
 void* esperar_conexiones_cpu(void* arg_socket_servidor) {
-    int socket_servidor = (int)(uintptr_t)arg_socket_servidor;
+    int socket_servidor = arg_socket_servidor;
     
     printf("Esperando conexiones de CPU en el puerto <%s>\n", memory_stk.puerto_cpu);
     while (1) {
+        printf("En espera de CPU\n");
         int socket_cliente = esperar_cliente(socket_servidor);
+        printf("socket cliente: %d\n", socket_cliente);
         if (socket_cliente != -1) {
             log_info(logger, "## CPU %d Conectada \n", socket_cliente);
             pthread_t hilo_cpu;
-            pthread_create(&hilo_cpu, NULL, (void*) recibir_instrucciones_de_cpu, (void*)(uintptr_t) socket_cliente);
-            pthread_join(&hilo_cpu,NULL);
+            pthread_create(&hilo_cpu, NULL, (void*) recibir_instrucciones_de_cpu, (void*)(intptr_t)socket_cliente);
+            pthread_join(&hilo_cpu, NULL);
         }
     }
-   // return NULL;
+    return NULL;
 }
 
 void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro

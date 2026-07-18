@@ -42,11 +42,16 @@ int main(int argc, char* argv[]) {
     config=iniciar_config(argv[1]);
     cpu=iniciar_cpu(argv[2]);
     
-    int conexion_kernel_scheduler=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_dispatch,"CPU","Kenrel_planif");
+    int conexion_kernel_scheduler_dispatch=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_dispatch,"CPU","Kenrel_planif");
     t_paquete* paquete_inicial_KS = crear_paquete_op(MENSAJE);
     agregar_entero_a_paquete(paquete_inicial_KS, cpu.identificador); // CPU envia cpu.identificador a KS
-    enviar_paquete(paquete_inicial_KS, conexion_kernel_scheduler);
+    enviar_paquete(paquete_inicial_KS, conexion_kernel_scheduler_dispatch);
     eliminar_paquete(paquete_inicial_KS);
+
+    int conexion_kernel_scheduler_interrupt=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_interrupt,"CPU","Kenrel_interr");
+    t_paquete* paquete_inicial_KS_2 = crear_paquete_op(MENSAJE);
+    enviar_paquete(paquete_inicial_KS_2, conexion_kernel_scheduler_interrupt);
+    eliminar_paquete(paquete_inicial_KS_2);
 
     conexion_kernel_memory=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU","Kenrel_Memory");
     t_paquete* paquete_inicial_KM = crear_paquete_op(MENSAJE);
@@ -63,36 +68,44 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Mori dsp de crear el diccionario de sticks \n");
     //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
     
-    int server_dispatch = iniciar_servidor(cpu.puerto_escucha_dispatch);
-    log_info(logger, "INICIO SERVIDOR DISPATCH \n");
-     log_info(logger, "SUIIII \n");
-    int server_interrupt = iniciar_servidor(cpu.puerto_escucha_interrupt);
-    log_info(logger, "INICIO SERVIDOR INTERRUPT \n");
-    log_info(logger, "kekito \n");
-    socket_kernel_dispatch = esperar_cliente(server_dispatch); // ESPERAMOS CONEXIONES
-    log_info(logger, "espero cliente dispatch \n");
-    socket_kernel_interrupt = esperar_cliente(server_interrupt);
-    log_info(logger, "espero cliente interrupt \n");
+    // int server_dispatch = iniciar_servidor(cpu.puerto_escucha_dispatch);
+    //log_info(logger, "INICIO SERVIDOR DISPATCH \n");
+    //log_info(logger, "SUIIII \n");
+    //int server_interrupt = iniciar_servidor(cpu.puerto_escucha_interrupt);
+    // log_info(logger, "INICIO SERVIDOR INTERRUPT \n");
+    // log_info(logger, "kekito \n");
+    // socket_kernel_dispatch = esperar_cliente(server_dispatch); // ESPERAMOS CONEXIONES
+    // log_info(logger, "espero cliente dispatch \n");
+    // socket_kernel_interrupt = esperar_cliente(server_interrupt);
+    // log_info(logger, "espero cliente interrupt \n");
 
     pthread_t thread_dispatch, thread_interrupt, thread_kernel_memory;
 
     log_info(logger, "hilos declarados \n");
 
-    pthread_create(&thread_dispatch, NULL, recibir_kernel_dispatch, (void*)(intptr_t)socket_kernel_dispatch);
-    pthread_detach(thread_dispatch);
-    log_info(logger, "hilo dispatch listo \n");
-
-    pthread_create(&thread_interrupt, NULL, recibir_kernel_interrupt, (void*)(intptr_t)socket_kernel_interrupt);
-    pthread_join(thread_interrupt, NULL);
-    log_info(logger, "hilo interrupt listo \n");
+    //pthread_create(&thread_dispatch, NULL, recibir_kernel_dispatch, (void*)(intptr_t)socket_kernel_dispatch);
+    pthread_create(&thread_dispatch, NULL, recibir_kernel_dispatch, (void*)(intptr_t)conexion_kernel_scheduler_dispatch);
+    printf ("hilo dispatch listo \n");
+    
+    //pthread_create(&thread_interrupt, NULL, recibir_kernel_interrupt, (void*)(intptr_t)socket_kernel_interrupt);
+    pthread_create(&thread_interrupt, NULL, recibir_kernel_interrupt, (void*)(intptr_t)conexion_kernel_scheduler_interrupt);
+    printf ("hilo interrupt listo \n");
 
     pthread_create(&thread_kernel_memory, NULL, escuchar_cambios_KM, (void*)(intptr_t)conexion_kernel_memory); // Para atender aviso NUEVO_STICK
-    pthread_join(thread_kernel_memory, NULL);
-    log_info(logger, "hilo km listo \n");
+    printf ("hilo km listo \n");
 
-    close(socket_kernel_dispatch);
-    close(socket_kernel_interrupt);
+    pthread_join(thread_dispatch, NULL);
+    pthread_join(thread_interrupt, NULL);
+    pthread_join(thread_kernel_memory, NULL);
+
+    close(conexion_kernel_scheduler_dispatch);
+    close(conexion_kernel_scheduler_interrupt);
+    close(conexion_kernel_memory);
+
     dictionary_destroy_and_destroy_elements(conexiones_mem_sticks, (void*)close);
+
+    printf ("Cerre todo y soy libre al fin \n");
+
     return 0;
 }
 
@@ -138,6 +151,8 @@ void registrar_nuevo_stick_en_cpu (int conexion_kernel_memory) {
     int puerto_stick_id = recibir_entero (conexion_kernel_memory);
     list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
     log_info(logger, "## Actualización: Nuevo stick registrado en Puerto %d \n", puerto_stick_id);
+    int nuevo_socket = realizar_handshake(cpu.ip_mem_stk, puerto_stick_id, "CPU", "Memory_STK");
+    printf("handshake con nuevo stick realizado, socket: %d \n", nuevo_socket);
 }
 
 void* escuchar_cambios_KM(void* conexion_a_kernel) {
@@ -180,15 +195,24 @@ int obtener_socket_mem_stick(int puerto_id){
 }
 
 void* recibir_kernel_dispatch(void* args) {
+    printf("dentro de recibir kernel dispatch y antes del socket\n");
     int SOCKET_CLIENTE_KERNEL_DISPATCH = (int)(intptr_t)args;
+
+    printf("LLego a recibir kernel dispatch y espero a kernel\n");
+
     int noFinalizar = 0;
-
+    printf("antes del while de recibir kernel dispatch\n");
     while(noFinalizar != -1){
+        printf("dentro del while de recibir kernel dispatch\n");
         int codigo_operacion = recibir_operacion(SOCKET_CLIENTE_KERNEL_DISPATCH);
-
+        printf("codigo de operacion recibido: %d \n", codigo_operacion);
         switch(codigo_operacion){
             case MENSAJE:
                 recibir_mensaje(SOCKET_CLIENTE_KERNEL_DISPATCH);
+                break;
+
+            case CASO_DE_PRUEBA:
+                log_info(logger, "----HOLA PUTOOOOOOO \n");
                 break;
 
             case EXEC:
@@ -241,6 +265,10 @@ void* recibir_kernel_interrupt(void* args) {
         switch(codigo_operacion){
             case MENSAJE:
                 recibir_mensaje(SOCKET_CLIENTE_KERNEL_INTERRUPT);
+                break;
+
+            case CASO_DE_PRUEBA:
+                log_info(logger, "----HOLA PUTO \n");
                 break;
 
             case FIN_QUANTUM:
