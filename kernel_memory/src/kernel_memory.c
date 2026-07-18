@@ -70,14 +70,18 @@ void manejo_de_stick(){
         printf("\n Puerto escucha <%s>\n", kernel_memory.puerto_memoria_sticky);
         int cliente_vivo = esperar_cliente(socket_de_control);
         printf("conexion de control hecha");
-        
+        int r = recibir_operacion(socket_datos);
+        printf("operacion recibida: %d\n", r);  
+        //t_list* paquete_de_stick = recibir_paquete(socket_datos);
         t_list* data_de_stick = recibir_2enteros(socket_datos);
         int tamanio_memory_stick;
         tamanio_memory_stick = list_get(data_de_stick, 0);
         //tamanio_memory_stick = recibir_tamanio_stk(socket_datos);
         printf("\n ## Memory Stick de <%d> bytes Conectada\n",tamanio_memory_stick);
         //int puerto_escucha_cpu = recibir_tamanio_stk(socket_datos);
-        int puerto_escucha_cpu = list_get(data_de_stick, 1);
+        int puerto_escucha_cpu;
+        printf("antes de recibir puerto escucha de CPU\n");
+        puerto_escucha_cpu = list_get(data_de_stick, 1);
         printf("puerto eschucha de CPU: %d", puerto_escucha_cpu);
 
         

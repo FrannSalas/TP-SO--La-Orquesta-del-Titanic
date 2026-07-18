@@ -37,9 +37,11 @@ int main(int argc, char* argv[]) {
 
     t_paquete* keke=crear_paquete_op(OK);
     int kekito=atoi(tamanio_stk);
+  
     agregar_entero_a_paquete(keke,kekito);
-    kekito=atoi(memory_stk.puerto_cpu);
-    agregar_entero_a_paquete(keke,kekito);
+    int kekito_=atoi(memory_stk.puerto_cpu);
+   
+    agregar_entero_a_paquete(keke,kekito_);
     enviar_paquete(keke,conexion_memoria_main);
     eliminar_paquete(keke);
     printf("enviando tamanio del stick\n");
