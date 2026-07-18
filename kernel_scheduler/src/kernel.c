@@ -1314,7 +1314,7 @@ void* operaciones_de_memoria(){
     while(1){
 
         int r = recibir_operacion(conexion_memoria);
-        if(r==BSC){
+        if(r==MEMORIA_CORRUPTA){
             //PASAR TODOS LOS READY,EXECT;BLOCK;SUSPBLOC;SUSPREADY => COLA DE EXIT
             
             log_error(logger, "Blue Screen of Death - Finalizando todos los procesos");
