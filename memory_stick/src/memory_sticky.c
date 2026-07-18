@@ -36,20 +36,22 @@ int main(int argc, char* argv[]) {
     log_info(logger, "## Conectado a Kernel Memory");
 
     enviar_entero(atoi(tamanio_stk), conexion_memoria_main);
-
+    printf("enviando tamanio del stick\n");
+    enviar_entero(atoi(memory_stk.puerto_cpu), conexion_memoria_main);
+    printf("enviando puerto escucha de cpu\n");
     //identificador = recibir_entero(conexion_memoria_main);
     recv(conexion_memoria_main, &identificador, sizeof(int), MSG_WAITALL);
     printf("El identificador es: <%d>\n", identificador);
 
     int socket_servidor_cpu = iniciar_servidor(memory_stk.puerto_cpu);
 
-    pthread_t atiende_cpu_stk, atiende_memoria_stk;
+    pthread_t atiende_cpu_stk, atiende_memoria_stk, hilo_servidor_cpu;
 
     pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(uintptr_t)socket_servidor_cpu);
     pthread_detach(hilo_servidor_cpu);
 
     // pthread_create(&atiende_cpu_stk, NULL, (void*) recibir_instrucciones_de_cpu, (void*) socket_cpu);
-    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*) conexion_memoria_main);
+    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(uintptr_t) conexion_memoria_main);
     // pthread_detach(atiende_cpu_stk);
     //int basura;
     //recv(control_de_vivo, &basura, sizeof(int), MSG_WAITALL);
@@ -76,7 +78,7 @@ void* esperar_conexiones_cpu(void* arg_socket_servidor) {
     return NULL;
 }
 
-int recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
+void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
     
     t_list* lista;
     while (1) {
@@ -134,7 +136,7 @@ int recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
 	}
 }
 
-int recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
+void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
     t_list* lista;
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
@@ -196,6 +198,7 @@ void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
 
     pthread_mutex_lock(&mutex_memoria);
     memcpy(buffer_de_la_memoria + posicion, dato, tamanio_del_dato);
+    usleep(atoi(memory_stk.memory_delay));
     pthread_mutex_unlock(&mutex_memoria);
     
     log_info(logger,"##Escritura de <%d> bytes\n", tamanio_del_dato);
@@ -208,6 +211,7 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
 
     pthread_mutex_lock(&mutex_memoria);
     memcpy(dato, buffer_de_la_memoria + posicion, tamanio_de_lectura);
+    usleep(atoi(memory_stk.memory_delay));
     pthread_mutex_unlock(&mutex_memoria);
 
     log_info(logger, "## Lectura de <%d> bytes\n", tamanio_de_lectura);

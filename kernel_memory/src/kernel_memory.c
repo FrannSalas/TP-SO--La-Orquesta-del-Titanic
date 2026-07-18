@@ -45,27 +45,34 @@ t_kernel_memory kernel_memory;
 int memoria_Total = 0;
 t_list* estructura_de_tamanios; 
 t_list* lista_de_procesos;
-t_list* conexiones_cpu; //To do: hacer las conexiones con cpus
+t_list* conexiones_cpu; //To do: hacer las conexiones con cpus (HECHO)
+pthread_mutex_t mutex_conexiones_cpu = PTHREAD_MUTEX_INITIALIZER;
 int tamanio_bloque;//están inicializados porque sino, rompe por C
 int tamanio_del_file;
 int cantidad_de_bloques;
 estructura_bloques* array_de_bloques;
 int swapito;
 int conexion_KS;
- int cliente_swap;
+int cliente_swap;
+int contador_sticks;
+t_list* lista_instrucciones_pid;
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
     logger=iniciar_logger(KERNEL_MEMORY);
     config=iniciar_config(argv[1]);
-
+    printf("rompe aca 1\n");
     kernel_memory = iniciar_kernel_memory();
+    printf("rompe aca 2\n");
     lista_instruciones_pid=NULL;
+    printf("rompe aca 3\n");
     sticks = list_create();
+    printf("rompe aca 4\n");
     estructura_de_tamanios = list_create();
     lista_de_procesos = list_create();
     conexiones_cpu=list_create();
-
+    contador_sticks = 0;
+    printf("rompe aca 5\n");
     pthread_mutex_init(&mutex_estructuras_memoria, NULL);
     
 
@@ -76,7 +83,7 @@ int main(int argc, char* argv[]) {
     // int conexion_memory_sticky = realizar_handshake(kernel_memory.ip_memory_stick,kernel_memory.puerto_swap,"KERNEL_MEMORY","MEMORY_STICK");
 
     // int conexion_scheduler = realizar_handshake(kernel_memory.ip_scheduler, kernel_memory.puerto_scheduler, "Kernel_MEMORIA", "KERNEL_SCHEDULER");
-
+    printf("rompe aca 6\n");
     pthread_t atiende_cpu, atiende_memory_stk, atiende_scheduler, atiende_swap;
 
     // pthread_create(&atiende_cpu, NULL, (void*) recibir_instrucciones_del_cpu, (void*) conexion_cpu);
@@ -103,6 +110,7 @@ int main(int argc, char* argv[]) {
     // pthread_detach(atiende_memory_stk);
     // pthread_detach(atiende_scheduler);
     pthread_mutex_destroy(&mutex_estructuras_memoria);
+    pthread_mutex_destroy(&mutex_conexiones_cpu);
     return 0;
 }
 //Plantear posible tabla/lista auxiliar para poner ahi los procesos que vuelvan del swap en caso de que no haya espacio en los memory sticks
@@ -119,29 +127,54 @@ void manejo_de_stick(){
         printf("\n Puerto escucha <%s>\n", kernel_memory.puerto_memoria_sticky);
         int cliente_vivo = esperar_cliente(socket_de_control);
         printf("conexion de control hecha");
-
-
+        //esto es de prueba, se tiene que borrar luego
+        /*t_cpu_km* cpu_de_prueba = malloc(sizeof(t_cpu_km));
+        cpu_de_prueba->conexion_cpu = 1;
+        cpu_de_prueba->identificador_cpu = 500;
+        list_add(conexiones_cpu, cpu_de_prueba);*/
+        //hasta acá es la prueba
         int tamanio_memory_stick;
         tamanio_memory_stick = recibir_tamanio_stk(socket_datos);
         printf("\n El tamanio del memory stick es: <%d>\n",tamanio_memory_stick);
+        int puerto_escucha_cpu = recibir_entero_crudo(socket_datos);
+        printf("puerto eschucha: %d", puerto_escucha_cpu);
+
+        
+        pthread_mutex_lock(&mutex_conexiones_cpu);
+        if(list_size(conexiones_cpu) != 0){
+            
+            t_list_iterator* iterador_de_cpus = list_iterator_create(conexiones_cpu);
+            
+            while(list_iterator_has_next(iterador_de_cpus)){
+                t_cpu_km* la_cpu = list_iterator_next(iterador_de_cpus);
+                t_paquete* informar_nuevo_stick = crear_paquete_op(NUEVO_STICK);
+                agregar_entero_a_paquete(informar_nuevo_stick, puerto_escucha_cpu);
+                enviar_paquete(informar_nuevo_stick, la_cpu->conexion_cpu);
+                eliminar_paquete(informar_nuevo_stick);
+            }
+            list_iterator_destroy(iterador_de_cpus);
+            pthread_mutex_unlock(&mutex_conexiones_cpu);
+        }
         pthread_mutex_lock(&mutex_estructuras_memoria);
         memoria_Total += tamanio_memory_stick;
         printf("tamanio total antes de agregar el stick: %d\n", memoria_Total);
         stk_estructura* sticky = malloc(sizeof(stk_estructura));
+        sticky->id = puerto_escucha_cpu;
         sticky->socket_vivo = cliente_vivo;
         sticky->socket = socket_datos;
         sticky->tama_stk = tamanio_memory_stick;
         list_add(sticks, sticky);
+        contador_sticks++;
         printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
         
         agregar_espacio_libre(tamanio_memory_stick);
         // estructura_de_tamanios a agregar los tamaños disponibles y mantener ese espacio de los que ya existen (ya hecho, queda verificar)
-        send(socket_datos, &sticky->socket, sizeof(int), 0);
+        send(socket_datos, &sticky->id, sizeof(int), 0);
         pthread_mutex_unlock(&mutex_estructuras_memoria);
         //enviar_entero(sticky->socket, cliente_stk); //envio el socket para identificar cada stick
         
 
-        log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", sticky->socket, tamanio_memory_stick);
+        log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", sticky->id, tamanio_memory_stick);
         
         
         pthread_t hilo_vigilante;
@@ -155,7 +188,7 @@ void manejo_de_stick(){
  
         //enviar_entero(sticky->socket, socket_datos); //envio el socket para identificar cada stick
 
-        log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", socket_datos, tamanio_memory_stick);
+        log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", sticky->id, tamanio_memory_stick);
         
         /* printf("creando proceso\n");
         sleep(3);
@@ -282,17 +315,14 @@ void recibir_KS(){
                     eliminar_paquete(d);
                         break;
             case ESCRITURA_DE_DATOS:
-                    t_list* caracter_pid =recibir_string_entero(cliente_KS);
-                    char* caracter=list_get(caracter_pid,0);
-                    int pid_proceso=list_get(caracter_pid,1);
-                    estructura_del_proceso* e=buscar_proceso(pid_proceso);
+                    t_list* elementos_a_escribir = recibir_string_entero(cliente_KS);
+                    int pid_escritura_datos =list_get(elementos_a_escribir,0);
+                    int dir_fisic = list_get(elementos_a_escribir,1);
+                    int tam = list_get(elementos_a_escribir, 2);
+                    void* contenido = list_get(elementos_a_escribir, 3);
 
-                    
-
-                    //TO DO 
-                    
-                    //escritura_datos(dr,tamanio,);
-                    list_destroy_and_destroy_elements(caracter_pid,free);
+                    escritura_datos(dir_fisic, tam, contenido);
+                    list_destroy_and_destroy_elements(elementos_a_escribir,free);
                     t_paquete* f = crear_paquete_op(OK);
                     enviar_paquete(f,cliente_KS);
                     eliminar_paquete(f);
@@ -397,11 +427,11 @@ void* monitorear_stick_conectado(void* arg) {
     
     if (status <= 0) {
         log_error(logger, "El Memory Stick en socket <%d> se desconectó!", el_stick->socket);
-        /*
+        
         t_paquete* paquete_corrupcion = crear_paquete_op(MEMORIA_CORRUPTA); 
         enviar_paquete(paquete_corrupcion, conexion_KS); 
         eliminar_paquete(paquete_corrupcion);
-        */
+        
         close(el_stick->socket);
     }
     
@@ -426,9 +456,9 @@ void manejo_de_cpu(){
       t_cpu_km* cpu_n=malloc(sizeof(t_cpu_km));
       cpu_n->conexion_cpu=conexion_cpu_n;
       cpu_n->identificador_cpu=id_cpu;
-     
+      pthread_mutex_lock(&mutex_conexiones_cpu);
       list_add(conexiones_cpu,cpu_n);
-
+      pthread_mutex_unlock(&mutex_conexiones_cpu);
       log_info(logger,"## CPU %d conectada ",id_cpu);
  
       pthread_t atender_peticiones_cpu;
@@ -564,25 +594,44 @@ void recibir_peticiones_de_cpu(void* arg){
         // case DIRECCION_FISICA_TRADUCCIDA:
         //         int cpu_dir_fisica=recibir_entero(conexion);
  
-        //     break;
+        //     break;*/
         case CONSULTAR_SEGMENTO:
                 t_list* paquetito = recibir_paquete(conexion);
                 int pid_en_ejecucion = list_get(paquetito,0);
                 int numero_de_segmento = list_get(paquetito,1);
-                int identificador_stick = id_del_stick(pid_en_ejecucion, numero_de_segmento);
-                estructura_del_proceso* process = buscar_proceso(pid_del_proceso);
+                estructura_del_proceso* process = buscar_proceso(pid_en_ejecucion);
                 estructura_del_segmento* el_seg = buscar_segmento(numero_de_segmento, process);
+                stk_estructura* el_stick = stick_buscado(pid_en_ejecucion);
+                int pos_ini_stick = posicion_inicial_del_stick(el_seg);
                 int direccion_base = el_seg->base_direccion;
                 int tamanio_del_seg = el_seg->tamanio_segmento;
                 t_paquete* paquete_con_identificador = crear_paquete_op(RESPUESTA_SEGMENTO);
-                agregar_entero_a_paquete(paquete_con_identificador, identificador_stick);
+                agregar_entero_a_paquete(paquete_con_identificador, &el_stick->id);
                 agregar_entero_a_paquete(paquete_con_identificador, direccion_base);
                 agregar_entero_a_paquete(paquete_con_identificador, tamanio_del_seg);
+                agregar_entero_a_paquete(paquete_con_identificador, pos_ini_stick);
+                agregar_entero_a_paquete(paquete_con_identificador, &el_stick->tama_stk);
                 enviar_paquete(paquete_con_identificador, conexion);
                 eliminar_paquete(paquete_con_identificador);
         //     t_list* pid_num_segmento=recibir_2enteros(conexion);
                 
              break;
+
+        case PEDIR_TABLA_STICKS:
+                log_info(logger, "CPU solicitó el stick.");
+                t_list_iterator* iterador_de_sticks = list_iterator_create(sticks);
+                t_paquete* paquete_de_sticks = crear_paquete_op(ENVIAR_TABLA_STICKS);
+                agregar_entero_a_paquete(paquete_de_sticks, contador_sticks);
+                while(list_iterator_has_next(iterador_de_sticks)){
+                    stk_estructura* el_sticky = list_iterator_next(iterador_de_sticks);
+                    agregar_entero_a_paquete(paquete_de_sticks, el_sticky->id);
+                }
+                list_iterator_destroy(iterador_de_sticks);
+                enviar_paquete(paquete_de_sticks, conexion);
+                eliminar_paquete(paquete_de_sticks);
+                log_info(logger, "paquete con todos los sticks enviados");
+                
+                break;
         
 
         default:
@@ -593,31 +642,40 @@ void recibir_peticiones_de_cpu(void* arg){
     
 }
 
-int id_del_stick(int id_proceso, int numero_segmento){
-    estructura_del_proceso* el_proceso = buscar_proceso(id_proceso);
-    estructura_del_segmento* el_segmento = buscar_segmento(numero_segmento, el_proceso);
+stk_estructura* stick_buscado(int id_buscado) {
     
+    // Función anidada (closure) para evaluar cada elemento de la t_list
+    bool el_stick_buscado(void* elemento_lista) {
+        stk_estructura* stick = (stk_estructura*) elemento_lista;
+        return stick->id == id_buscado;
+    };
+
+    stk_estructura* stick_encontrado = list_find(sticks, el_stick_buscado);
+    
+    return stick_encontrado;
+}
+
+int posicion_inicial_del_stick(estructura_del_segmento* el_segmento){
+
     int direccion_base = el_segmento->base_direccion;
     int suma_sticks = 0;
 
     t_list_iterator* iterador = list_iterator_create(sticks);
-    
+    stk_estructura* el_stick;
     while(list_iterator_has_next(iterador)){
-        stk_estructura* el_stick = list_iterator_next(iterador);
+        el_stick = list_iterator_next(iterador);
         suma_sticks += el_stick->tama_stk;
 
-        // Si la memoria acumulada hasta este stick supera la dirección base,
-        // el inicio del segmento recae físicamente aquí.
         if(suma_sticks > direccion_base){
-            int socket_id = el_stick->socket;
+            suma_sticks -= el_stick->tama_stk;
             list_iterator_destroy(iterador);
-            return socket_id;
+            return suma_sticks;
         }
     }
     
     list_iterator_destroy(iterador);
-}
 
+}
 //Cada memory stick se va apilando 
 
 
@@ -1883,6 +1941,7 @@ t_kernel_memory  iniciar_kernel_memory(){
     k.intruccion_delay=atoi(config_get_string_value(config,"INSTRUCTION_DELAY"));
     k.puerto_cpu=config_get_string_value(config,"PUERTO_CPU");
     k.ip_cpu=config_get_string_value(config,"IP_CPU");
+    k.puerto_scheduler=config_get_string_value(config, "PUERTO_SCHEDULER");
 
     return k;
  }

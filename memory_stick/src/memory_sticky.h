@@ -22,8 +22,8 @@ t_memory_stc iniciar_memory_stc();
 int recibir_sticky(int conexion);
 void escribir_datos(int posicion, int tamanio_del_dato, void* dato);
 void* leer_dato(int posicion, int tamanio_de_lectura);
-int recibir_instrucciones_de_cpu(void* arg_conexion);
-int recibir_instrucciones_de_kernel_memory(void* arg_conexion);
+void recibir_instrucciones_de_cpu(int arg_conexion);
+void recibir_instrucciones_de_kernel_memory(int arg_conexion);
 void* esperar_conexiones_cpu(void* arg_socket_servidor);
 
 #endif

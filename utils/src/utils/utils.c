@@ -252,6 +252,18 @@ int recibir_tamanio_stk(int socket)
     return *size;
 }
 
+int recibir_entero_crudo(int socket) {
+    int valor_recibido;
+    int bytes = recv(socket, &valor_recibido, sizeof(int), MSG_WAITALL);
+    
+    if(bytes <= 0) {
+        // Si retorna 0 o menos, el cliente se desconectó o hubo error
+        return -1; 
+    }
+    
+    return valor_recibido;
+}
+
 t_list *recibir_string_2enteros(int socket)
 {
 
