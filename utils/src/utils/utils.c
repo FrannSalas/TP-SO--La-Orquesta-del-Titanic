@@ -269,13 +269,9 @@ int recibir_tamanio_stk(int socket)
 
 int recibir_entero_crudo(int socket) {
     int valor_recibido;
+	//int t=recibir_operacion(socket);
     int bytes = recv(socket, &valor_recibido, sizeof(int), MSG_WAITALL);
-    
-    if(bytes <= 0) {
-        // Si retorna 0 o menos, el cliente se desconectó o hubo error
-        return -1; 
-    }
-    
+    if (bytes <= 0) return -1;
     return valor_recibido;
 }
 

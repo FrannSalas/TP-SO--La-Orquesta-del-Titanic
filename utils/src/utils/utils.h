@@ -135,7 +135,7 @@ t_config* iniciar_config(char* path);
 void iterator(char* value);
 void crear_buffer(t_paquete* paquete);
 void* recibir_buffer(int*, int);
-
+int recibir_entero_crudo(int socket);
 t_list* recibir_paquete(int socket_cliente);
 int recibir_entero(int socket);
 t_list *recibir_string_2enteros(int socket);

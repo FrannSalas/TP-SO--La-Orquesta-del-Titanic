@@ -35,12 +35,28 @@ int main(int argc, char* argv[]) {
     
     log_info(logger, "## Conectado a Kernel Memory \n");
 
-    enviar_entero(atoi(tamanio_stk), conexion_memoria_main);
+    t_paquete* keke=crear_paquete_op(OK);
+    int kekito=atoi(tamanio_stk);
+    agregar_entero_a_paquete(keke,kekito);
+    kekito=atoi(memory_stk.puerto_cpu);
+    agregar_entero_a_paquete(keke,kekito);
+    enviar_paquete(keke,conexion_memoria_main);
+    eliminar_paquete(keke);
     printf("enviando tamanio del stick\n");
-    enviar_entero(atoi(memory_stk.puerto_cpu), conexion_memoria_main);
+   
     printf("enviando puerto escucha de cpu\n");
     //identificador = recibir_entero(conexion_memoria_main);
-    recv(conexion_memoria_main, &identificador, sizeof(int), MSG_WAITALL);
+    int r=recibir_operacion(conexion_memoria_main);
+    printf("El OP <%d>\n", r);
+    if(r==OK){
+        int identificador=recibir_entero(conexion_memoria_main);
+        printf("El identificador es: <%d>\n", identificador);
+
+    }
+    else{
+        printf("El identificador es: <%d> TODO MAL TE VOY A  MNATER\n", identificador);
+    }
+    
     printf("El identificador es: <%d>\n", identificador);
 
     int socket_servidor_cpu = iniciar_servidor(memory_stk.puerto_cpu);
@@ -48,11 +64,11 @@ int main(int argc, char* argv[]) {
     pthread_t  atiende_memoria_stk, hilo_servidor_cpu;
    
     pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(uintptr_t) conexion_memoria_main);
-    pthread_detach(atiende_memoria_stk);
+    pthread_join(&atiende_memoria_stk,NULL);
     printf("post crear hilo memoria\n");
     //Por que hay un join yluego un detach? 
     pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(uintptr_t)socket_servidor_cpu);
-    pthread_detach(hilo_servidor_cpu);
+    pthread_detach(&hilo_servidor_cpu);
 
     // pthread_create(&atiende_cpu_stk, NULL, (void*) recibir_instrucciones_de_cpu, (void*) socket_cpu);
     
@@ -106,8 +122,9 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
 
                 escribir_datos(posicion, tamanio, dato);
                 printf(tamanio_stk);
-                
+                list_remove(lista, 2);
                 list_destroy_and_destroy_elements(lista, free);
+                free(dato);
                 break;
 
             case LECTURA_DE_DATOS:
@@ -131,7 +148,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
 
             case -1:
                 log_error(logger, "el cliente se desconecto. Terminando servidor\n");
-                return EXIT_FAILURE;
+                return ;
 
             default:
                 log_warning(logger,"Operacion desconocida. No quieras meter la pata\n");
@@ -143,14 +160,19 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
 
 void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
     printf("recibir instrucciones de kernel memory\n");
-    printf("KEKE km instruccion");
+    int codigo_operacion =0;
     t_list* lista;
-    
+    int n=0;
     while (1) {
-		int codigo_operacion = recibir_operacion(conexion);
+         printf("MUERO 1iteracion : %d \n",n);
+         n++;
+	    codigo_operacion = recibir_operacion(conexion);
         int posicion;
         int tamanio;
 		switch (codigo_operacion) {
+            case OK:
+                break;
+
             case MENSAJE:
                 recibir_mensaje(conexion);
                 break;
@@ -166,8 +188,11 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
 
                 escribir_datos(posicion, tamanio, dato);
                 printf(tamanio_stk);
-                
+
+                list_remove(lista, 2);
+
                 list_destroy_and_destroy_elements(lista, free);
+                free(dato);
                 break;
 
             case LECTURA_DE_DATOS:
@@ -191,7 +216,7 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
 
             case -1:
                 log_error(logger, "el cliente se desconecto. Terminando servidor\n");
-                return EXIT_FAILURE;
+                return ;
 
             default:
                 log_warning(logger,"Operacion desconocida. No quieras meter la pata\n");

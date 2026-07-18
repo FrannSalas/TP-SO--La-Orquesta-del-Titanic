@@ -1,4 +1,4 @@
-#include <utils/hello.h>
+#include <utils/utils.h>
 #include <kernel_memory.h>
 
 t_config* config;
@@ -70,12 +70,15 @@ void manejo_de_stick(){
         printf("\n Puerto escucha <%s>\n", kernel_memory.puerto_memoria_sticky);
         int cliente_vivo = esperar_cliente(socket_de_control);
         printf("conexion de control hecha");
-
+        
+        t_list* data_de_stick = recibir_2enteros(socket_datos);
         int tamanio_memory_stick;
-        tamanio_memory_stick = recibir_tamanio_stk(socket_datos);
+        tamanio_memory_stick = list_get(data_de_stick, 0);
+        //tamanio_memory_stick = recibir_tamanio_stk(socket_datos);
         printf("\n ## Memory Stick de <%d> bytes Conectada\n",tamanio_memory_stick);
-        int puerto_escucha_cpu = recibir_entero_crudo(socket_datos);
-        printf("puerto eschucha: %d", puerto_escucha_cpu);
+        //int puerto_escucha_cpu = recibir_tamanio_stk(socket_datos);
+        int puerto_escucha_cpu = list_get(data_de_stick, 1);
+        printf("puerto eschucha de CPU: %d", puerto_escucha_cpu);
 
         
         pthread_mutex_lock(&mutex_conexiones_cpu);
@@ -97,6 +100,8 @@ void manejo_de_stick(){
         t_paquete* paquete_para_KS = crear_paquete_op(MEMORIA_DISPONIBLE);
         enviar_paquete(paquete_para_KS, conexion_KS);
         eliminar_paquete(paquete_para_KS);
+        printf("informamos al KS que hay un nuevo stick\n");
+
 
         pthread_mutex_lock(&mutex_estructuras_memoria);
         memoria_Total += tamanio_memory_stick;
@@ -111,11 +116,14 @@ void manejo_de_stick(){
         printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
         
         agregar_espacio_libre(tamanio_memory_stick);
-        
-        send(socket_datos, &sticky->id, sizeof(int), 0);
+
         pthread_mutex_unlock(&mutex_estructuras_memoria);
 
-        
+        t_paquete * oki=crear_paquete_op(OK);
+        agregar_entero_a_paquete(oki,puerto_escucha_cpu);
+        enviar_paquete(oki,socket_datos);
+        eliminar_paquete(oki);
+       
 
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", sticky->id, tamanio_memory_stick);
         
