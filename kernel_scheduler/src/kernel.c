@@ -4,13 +4,13 @@ t_log* logger;
 t_log* logger_obligatorio;
 t_config* config;
 t_kernel kernel_scheduler;
-bool se_compacto=false;
+bool se_compacto;
 int conexion_memoria;   //La declaro globalmente para el resto de funciones
 //variables temporales para el manejo de compactacion
 pthread_mutex_t mutex_compactacion;
 sem_t sem_compactacion;
 t_list* procesos_desaoljados;
-t_pcb*proceso_primero_compactado=NULL;
+t_pcb*proceso_primero_compactado;
 int conexion_que_hizo_mem;
 
 
@@ -25,17 +25,21 @@ int main(int argc, char* argv[]) {
     //Aca va la t_kernel
     kernel_scheduler=iniciar_kernel();
     procesos_desaoljados=list_create();
+    se_compacto=false;
+    proceso_primero_compactado=NULL;
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
     conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
     log_info(logger_obligatorio,"## Conectado a Kernel Memory \n");
 
-
+   
     iniciar_serv_cpu();
-
+ 
     iniciar_serv_io();
-
+ 
+    printf("despues de IO, antes de crear_proceso_init");
+    
     crear_proceso_init(argv[2],0);
-
+  
     iniciar_planificacion();
 
     sem_wait(&sem_termina_kernel);
@@ -49,15 +53,34 @@ int main(int argc, char* argv[]) {
 //================================== SERVIDORES 
 
 void iniciar_serv_io(){
+   
+    
     int socket_io=iniciar_servidor(kernel_scheduler.puerto_io);
 
+    ///EEE depende el peor caso esd LEAN 
+    //int conexion_IO = esperar_cliente(socket_io);
+    //y dentro del hilo hay un esperar cliente
+    // Hola bienvenido al tutorial de youtube hoy mi primera demencial pre senil 
+    // Paso 1: anotarse a Soo 
+    // Paso 2: recursarla 3 veces
+    // Paso 2.4: aprobar el tp y repobrar los parciales
+    // Paso 3: darte de baja y ser uber
+    //tengo el FAT64 (usb killer) 
     pthread_t hilo_io_acepct;
-    pthread_create(&hilo_io_acepct,NULL,(void*) aceptar_io,(void*) socket_io);
+  
+    // NO ENTRA EN EL IO TIRA ERROR 
+    pthread_create(&hilo_io_acepct,NULL,aceptar_io,(void *)(intptr_t)socket_io);
+    sleep(2);
+  
+    sleep(2);
     pthread_detach(&hilo_io_acepct);
+  
+    // PROBA sino me mato pls! 
 }
 
 void* aceptar_io(int socket_io){
-
+   
+    
     while(1){
         t_io_k* io_a_conectada = malloc(sizeof(t_io_k));
         int conexion_io_n=esperar_cliente(socket_io);
@@ -74,12 +97,13 @@ void* aceptar_io(int socket_io){
     
         pthread_create(&atiende_ios, NULL, (void*) ejecutar_entrada_salida,(void* ) io_a_conectada );
     
-        pthread_detach(atiende_ios);
+        pthread_detach(&atiende_ios);
     }
-
+    return NULL;
 }
 
 void iniciar_serv_cpu(){
+    printf("intentnado conectar con las cpus");
     int socket_cpu=iniciar_servidor(kernel_scheduler.puerto_cpu);
 
     pthread_t hilo_cpu_acepct;
@@ -1274,7 +1298,7 @@ void iniciar_planificacion(){
 
 void planificar_largo_plazo(){
      pthread_t manejar_new;
-
+    
      pthread_create(&manejar_new,NULL,(void*) ready_process,NULL);
      pthread_detach(manejar_new);
 
