@@ -118,6 +118,13 @@ void* recibir_buffer(int* size, int socket_cliente)
 
 	return buffer;
 }
+
+void enviar_entero(int entero, int socket_cliente)
+{
+	send(socket_cliente, &entero, sizeof(int), 0);
+
+}
+
 t_paquete* crear_paquete(void)
 {
 	t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -195,6 +202,21 @@ int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, ch
     return conexion;
 }
 
+int realizar_handshake_persistente(char* ip, char* puerto, char* nombre_emisor, char* nombre_receptor) {
+    int conexion = -1;
+    
+    while (conexion == -1) {
+        conexion = realizar_handshake(ip, puerto, nombre_emisor, nombre_receptor);
+        
+        if (conexion == -1) {
+            log_warning(logger, "No se pudo conectar a %s. Reintentando en 3 segundos...", nombre_receptor);
+            sleep(3); // Espera antes del siguiente intento
+        }
+    }
+    
+    log_info(logger, "Conexión exitosa a %s", nombre_receptor);
+    return conexion;
+}
 
 void eliminar_paquete(t_paquete* paquete)
 {
@@ -235,6 +257,26 @@ int recibir_entero(int socket)
     
     free(buffer);
     return entero;
+}
+int recibir_tamanio_stk(int socket)
+{
+
+    int *size = malloc(sizeof(int));
+	recv(socket, size, sizeof(int), MSG_WAITALL);
+    
+    return *size;
+}
+
+int recibir_entero_crudo(int socket) {
+    int valor_recibido;
+    int bytes = recv(socket, &valor_recibido, sizeof(int), MSG_WAITALL);
+    
+    if(bytes <= 0) {
+        // Si retorna 0 o menos, el cliente se desconectó o hubo error
+        return -1; 
+    }
+    
+    return valor_recibido;
 }
 
 t_list *recibir_string_2enteros(int socket)

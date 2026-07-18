@@ -17,7 +17,7 @@
 #include<sys/mman.h>
 #include<sys/stat.h>
 #include<math.h>
-#include <readline/readline.h>
+#include<readline/readline.h>
 #include<errno.h>
 
 
@@ -60,9 +60,6 @@ typedef enum
 	MOV_OUT,
 	MEM_ALLOC,
 	MEM_FREE,
-	SLEEP,
-	STDOUT,
-	STDIN,
 	INIT_PROC,
 	EXIT,
 	READ_BLOCK,
@@ -75,7 +72,15 @@ typedef enum
 	OK_DESALOJO,
 	FIN_COMPACTACION,
 	CONSULTAR_SEGMENTO,
-	RESPUESTA_SEGMENTO
+	RESPUESTA_SEGMENTO,
+	PEDIR_TAM_MAX_SEGMENTO,
+	SEG_FAULT,
+	LEER_MEMORIA,
+	ESCRIBIR_MEMORIA,
+	DIRECCION_FISICA_TRADUCIDA,
+	PEDIR_TABLA_STICKS,
+	ENVIAR_TABLA_STICKS,
+	NUEVO_STICK
 }op_code;
 
 typedef enum 
@@ -98,11 +103,7 @@ typedef struct
 	t_buffer* buffer;
 } t_paquete;
 
-typedef struct {
-	int id_segmento;
-	int base_direccion;
-	int tamanio_segmento;
-} estructura_del_segmento;
+
 typedef struct {
 	 uint32_t pc,
 			  di,
@@ -112,7 +113,7 @@ typedef struct {
 			  ebx,
 			  eax;
 	uint8_t ax,bx,cx,dx;
-	t_list* tabla_segmentos;
+	// t_list* tabla_segmentos; esto hay que borrarlo
 }t_contexto_ejecucion;
 
 typedef struct{
@@ -140,7 +141,7 @@ t_list *recibir_string_3enteros(int socket);
 void agregar_contexto(t_paquete* paquete,t_contexto_ejecucion* contexto);
 uint32_t leer_entero_uint32(char *buffer, int *desplazamiento);
 uint8_t leer_entero_uint8(char *buffer, int *desplazamiento);
-t_list* recibir_entero_contexto(int socket);
+t_contexto_ejecucion* recibir_entero_contexto(int socket);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
 void terminar_programa(int conexion,t_log* l ,t_config* c);
@@ -148,8 +149,9 @@ void liberar_ptr(void* v);
 t_list* recibir_4enteros(int socket);
 void liberar_conexion(int socket_cliente);
 t_instruccion* recibir_instruccion(int socket);
+void enviar_entero(int entero, int socket_cliente);
+int recibir_tamanio_stk(int socket);
 
 int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta);
-
-
+int realizar_handshake_persistente(char* ip, char* puerto, char* nombre_emisor, char* nombre_receptor);
 #endif

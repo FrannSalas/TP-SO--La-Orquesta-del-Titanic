@@ -11,8 +11,10 @@ int main(int argc, char* argv[]) {
     config=iniciar_config(argv[1]);
     swapy=iniciar_swap();
 
-    int conexion_kernel_memory=realizar_handshake(swapy.ip_kernel_memory,swapy.puerto_kernel_memory,"SWAP","KERNEL_MEMORY");
-    log_info(logger,"## Contecado a Kernel Memory");
+    int conexion_kernel_memory = iniciar_servidor(swapy.puerto_kernel_memory);
+    int cliente_KM = esperar_cliente(conexion_kernel_memory);
+//    int conexion_kernel_memory=realizar_handshake(swapy.ip_kernel_memory,swapy.puerto_kernel_memory,"SWAP","KERNEL_MEMORY");
+    log_info(logger,"## Conectado a Kernel Memory");
 
     t_paquete* paquete=crear_paquete_op(SWAP);
 
@@ -30,14 +32,23 @@ int main(int argc, char* argv[]) {
         int op = recibir_operacion(conexion_kernel_memory);
         switch (op)
         {
-        case READ_BLOCK:
-            uint32_t bloque_r = recibir_entero(conexion_kernel_memory);
+        case READ_BLOCK:{
+            /* uint32_t bloque_r = recibir_entero(conexion_kernel_memory);
 
             log_info(logger,"## Lectura del Bloque: < %d >",bloque_r);
 
-            void* buffer = malloc(swapy.block_size);
+            void* buffer = malloc(swapy.block_size); */
+
+            t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
+            int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
+
+            log_info(logger,"## Lectura del Bloque: < %d >",numero_del_bloque);
+
+            list_destroy(paquetito_de_KM);
             
-            pread(file,buffer,swapy.block_size,bloque_r*swapy.block_size);
+            void* buffer = malloc(swapy.block_size);
+
+            pread(file, buffer, swapy.block_size, numero_del_bloque * swapy.block_size);
 
             t_paquete* p = crear_paquete_op(FIN_READ_BLOCK);
 
@@ -46,29 +57,35 @@ int main(int argc, char* argv[]) {
             enviar_paquete(p,conexion_kernel_memory);
 
             eliminar_paquete(p);
-
-            break;
-        case WRITE_BLOCK:
-
-            uint32_t bloque = recibir_entero(conexion_kernel_memory);
+            
+            free(buffer);
+            break;}
+        case WRITE_BLOCK:{
+            //corregir con el recibir_paquete y traer la data
+           /*  uint32_t bloque = recibir_entero(conexion_kernel_memory);
 
             log_info(logger,"## Escritura del Bloque: < %d >",bloque);
 
             int data_size;
 
-            void*data = recibir_buffer(&data_size,conexion_kernel_memory);
+            void*data = recibir_buffer(&data_size,conexion_kernel_memory); */
+            t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
+            int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
 
-            pwrite(file,data,swapy.block_size,bloque*swapy.block_size);
+            log_info(logger,"## Escritura del Bloque: < %d >",numero_del_bloque);
+
+            void* data = list_get(paquetito_de_KM, 1);
+            
+            pwrite(file, data, swapy.block_size, numero_del_bloque * swapy.block_size);
 
             t_paquete* p_ = crear_paquete_op(OK);
             
             enviar_paquete( p_, conexion_kernel_memory);
             
             eliminar_paquete( p_);
-            
-            free(buffer);
+            list_destroy_and_destroy_elements(paquetito_de_KM, free);
             break;
-        
+        }
         default:
             break;
         }
