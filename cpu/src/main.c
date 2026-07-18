@@ -61,12 +61,13 @@ int main(int argc, char* argv[]) {
 
     conexiones_mem_sticks = dictionary_create();
     //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
-
+    
     int server_dispatch = iniciar_servidor(cpu.puerto_escucha_dispatch);
     log_info(logger, "INICIO SERVIDOR DISPATCH \n");
+     log_info(logger, "SUIIII \n");
     int server_interrupt = iniciar_servidor(cpu.puerto_escucha_interrupt);
     log_info(logger, "INICIO SERVIDOR INTERRUPT \n");
-
+    log_info(logger, "kekito \n");
     socket_kernel_dispatch = esperar_cliente(server_dispatch); // ESPERAMOS CONEXIONES
     socket_kernel_interrupt = esperar_cliente(server_interrupt);
 
@@ -113,7 +114,7 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
     // rta de KM por consulta de tabla:
     int cod_op = recibir_operacion(conexion_kernel_memory);
     if(cod_op != ENVIAR_TABLA_STICKS) {
-        log_error(logger, "Error: No se pudo recibir la tabla de sticks \n")
+        log_error(logger, "Error: No se pudo recibir la tabla de sticks \n");
         return;
     }
     int cantidad_sticks = recibir_entero(conexion_kernel_memory);
@@ -538,10 +539,10 @@ void setear_registro (char* registro, uint32_t valor) {
     } else if (strcmp(registro, "ECX") == 0) {
         contexto_ejecutando->ecx = valor;
     } else if (strcmp(registro, "EDX") == 0) {
-        contexto_ejecutando->edx = valor;
-    } else if (strcmp(registro->si, "SI") == 0) {
+        contexto_ejecutando->edx = valor; // SISISI ya deberia 
+    } else if (strcmp(registro, "SI") == 0) { 
         contexto_ejecutando->si = valor;
-    } else if (strcmp(registro->di, "DI") == 0) {
+    } else if (strcmp(registro, "DI") == 0) {
         contexto_ejecutando->di = valor;
     } else {
         printf("Registro desconocido: %s\n", registro);
@@ -702,7 +703,7 @@ void pedir_tam_max_segmento(){
     
     enviar_paquete(paquete, conexion_kernel_memory);
     eliminar_paquete(paquete);
-
+    int r =recibir_operacion(conexion_kernel_memory);//NO 
     tam_max_segmento = recibir_entero(conexion_kernel_memory);
     log_info(logger, "Tamaño máximo de segmento recibido: %d \n", tam_max_segmento); // esto es algo que tengo que recibir de kernel memory
 }

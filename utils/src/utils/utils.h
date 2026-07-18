@@ -80,7 +80,12 @@ typedef enum
 	DIRECCION_FISICA_TRADUCIDA,
 	PEDIR_TABLA_STICKS,
 	ENVIAR_TABLA_STICKS,
-	NUEVO_STICK
+	NUEVO_STICK,
+	HAY_ESPACIO,
+	MEMORIA_DISPONIBLE,
+	STDIN,
+	STDOUT,
+	SLEEP
 }op_code;
 
 typedef enum 
@@ -141,7 +146,7 @@ t_list *recibir_string_3enteros(int socket);
 void agregar_contexto(t_paquete* paquete,t_contexto_ejecucion* contexto);
 uint32_t leer_entero_uint32(char *buffer, int *desplazamiento);
 uint8_t leer_entero_uint8(char *buffer, int *desplazamiento);
-t_contexto_ejecucion* recibir_entero_contexto(int socket);
+t_list* recibir_entero_contexto(int socket);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
 void terminar_programa(int conexion,t_log* l ,t_config* c);

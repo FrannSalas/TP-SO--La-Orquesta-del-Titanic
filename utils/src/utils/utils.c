@@ -209,8 +209,8 @@ int realizar_handshake_persistente(char* ip, char* puerto, char* nombre_emisor, 
         conexion = realizar_handshake(ip, puerto, nombre_emisor, nombre_receptor);
         
         if (conexion == -1) {
-            log_warning(logger, "No se pudo conectar a %s. Reintentando en 3 segundos...", nombre_receptor);
-            sleep(3); // Espera antes del siguiente intento
+            log_warning(logger, "No se pudo conectar a %s. Reintentando en 30 segundos...", nombre_receptor);
+            sleep(30); // Espera antes del siguiente intento
         }
     }
     

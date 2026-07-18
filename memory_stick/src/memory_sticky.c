@@ -44,150 +44,158 @@ int main(int argc, char* argv[]) {
     printf("El identificador es: <%d>\n", identificador);
 
     int socket_servidor_cpu = iniciar_servidor(memory_stk.puerto_cpu);
-
-    pthread_t atiende_cpu_stk, atiende_memoria_stk, hilo_servidor_cpu;
-
+   
+    pthread_t  atiende_memoria_stk, hilo_servidor_cpu;
+   
+    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(uintptr_t) conexion_memoria_main);
+    pthread_detach(atiende_memoria_stk);
+    printf("post crear hilo memoria\n");
+    //Por que hay un join yluego un detach? 
     pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(uintptr_t)socket_servidor_cpu);
     pthread_detach(hilo_servidor_cpu);
 
     // pthread_create(&atiende_cpu_stk, NULL, (void*) recibir_instrucciones_de_cpu, (void*) socket_cpu);
-    pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(uintptr_t) conexion_memoria_main);
+    
     // pthread_detach(atiende_cpu_stk);
     //int basura;
     //recv(control_de_vivo, &basura, sizeof(int), MSG_WAITALL);
 
-    pthread_join(atiende_memoria_stk, NULL);
-
+    
+    printf("antes de destruir el mutex de memoria");
     pthread_mutex_destroy(&mutex_memoria);
-
+    printf("fin del juego");
     return 0;
 }
 
 void* esperar_conexiones_cpu(void* arg_socket_servidor) {
     int socket_servidor = (int)(uintptr_t)arg_socket_servidor;
     
+    printf("Esperando conexiones de CPU en el puerto <%s>\n", memory_stk.puerto_cpu);
     while (1) {
         int socket_cliente = esperar_cliente(socket_servidor);
         if (socket_cliente != -1) {
             log_info(logger, "## CPU %d Conectada \n", socket_cliente);
             pthread_t hilo_cpu;
             pthread_create(&hilo_cpu, NULL, (void*) recibir_instrucciones_de_cpu, (void*)(uintptr_t) socket_cliente);
-            pthread_detach(hilo_cpu);
+            pthread_join(&hilo_cpu,NULL);
         }
     }
-    return NULL;
+   // return NULL;
 }
 
 void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
-    
+    printf("recibir instrucciones de cpu\n");
     t_list* lista;
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
         int posicion;
         int tamanio;
 		switch (codigo_operacion) {
-		case MENSAJE:
-			recibir_mensaje(conexion);
-			break;
+            case MENSAJE:
+                recibir_mensaje(conexion);
+                break;
 
-		case ESCRITURA_DE_DATOS:
-			lista = recibir_paquete(conexion);
-            posicion = (int)(uintptr_t) list_get(lista, 0);
-            tamanio = (int)(uintptr_t) list_get(lista, 1);
-            void* dato = list_get(lista, 2);
+            case ESCRITURA_DE_DATOS:
+                lista = recibir_paquete(conexion);
+                posicion = *(int*) list_get(lista, 0);
+                tamanio = *(int*) list_get(lista, 1);
+                void* dato = list_get(lista, 2);
 
-            log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+                log_info(logger, "Me llegaron los siguientes valores:\n");
+                list_iterate(lista, (void*) iterator);
 
-            escribir_datos(posicion, tamanio, dato);
-            printf(tamanio_stk);
-			
-            list_destroy_and_destroy_elements(lista, free);
-			break;
+                escribir_datos(posicion, tamanio, dato);
+                printf(tamanio_stk);
+                
+                list_destroy_and_destroy_elements(lista, free);
+                break;
 
-        case LECTURA_DE_DATOS:
-			lista = recibir_paquete(conexion);
-            posicion = (int)(uintptr_t) list_get(lista, 0);
-            tamanio = (int)(uintptr_t) list_get(lista, 1);
+            case LECTURA_DE_DATOS:
+                lista = recibir_paquete(conexion);
+                posicion = *(int*) list_get(lista, 0);
+                tamanio = *(int*) list_get(lista, 1);
 
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+                log_info(logger, "Me llegaron los siguientes valores:\n");
+                list_iterate(lista, (void*) iterator);
 
-            void* dato_leido = leer_dato(posicion, tamanio);
+                void* dato_leido = leer_dato(posicion, tamanio);
 
-            t_paquete* el_paquete = crear_paquete_op(RESPUESTA_LECTURA_DATOS);
-            agregar_a_paquete(el_paquete, dato_leido, tamanio);
-            enviar_paquete(el_paquete, conexion);
+                t_paquete* el_paquete = crear_paquete_op(RESPUESTA_LECTURA_DATOS);
+                agregar_a_paquete(el_paquete, dato_leido, tamanio);
+                enviar_paquete(el_paquete, conexion);
 
-            eliminar_paquete(el_paquete);
-            free(dato_leido);//toda cosa creada debe ser eliminada :3
-            list_destroy_and_destroy_elements(lista, free);
-			break;
+                eliminar_paquete(el_paquete);
+                free(dato_leido);//toda cosa creada debe ser eliminada :3
+                list_destroy_and_destroy_elements(lista, free);
+                break;
 
-		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor\n");
-			return EXIT_FAILURE;
+            case -1:
+                log_error(logger, "el cliente se desconecto. Terminando servidor\n");
+                return EXIT_FAILURE;
 
-		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata\n");
-			break;
+            default:
+                log_warning(logger,"Operacion desconocida. No quieras meter la pata\n");
+                break;
 
 		}
 	}
 }
 
 void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
+    printf("recibir instrucciones de kernel memory\n");
+    printf("KEKE km instruccion");
     t_list* lista;
+    
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
         int posicion;
         int tamanio;
 		switch (codigo_operacion) {
-		case MENSAJE:
-			recibir_mensaje(conexion);
-			break;
+            case MENSAJE:
+                recibir_mensaje(conexion);
+                break;
 
-		case ESCRITURA_DE_DATOS:
-			lista = recibir_paquete(conexion);
-            posicion = (int)(uintptr_t) list_get(lista, 0);
-            tamanio = (int)(uintptr_t) list_get(lista, 1);
-            void* dato = list_get(lista, 2);
+            case ESCRITURA_DE_DATOS:
+                lista = recibir_paquete(conexion);
+                posicion = *(int*) list_get(lista, 0);
+                tamanio = *(int*) list_get(lista, 1);
+                void* dato = list_get(lista, 2);
 
-            log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+                log_info(logger, "Me llegaron los siguientes valores:\n");
+                list_iterate(lista, (void*) iterator);
 
-            escribir_datos(posicion, tamanio, dato);
-            printf(tamanio_stk);
-			
-            list_destroy_and_destroy_elements(lista, free);
-			break;
+                escribir_datos(posicion, tamanio, dato);
+                printf(tamanio_stk);
+                
+                list_destroy_and_destroy_elements(lista, free);
+                break;
 
-        case LECTURA_DE_DATOS:
-			lista = recibir_paquete(conexion);
-            posicion = (int)(uintptr_t) list_get(lista, 0);
-            tamanio = (int)(uintptr_t) list_get(lista, 1);
+            case LECTURA_DE_DATOS:
+                lista = recibir_paquete(conexion);
+                posicion = *(int*) list_get(lista, 0);
+                tamanio = *(int*) list_get(lista, 1);
 
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+                log_info(logger, "Me llegaron los siguientes valores:\n");
+                list_iterate(lista, (void*) iterator);
 
-            void* dato_leido = leer_dato(posicion, tamanio);
+                void* dato_leido = leer_dato(posicion, tamanio);
 
-            t_paquete* el_paquete = crear_paquete_op(RESPUESTA_LECTURA_DATOS);
-            agregar_a_paquete(el_paquete, dato_leido, tamanio);
-            enviar_paquete(el_paquete, conexion);
+                t_paquete* el_paquete = crear_paquete_op(RESPUESTA_LECTURA_DATOS);
+                agregar_a_paquete(el_paquete, dato_leido, tamanio);
+                enviar_paquete(el_paquete, conexion);
 
-            eliminar_paquete(el_paquete);
-            free(dato_leido);//toda cosa creada debe ser eliminada :3
-            list_destroy_and_destroy_elements(lista, free);
-			break;
+                eliminar_paquete(el_paquete);
+                free(dato_leido);//toda cosa creada debe ser eliminada :3
+                list_destroy_and_destroy_elements(lista, free);
+                break;
 
-		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor\n");
-			return EXIT_FAILURE;
+            case -1:
+                log_error(logger, "el cliente se desconecto. Terminando servidor\n");
+                return EXIT_FAILURE;
 
-		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata\n");
-			break;
+            default:
+                log_warning(logger,"Operacion desconocida. No quieras meter la pata\n");
+                break;
 
 		}
 	}

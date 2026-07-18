@@ -93,6 +93,11 @@ void manejo_de_stick(){
             list_iterator_destroy(iterador_de_cpus);
             pthread_mutex_unlock(&mutex_conexiones_cpu);
         }
+        //informamos tambien al KS que hay un nuevo stick
+        t_paquete* paquete_para_KS = crear_paquete_op(MEMORIA_DISPONIBLE);
+        enviar_paquete(paquete_para_KS, conexion_KS);
+        eliminar_paquete(paquete_para_KS);
+
         pthread_mutex_lock(&mutex_estructuras_memoria);
         memoria_Total += tamanio_memory_stick;
         printf("tamanio total antes de agregar el stick: %d\n", memoria_Total);
@@ -102,11 +107,11 @@ void manejo_de_stick(){
         sticky->socket = socket_datos;
         sticky->tama_stk = tamanio_memory_stick;
         list_add(sticks, sticky);
-        contador_sticks++;
+
         printf("en la parte donde se agrega el tamanio del stick a espacios libre\n");
         
         agregar_espacio_libre(tamanio_memory_stick);
-
+        
         send(socket_datos, &sticky->id, sizeof(int), 0);
         pthread_mutex_unlock(&mutex_estructuras_memoria);
 
@@ -129,6 +134,7 @@ void manejo_de_stick(){
 }
 
 void recibir_swap(){
+    sleep(20);
     swapito = realizar_handshake_persistente(kernel_memory.ip_swap,kernel_memory.puerto_swap,"KERNEL MEMORY","SWAP");
 
     t_list* paquete_de_swap = recibir_2enteros(swapito);
@@ -210,12 +216,20 @@ void recibir_KS(){
                 int pid = (int)(uintptr_t)list_get(pid_archivo,1);
                 log_info(logger,"## Proceso <Creado> -  PID: %d \n",pid);
                 
-                crear_proceso(pid); 
+                crear_proceso(pid); //La instruccion que puede ser es el INITPROC pq ese test crea 3 procesos
+                printf("antes de cargar instrucciones\n");
                 pthread_mutex_lock(&mutex_estructuras_memoria);
-                lista_instruciones_pid=realloc(lista_instruciones_pid,sizeof(t_list*)*list_size(lista_de_procesos));
-
-                cargar_instrucciones_desde_archi(nombre_archivo,lista_instruciones_pid[list_size(lista_de_procesos)-1]);
+                printf("dentro del mutex\n");
+                int cantidad_procesos = list_size(lista_de_procesos);
+                lista_instruciones_pid=realloc(lista_instruciones_pid,sizeof(t_list*)* cantidad_procesos);
+                printf("post realloc\n");
+                int indice_nuevo = cantidad_procesos - 1;
+                lista_instruciones_pid[indice_nuevo] = list_create();
+                log_info(logger," %s",nombre_archivo); //make 
+                cargar_instrucciones_desde_archi(nombre_archivo,lista_instruciones_pid[indice_nuevo]);
+                printf("carga instrucciones desde archivo\n");
                 pthread_mutex_unlock(&mutex_estructuras_memoria);
+                printf("post mutex\n");
                 t_paquete* paquete_res=crear_paquete_op(OK);
                 enviar_paquete(paquete_res,cliente_KS);
                 eliminar_paquete(paquete_res);
@@ -223,7 +237,7 @@ void recibir_KS(){
                  t_paquete* c=crear_paquete_op(OK);
                 enviar_paquete(c,cliente_KS);
                 eliminar_paquete(c);
-                
+                printf("fin\n");
                 break;
             case LECTURA_DE_DATOS:
                     t_list*  pid_dr_fis_tam_leer = recibir_3enteros(cliente_KS);
@@ -309,47 +323,56 @@ t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     return devolver;
 }
 
-void cargar_instrucciones_desde_archi(char* nombre_archivo,t_list* lista_instrucciones){
+void cargar_instrucciones_desde_archi(char* nombre_archivo, t_list* lista_instrucciones){
     
     FILE* archivo =fopen(nombre_archivo, "r");
 
+    if (archivo == NULL) {
+        log_error(logger, "No se pudo abrir el archivo de pseudocódigo: %s", nombre_archivo);
+        return; 
+    }
+    
     int indice_instruccion=0;
 
     char linea [200];
 
     while(fgets(linea,200,archivo)!=NULL && indice_instruccion<200){
+
+        if (linea[0] == '\n' || linea[0] == '\r') continue;
+
         t_instruccion* instruccion =malloc(sizeof(t_instruccion));
         
-        char* tokken =strtok(linea,"\t\n");
+        instruccion->parametros1 = NULL;
+        instruccion->parametros2 = NULL;
+        instruccion->parametros3 = NULL;
+
+        char* tokken =strtok(linea," \t\n\r");
 
         int param_count=0;
 
-        while((tokken!=NULL&&param_count<3)){
-            switch (param_count)
-            {
-            case 0 :
-                instruccion->parametros1="";
-                instruccion->parametros1=strdup(tokken);
-
-                break;
-            case 1 :
-                instruccion->parametros2="";
-                instruccion->parametros2=strdup(tokken);
-                
-                break;
-            case 2 :
-                instruccion->parametros3="";
-                instruccion->parametros3=strdup(tokken);
-                
-                break;
-            default:
-                break;
+        while (tokken != NULL && param_count < 3) {
+            switch (param_count) {
+                case 0:
+                    instruccion->parametros1 = strdup(tokken);
+                    break;
+                case 1:
+                    instruccion->parametros2 = strdup(tokken);
+                    break;
+                case 2:
+                    instruccion->parametros3 = strdup(tokken);
+                    break;
+                default:
+                    break;
             }
-            tokken = strtok(NULL,"\t\n");
+            tokken = strtok(NULL, " \t\n\r");
             param_count++;
         }
-        list_add(lista_instrucciones,instruccion);
-        indice_instruccion++;
+        if (instruccion->parametros1 != NULL) {
+            list_add(lista_instrucciones, instruccion);
+            indice_instruccion++;
+        } else {
+            free(instruccion); 
+        }
     }
     fclose(archivo);
 
@@ -524,7 +547,11 @@ void recibir_peticiones_de_cpu(void* arg){
         case PEDIR_TAM_MAX_SEGMENTO:
                 log_info(logger, "CPU solicitó el tamaño máximo de segmento\n");
                 int tam_max_segmento = atoi(kernel_memory.segmento_max);
-                enviar_entero(tam_max_segmento, conexion);
+                t_paquete * mechi=crear_paquete_op(OK);
+                agregar_entero_a_paquete(mechi,tam_max_segmento);
+                enviar_paquete(mechi,conexion);
+                eliminar_paquete(mechi);
+                // enviar_entero(tam_max_segmento, conexion);
                 log_info(logger, "Se envió el tamaño máximo de segmento: %d \n", tam_max_segmento);
                 break;
 
