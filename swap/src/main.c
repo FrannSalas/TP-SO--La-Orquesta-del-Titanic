@@ -14,7 +14,7 @@ int main(int argc, char* argv[]) {
     int conexion_kernel_memory = iniciar_servidor(swapy.puerto_kernel_memory);
     int cliente_KM = esperar_cliente(conexion_kernel_memory);
 //    int conexion_kernel_memory=realizar_handshake(swapy.ip_kernel_memory,swapy.puerto_kernel_memory,"SWAP","KERNEL_MEMORY");
-    log_info(logger,"## Conectado a Kernel Memory");
+    log_info(logger,"## Conectado a Kernel Memory \n");
 
     t_paquete* paquete=crear_paquete_op(SWAP);
 
@@ -42,7 +42,7 @@ int main(int argc, char* argv[]) {
             t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
             int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
 
-            log_info(logger,"## Lectura del Bloque: < %d >",numero_del_bloque);
+            log_info(logger,"## Lectura del Bloque: %d \n",numero_del_bloque);
 
             list_destroy(paquetito_de_KM);
             
@@ -72,7 +72,7 @@ int main(int argc, char* argv[]) {
             t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
             int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
 
-            log_info(logger,"## Escritura del Bloque: < %d >",numero_del_bloque);
+            log_info(logger,"## Escritura del Bloque: %d \n",numero_del_bloque);
 
             void* data = list_get(paquetito_de_KM, 1);
             

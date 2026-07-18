@@ -125,6 +125,7 @@ bool comparar_por_parte(void* a, void* b);
 estructura_del_segmento* buscar_segmento(int numero_segmento, estructura_del_proceso* proceso);
 stk_estructura* stick_buscado(int id_buscado);
 int posicion_inicial_del_stick(estructura_del_segmento* el_segmento);
+int calcular_memoria_libre_total();
 
 
 #endif

@@ -13,12 +13,12 @@ int main(int argc, char* argv[]) {
     int conexion_kernel_sche= realizar_handshake(io.ip_kernel_sche,io.puerto_kernel_sche,"IO","Kernel Planif");
     
     if(conexion_kernel_sche<0){
-        log_error(logger,"No se puede conectar a Kernel Scheduler");
+        log_error(logger,"No se puede conectar a Kernel Scheduler \n");
         close(conexion_kernel_sche);
         exit(1);
     }
 
-    log_info(logger,"## Conectado a Kernel Scheduler");
+    log_info(logger,"## Conectado a Kernel Scheduler \n");
 
 
     enviar_string(conexion_kernel_sche,io.tipo_io,TIPO_IO);
@@ -55,15 +55,15 @@ int exect_request_kernel_sch(int conexion){
                 t_list* pid_sleep=recibir_2enteros(conexion);
                 pid=(uint32_t)list_get(pid_sleep,0);
 
-                log_info(logger,"## PID: <%d> - Inicio de IO",pid);
+                log_info(logger,"## PID: %d - Inicio de IO \n",pid);
                 
                 uint ejecutar_sleep=(uint)list_get(pid_sleep,1);
 
-                log_info(logger,"## PID: <%d> - Haciendo sleep por <%d> milisegundos.",pid,ejecutar_sleep);
+                log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos \n",pid,ejecutar_sleep);
 
                 usleep(ejecutar_sleep*1000);
                 
-                log_info(logger,"## PID: <%d> - Fin de IO",pid);
+                log_info(logger,"## PID: %d - Fin de IO \n",pid);
 
                 t_paquete* fin_io = crear_paquete_op(FIN_IO_SLEEP);
 
@@ -84,11 +84,11 @@ int exect_request_kernel_sch(int conexion){
 
             uint32_t  tamanio = (uint32_t)list_get(pid_conTam,1);
 
-            log_info(logger,"## PID: <%d> - Inicio de IO",pid);
+            log_info(logger,"## PID: %d - Inicio de IO \n",pid);
 
             list_destroy(pid_conTam);
 
-            log_info(logger,"## PID: <%d> - Ingrese <%d> caracteres:",pid,tamanio);
+            log_info(logger,"## PID: %d - Ingrese %d caracteres: \n",pid,tamanio);
 
             char* teclado = readline("> ");
             if(teclado==NULL){
@@ -119,7 +119,7 @@ int exect_request_kernel_sch(int conexion){
 
             free(teclado_recortado_o_llenado);
 
-            log_info(logger,"## PID: <%d> - Fin de IO",pid);
+            log_info(logger,"## PID: %d - Fin de IO \n",pid);
 
             break;
         case STDOUT:
@@ -131,11 +131,11 @@ int exect_request_kernel_sch(int conexion){
             pid = (uint32_t) list_get(imprimir_pid,0);
 
             
-            log_info(logger,"## PID: (%d) - Inicio de IO",pid);            
+            log_info(logger,"## PID: %d - Inicio de IO \n",pid);            
 
             printf("%s\n",cadena_aImprimir);
 
-            log_info(logger,"## PID: <%d> - <%s>",pid,cadena_aImprimir);
+            log_info(logger,"## PID: %d - <%s> \n",pid,cadena_aImprimir);
 
             t_paquete* fin_iosto = crear_paquete_op(FIN_IO_STDOUT);
 
@@ -151,7 +151,7 @@ int exect_request_kernel_sch(int conexion){
 
             fflush(stdout);
 
-            log_info(logger,"## PID: <%d> - Fin de IO",pid);
+            log_info(logger,"## PID: %d - Fin de IO \n",pid);
             
             break;
         case -1:

@@ -27,7 +27,7 @@ int main(int argc, char* argv[]) {
     
     //int conexion_io=realizar_handshake(kernel_scheduler.ip_io,kernel_scheduler.puerto_io,"KERNEL PLANIF","IO_TIPOX");
     conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
-    log_info(logger_obligatorio,"## Conectado a Kernel Memory");
+    log_info(logger_obligatorio,"## Conectado a Kernel Memory \n");
 
 
     iniciar_serv_cpu();
@@ -93,7 +93,7 @@ void* aceptar_cpu(int sockete){
         int r = recibir_operacion(conexion_cpu_n);
         uint32_t id_cpu = recibir_entero(conexion_cpu_n);
 
-        log_info(logger_obligatorio,"## CPU %d Conectada",id_cpu);
+        log_info(logger_obligatorio,"## CPU %d Conectada \n",id_cpu);
        
 
         bool buscar_cpu_por_id(t_cpu_k* c){
@@ -117,7 +117,7 @@ void* aceptar_cpu(int sockete){
             list_add(lista_de_cpu, cpu_conectada);
             pthread_mutex_unlock(&mutex_cpu);
 
-            log_info(logger, "## CPU %d - Conexion Dispatch recibida", id_cpu);
+            log_info(logger, "## CPU %d - Conexion Dispatch recibida \n", id_cpu);
             pthread_t hilo_atiende_cpu_dispatch;
             pthread_create(&hilo_atiende_cpu_dispatch,NULL,(void*)recibir_cpu_dispatch,(void*) cpu_existente);
             pthread_detach(&hilo_atiende_cpu_dispatch);
@@ -128,7 +128,7 @@ void* aceptar_cpu(int sockete){
             cpu_existente->conexion_interrupt = conexion_cpu_n;
             pthread_mutex_unlock(&mutex_cpu);
 
-            log_info(logger_obligatorio,"## CPU %d conectada",id_cpu);
+            log_info(logger_obligatorio,"## CPU %d conectada \n",id_cpu);
 
             //Avisar al planificador que hay una CPU lista
            // sem_post(&sem_cpu_libre);
@@ -155,7 +155,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 		int codigo_operacion = recibir_operacion(conexion);
 
         if(codigo_operacion == -1){
-            log_info(logger, "CPU %d desconectada", cpu->id);
+            log_info(logger, "CPU %d desconectada \n", cpu->id);
             pthread_mutex_lock(&mutex_cpu);
             
             for(int i = 0; i < list_size(lista_de_cpu); i++){
@@ -169,7 +169,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             }
             pthread_mutex_unlock(&mutex_cpu);
             if(!cpu_encontrada){
-                log_warning(logger, "No se encontró la CPU %d en la lista", cpu->id);
+                log_warning(logger, "No se encontró la CPU %d en la lista \n", cpu->id);
             }
             break;
         }
@@ -216,7 +216,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             pthread_mutex_lock(&mutex_cola_exit);
             list_add(cola_exit, proceso_a_exit);
             pthread_mutex_unlock(&mutex_cola_exit);
-            log_info(logger_obligatorio,"## (%d) Proceso pasa de EXEC a EXIT",proceso_a_exit->pid);
+            log_info(logger_obligatorio,"## (%d) Proceso pasa del estado EXEC al estado EXIT \n",proceso_a_exit->pid);
             
             t_paquete* paquete_fin_proceso = crear_paquete_op(FINALIZACION_DE_PROCESO);
             
@@ -246,7 +246,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             pthread_mutex_unlock(&mutex_cola_exec);
             if(proceso_rr!=NULL){
             //PONER LOG
-            log_info(logger_obligatorio, "## ( %d )- Desalojado por fin de quantum", proceso_rr->pid);
+            log_info(logger_obligatorio, "## (%d) - Desalojado por fin de quantum \n", proceso_rr->pid);
             pthread_mutex_lock(&mutex_compactacion);
             if (se_compacto&&proceso_primero_compactado!=NULL)
             {  
@@ -290,7 +290,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             pthread_mutex_unlock(&mutex_lista_mutex);
 
-            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MUTEX_CREATE",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MUTEX_CREATE \n",cpu->pid_actual);
 
 
 
@@ -308,14 +308,14 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             pthread_mutex_lock(&mutex_lista_mutex);
             
-            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MUTEX_LOCK",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MUTEX_LOCK \n",cpu->pid_actual);
             
             t_mutex_k*mutex = buscar_mutex_n(recurso);
             free(recurso);
             if(mutex->estado){
                 mutex->estado=0;
                 mutex->proceso_propietario=proceso_actual;
-                log_info(logger_obligatorio,"## ( %d )  Toma el Mutex %s ",proceso_actual->pid,mutex->nombre);
+                log_info(logger_obligatorio,"## (%d)  Toma el Mutex %s \n",proceso_actual->pid,mutex->nombre);
                 pthread_mutex_unlock(&mutex_lista_mutex);
             }
            
@@ -344,7 +344,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 }
                 pthread_mutex_unlock(&mutex_lista_mutex);
                 liberar_cpu(cpu);
-                log_info(logger_obligatorio,"## (%d) pasa del estadoEXEC al estado BLOCK",cpu->pid_actual);
+                log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
             
               // pthread_mutex_unlock(&mutex_lista_mutex);
                }
@@ -372,12 +372,12 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             pthread_mutex_unlock(&mutex_cola_exec);
 
             if (mutex_paraLiberar->estado || mutex_paraLiberar->proceso_propietario != proceso_liberador) {
-               log_error(logger, "Intento de liberar mutex %s no poseído por el proceso %d", mutex_paraLiberar->nombre, cpu->pid_actual);
+               log_error(logger, "Intento de liberar mutex %s no poseído por el proceso %d \n", mutex_paraLiberar->nombre, cpu->pid_actual);
                liberar_cpu(cpu);
                break;
              }
-             log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MUTEX_UNLOCK",cpu->pid_actual);
-             log_info(logger_obligatorio, "## (%d) Libera el Mutex %s", cpu->pid_actual, mutex_paraLiberar->nombre);
+             log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MUTEX_UNLOCK \n",cpu->pid_actual);
+             log_info(logger_obligatorio, "## (%d) Libera el Mutex %s \n", cpu->pid_actual, mutex_paraLiberar->nombre);
 
    
             if (!list_is_empty(mutex_paraLiberar->p_blocked)) {
@@ -400,8 +400,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             mutex_paraLiberar->estado = 0; 
             agregar_proceso_a_ready(p);
             //recalcular_prioridad_propietario
-            log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a READY", p->pid);
-            log_info(logger_obligatorio,"## (%d) pasa del estado BLOCK al estado READY", p->pid);
+            log_info(logger_obligatorio, "## (%d) Finalizó espera de mutex y pasa a READY \n", p->pid);
+            log_info(logger_obligatorio,"## (%d) Pasa del estado BLOCK al estado READY \n", p->pid);
 
            } else {
            
@@ -422,8 +422,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 pthread_mutex_unlock(&mutex_cola_susp_ready);
 
-                log_info(logger_obligatorio, "## (%d) finalizó espera de mutex y pasa a SUSP. READY", p->pid);
-                log_info(logger_obligatorio,"## (%d) pasa del estadoEXEC al estado SUSP. READY", p->pid);
+                log_info(logger_obligatorio, "## (%d) Finalizó espera de mutex y pasa a SUSP. READY \n", p->pid);
+                log_info(logger_obligatorio,"## (%d) pasa del estado EXEC al estado SUSP. READY \n", p->pid);
 
 
                 sem_post(&sem_hay_block_a_suspReady);
@@ -471,11 +471,11 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             enviar_paquete(paque,conexion_memoria);
             
             eliminar_paquete(paque); 
-            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MEM_ALLOC",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MEM_ALLOC \n",cpu->pid_actual);
             int solicitud_de_Compactacion_OK= recibir_operacion(conexion_memoria);
             if (solicitud_de_Compactacion_OK==COMPACTAR){
                 
-                log_info(logger_obligatorio,"## Inicio de compactación");
+                log_info(logger_obligatorio,"## Inicio de compactación \n");
 
                 pthread_mutex_lock(&mutex_compactacion);
                 se_compacto=true;
@@ -513,7 +513,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 if (fin==FIN_COMPACTACION)
                 {
-                    log_info(logger,"## Fin de compactación");
+                    log_info(logger,"## Fin de compactación \n");
                     sem_post(&sem_hay_block_a_suspReady);
                 }
 
@@ -587,7 +587,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
      
              else if (solicitud_de_Compactacion_Ok==OK){
               agregar_proceso_a_ready(proceso_actual); 
-              log_info(logger_obligatorio,"## (%d) - pasa del estadoEXECT al estado READY",cpu->pid_actual);
+              log_info(logger_obligatorio,"## (%d) Pasa del estado EXECT al estado READY \n",cpu->pid_actual);
             
             }
             else{
@@ -595,8 +595,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 list_add(cola_exit,proceso_actual);
                 pthread_mutex_unlock(&mutex_cola_exit);
                 
-                log_info(logger_obligatorio,"## (%d) - pasa del estadoEXECT al estado EXIT",cpu->pid_actual);
-                log_info(logger_obligatorio,"## (%d) - Finalizo su ejecucción con motivo de SEGFAULT",cpu->pid_actual);
+                log_info(logger_obligatorio,"## (%d) Pasa del estado EXECT al estado EXIT \n",cpu->pid_actual);
+                log_info(logger_obligatorio,"## (%d) Finalizo su ejecucción con motivo de SEGFAULT \n",cpu->pid_actual);
 
                 sem_post(&sem_listos_para_exit);
             }
@@ -604,7 +604,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 			break;     
         case MEM_FREE:
 			int segmento= recibir_entero(conexion);
-            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MEM_FREE",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MEM_FREE \n",cpu->pid_actual);
 
 
             t_paquete* paquete_mem=crear_paquete_op(ELIMINACION_DE_SEGMENTO);
@@ -622,7 +622,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 			break;    
         case SLEEP:
             
-            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: SLEEP",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: SLEEP \n",cpu->pid_actual);
             
             bool buscar_pcb_x_pid(t_pcb* p1){
                 return p1->pid==cpu->pid_actual;
@@ -645,7 +645,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             
 
-            log_info(logger_obligatorio,"## (%d) pasa del estadoEXEC al estado BLOCK",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
             
             t_paquete* paquete_sleep = crear_paquete_op(SLEEP);
             
@@ -686,7 +686,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
 
 
-            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: STDIN",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: STDIN \n",cpu->pid_actual);
 
             proceso_a_bloquear->tiempo_block=temporal_create();
             
@@ -696,7 +696,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             pthread_mutex_unlock(&mutex_cola_block);
             
-            log_info(logger_obligatorio,"## (%d) pasa del estadoEXEC al estado BLOCK",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
 
          
             //GESTION IO
@@ -704,7 +704,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
             //Verificar que el IO está conectado
             if(!io){
-                log_error(logger, "No hay IO de tipo STDIN conectado");
+                log_error(logger, "No hay IO de tipo STDIN conectado \n");
                 pthread_mutex_lock(&mutex_cola_exit);
                 list_add(cola_exit, proceso_a_bloquear);
                 pthread_mutex_unlock(&mutex_cola_exit);
@@ -744,7 +744,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             pthread_mutex_unlock(&mutex_cola_exec);
 
             if(proceso_a_bloquear!=NULL){
-            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: STDOUT",cpu->pid_actual);
+            log_info(logger_obligatorio,"## (%d) - Solicitó syscall: STDOUT \n",cpu->pid_actual);
 
             proceso_a_bloquear->tiempo_block=temporal_create();
             pthread_mutex_lock(&mutex_cola_block);
@@ -753,7 +753,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             
 
-            log_info(logger_obligatorio,"## (%d) pasa del estadoEXEC al estado BLOCK",proceso_a_bloquear->pid);
+            log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",proceso_a_bloquear->pid);
             
             
             //
@@ -783,7 +783,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 //Verificar que el IO está conectado
                 if(!io){
-                    log_error(logger, "No hay IO de tipo STDOUT conectado");
+                    log_error(logger, "No hay IO de tipo STDOUT conectado \n");
                     pthread_mutex_lock(&mutex_cola_exit);
                     list_add(cola_exit, proceso_a_bloquear);
                     pthread_mutex_unlock(&mutex_cola_exit);
@@ -808,8 +808,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 liberar_cpu(cpu);
                 }
             else if(r==SEG_FAULT) {
-              log_error(logger,"Error al leer memoria para STDOUT, Finalizando Proceso %d",proceso_a_bloquear->pid);
-              log_info(logger_obligatorio,"## (%d) - Finalizo su ejecucion con movito de SEGFAULT",cpu->pid_actual);
+              log_error(logger,"Error al leer memoria para STDOUT, Finalizando Proceso %d \n",proceso_a_bloquear->pid);
+              log_info(logger_obligatorio,"## (%d) Finalizo su ejecucion con movito de SEGFAULT \n",cpu->pid_actual);
                pthread_mutex_lock(&mutex_cola_exit);
                list_add(cola_exit,proceso_a_bloquear);
                pthread_mutex_unlock(&mutex_cola_exit);
@@ -819,7 +819,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             }
 			break;
 		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata \n");
 			break;
 		}
 	}
@@ -866,8 +866,7 @@ void cambiar_prioridad_proceso (t_pcb* pcb,uint32_t nuevaPrioridad){
 
    uint32_t anterior= pcb->prioridad_actual;
    pcb->prioridad_actual=nuevaPrioridad;
-   log_info(logger_obligatorio,"## (%d) Cambio de prioridad: %d - %d",pcb->pid,anterior,pcb->prioridad_actual);
-
+   log_info(logger_obligatorio,"## %d Cambio de prioridad: %d - %d \n",pcb->pid,anterior,pcb->prioridad_actual);
 
 }
 
@@ -929,7 +928,7 @@ t_pcb* crear_pcb(char* archivo, uint prioridad){
     pcb->prioridad_act=prioridad;
     pcb->tiempo_block=NULL;
     pcb->timestamp_susp = 0;
-    log_info(logger_obligatorio,"## (%d) Se crea el proceso - Estado : NEW",pcb->pid);
+    log_info(logger_obligatorio,"## (%d) Se crea el proceso - Estado : NEW \n",pcb->pid);
 
     return pcb;
 
@@ -1084,8 +1083,8 @@ void* ejecutar_entrada_salida(void* arg){
             
             if(proceso_a_quitar!=NULL){
              
-               log_info(logger_obligatorio,"##( %d )pasa del estado BLOCK al estado READY",proceso_a_quitar->pid);
-               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY",proceso_a_quitar->pid);
+               log_info(logger_obligatorio,"##(%d) Pasa del estado BLOCK al estado READY \n",proceso_a_quitar->pid);
+               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar->pid);
             
                agregar_proceso_a_ready(proceso_a_quitar);
 
@@ -1099,8 +1098,8 @@ void* ejecutar_entrada_salida(void* arg){
                 pthread_mutex_unlock(&mutex_cola_susp_block);
 
                 //logger de SuspBlock 
-                log_info(logger_obligatorio,"## (%d) pasa de SUSP_BLOCK a SUSP_READY",proceso_a_quitar->pid);
-                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a SUSP_READY",proceso_a_quitar->pid);
+                log_info(logger_obligatorio,"## (%d) Pasa de SUSP_BLOCK a SUSP_READY \n",proceso_a_quitar->pid);
+                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a SUSP_READY \n",proceso_a_quitar->pid);
 
                 if(proceso_a_quitar->timestamp_susp == 0){
                     proceso_a_quitar->timestamp_susp = obtener_timestamp_actual();
@@ -1142,8 +1141,8 @@ void* ejecutar_entrada_salida(void* arg){
 
             if(proceso_a_quitar!=NULL){
              
-               log_info(logger_obligatorio,"## (%d ) Proceso pasa de BLOCK al estado  READY",proceso_a_quitar->pid);
-               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY",proceso_a_quitar->pid);
+               log_info(logger_obligatorio,"## (%d ) Proceso pasa de BLOCK al estado  READY \n",proceso_a_quitar->pid);
+               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar->pid);
                agregar_proceso_a_ready(proceso_a_quitar);
 
                t_paquete * p_meme=crear_paquete_op(ESCRITURA_DE_DATOS);
@@ -1171,8 +1170,8 @@ void* ejecutar_entrada_salida(void* arg){
                 pthread_mutex_unlock(&mutex_cola_susp_block);
 
                 //logger de SuspBlock 
-                log_info(logger_obligatorio,"## ( %d )  Proceso pasa de SUSP_BLOCK al estado SUSP_READY",proceso_a_quitar->pid);
-                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a SUSP_READY",proceso_a_quitar->pid);
+                log_info(logger_obligatorio,"## ( %d ) Proceso pasa de SUSP_BLOCK al estado SUSP_READY \n",proceso_a_quitar->pid);
+                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a SUSP_READY \n",proceso_a_quitar->pid);
 
                 if(proceso_a_quitar->timestamp_susp == 0){
                     proceso_a_quitar->timestamp_susp = obtener_timestamp_actual();
@@ -1215,8 +1214,8 @@ void* ejecutar_entrada_salida(void* arg){
             
             if(proceso_a_quitar!=NULL){
              
-               log_info(logger_obligatorio,"## (%d)  Proceso pasa de BLOCK al estado READY",proceso_a_quitar->pid);
-               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY",proceso_a_quitar->pid);
+               log_info(logger_obligatorio,"## (%d) Proceso pasa de BLOCK al estado READY \n",proceso_a_quitar->pid);
+               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar->pid);
             
                agregar_proceso_a_ready(proceso_a_quitar);
 
@@ -1230,8 +1229,8 @@ void* ejecutar_entrada_salida(void* arg){
                 pthread_mutex_unlock(&mutex_cola_susp_block);
 
                 //logger de SuspBlock 
-                log_info(logger_obligatorio,"##  (%d)  Proceso pasa de Suspblock al estado SuspReady",proceso_a_quitar->pid);
-                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a SUSP_READY",proceso_a_quitar->pid);
+                log_info(logger_obligatorio,"##  (%d) Proceso pasa de Suspblock al estado SuspReady \n",proceso_a_quitar->pid);
+                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a SUSP_READY \n",proceso_a_quitar->pid);
 
                 if(proceso_a_quitar->timestamp_susp == 0){
                     proceso_a_quitar->timestamp_susp = obtener_timestamp_actual();
@@ -1249,7 +1248,7 @@ void* ejecutar_entrada_salida(void* arg){
             break;
         
         case -1:
-            log_info(logger,"IO %s Desconetado",io->tipo_io);
+            log_info(logger,"IO %s Desconetado \n",io->tipo_io);
             se_desconecto = 1;
             break;
         }
@@ -1317,7 +1316,7 @@ void* operaciones_de_memoria(){
         if(r==MEMORIA_CORRUPTA){
             //PASAR TODOS LOS READY,EXECT;BLOCK;SUSPBLOC;SUSPREADY => COLA DE EXIT
             
-            log_error(logger, "Blue Screen of Death - Finalizando todos los procesos");
+            log_error(logger, "Blue Screen of Death - Finalizando todos los procesos \n");
  
             pthread_mutex_lock(&mutex_cola_block);
             while(!list_is_empty(cola_block)){
@@ -1404,7 +1403,7 @@ void* ready_process(){
         t_pcb* pcb=list_remove(cola_new,0);
         pthread_mutex_unlock(&mutex_cola_new);
 
-        log_info(logger,"## (%d) pasa del estado NEW al estado READY",pcb->pid);
+        log_info(logger,"## (%d) pasa del estado NEW al estado READY \n",pcb->pid);
 
         agregar_proceso_a_ready(pcb);
 
@@ -1431,7 +1430,7 @@ void agregar_proceso_a_ready(t_pcb* pcb){
                     t_cpu_k* cpu_a_interrumpir = list_find(lista_de_cpu,es_cpu_de_pid);
                     if(cpu_a_interrumpir!=NULL && cpu_a_interrumpir->ocupada){
                         enviar_interrupcion_rr(cpu_a_interrumpir,proceso_ejecutando->pid);
-                        log_info(logger_obligatorio,"## (%d) Prioridad:  %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d",proceso_ejecutando->pid,proceso_ejecutando->prioridad_actual,pcb->pid,pcb->prioridad_actual);
+                        log_info(logger_obligatorio,"## (%d) Prioridad:  %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d \n",proceso_ejecutando->pid,proceso_ejecutando->prioridad_actual,pcb->pid,pcb->prioridad_actual);
                     }
                     
                 }
@@ -1447,7 +1446,7 @@ void agregar_proceso_a_ready(t_pcb* pcb){
                
             }
            else{
-                log_error(logger,"Prioridad %d Fuera del Rango de Prioridad",prioridad_pcb);
+                log_error(logger,"Prioridad %d Fuera del Rango de Prioridad \n",prioridad_pcb);
                 pthread_mutex_lock(&colas_cmn[niveles_cola-1]->mutex_cola);
                list_add(colas_cmn[niveles_cola-1]->cola_procesos,pcb);
                pthread_mutex_unlock(&colas_cmn[niveles_cola-1]->mutex_cola);
@@ -1514,7 +1513,7 @@ t_pcb* obtener_proceso_segunPlanificador(){
         proceso_a_elegir=buscar_segunCMN_ready();
     }
     if(proceso_a_elegir!=NULL){
-    log_info(logger,"## (%d) pasa del estadoREADY al estado EXEC",proceso_a_elegir->pid);
+    log_info(logger,"## (%d) pasa del estadoREADY al estado EXEC \n",proceso_a_elegir->pid);
     }
     
     return proceso_a_elegir;
@@ -1736,7 +1735,7 @@ void *block_process(){
               list_add(cola_susp_block,proceso);
               pthread_mutex_unlock(&mutex_cola_susp_block);
 
-              log_info(logger_obligatorio, "## (%d) pasa del estadoBLOCK al estado SUSP_BLOCK", proceso->pid);
+              log_info(logger_obligatorio, "## (%d) Pasa del estado BLOCK al estado SUSP_BLOCK \n", proceso->pid);
 
               t_paquete* pasar_sus = crear_paquete_op(SUSPECION_DE_PROCESO);
               agregar_entero_a_paquete(pasar_sus, proceso->pid);
@@ -1786,7 +1785,7 @@ void* suspReady(){
             int confi=recibir_operacion(conexion_memoria);
             if (confi==OK){
                 agregar_proceso_a_ready(proceso);
-                log_info(logger_obligatorio,"## (%d) pasa del estadoSUSP_READY al Estado READY",proceso->pid);
+                log_info(logger_obligatorio,"## (%d) Pasa del estado SUSP_READY al Estado READY \n",proceso->pid);
                 //LOGGER
             }
         }
@@ -1821,8 +1820,8 @@ void* suspReady(){
                 pthread_mutex_lock(&mutex_cola_block);
                 list_add(cola_block,proceso);
                 pthread_mutex_unlock(&mutex_cola_block);
-                log_info(logger_obligatorio,"## %d Finalizo suspension y pasa a Block",proceso->pid);
-                log_info(logger_obligatorio,"## (%d) pasa del estadoSUSP_BLOCK al Estado BLOCK",proceso->pid);
+                log_info(logger_obligatorio,"## %d Finalizo suspension y pasa a Block \n",proceso->pid);
+                log_info(logger_obligatorio,"## (%d) Pasa del estado SUSP_BLOCK al Estado BLOCK \n",proceso->pid);
                 
 
             }
@@ -1844,7 +1843,7 @@ void* exit_process(){
         while (!list_is_empty(cola_exit)) {
             t_pcb* p = list_remove(cola_exit, 0);
             if (p) {
-                log_info(logger_obligatorio, "## (%d) finalizó su ejecución con motivo de EXIT", p->pid);
+                log_info(logger_obligatorio, "## (%d) Finalizó su ejecución con motivo de EXIT \n", p->pid);
                 free(p->archivo);
                 if (p->tiempo_block) temporal_destroy(p->tiempo_block);
                 pthread_mutex_lock(&mutex_lista_mutex);
@@ -1872,8 +1871,8 @@ void* exit_process(){
                                 m->estado=0;
                                 agregar_proceso_a_ready(proceso_a_despertar);
                                 reubicar_proceso_en_ready(proceso_a_despertar);
-                                log_info(logger_obligatorio,"## (%d) finalizo espera de mutex y pasa a READY",proceso_a_despertar->pid);
-                                log_info(logger_obligatorio,"## (%d) pasa del estado BLOCK al estado  READY",proceso_a_despertar->pid);
+                                log_info(logger_obligatorio,"## (%d) Finalizo espera de mutex y pasa a READY \n",proceso_a_despertar->pid);
+                                log_info(logger_obligatorio,"## (%d) Pasa del estado BLOCK al estado  READY \n",proceso_a_despertar->pid);
                             }
                             else{
                             pthread_mutex_lock(&mutex_cola_susp_block);
@@ -1890,9 +1889,9 @@ void* exit_process(){
 
                                 pthread_mutex_unlock(&mutex_cola_susp_ready);
                             
-                                log_info(logger_obligatorio,"## (%d) finalizo espera de mutex y pasa a SUSP READY",proceso_a_despertar->pid);
+                                log_info(logger_obligatorio,"## (%d) Finalizo espera de mutex y pasa a SUSP READY \n",proceso_a_despertar->pid);
 
-                                log_info(logger_obligatorio,"## (%d) pasa del estado SUSP BLOCK al estado SUSP READY",proceso_a_despertar->pid);
+                                log_info(logger_obligatorio,"## (%d) Pasa del estado SUSP BLOCK al estado SUSP READY \n",proceso_a_despertar->pid);
 
                                 m->proceso_propietario=proceso_a_despertar;
                                 m->estado=0;

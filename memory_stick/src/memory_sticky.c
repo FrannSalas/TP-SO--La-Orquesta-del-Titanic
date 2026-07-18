@@ -33,7 +33,7 @@ int main(int argc, char* argv[]) {
     int conexion_memoria_main = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria, "Memory_stick", "Kernel memory");
     int control_de_vivo = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria_control, "Memory stick reportandose vivo", "Kernel memory");
     
-    log_info(logger, "## Conectado a Kernel Memory");
+    log_info(logger, "## Conectado a Kernel Memory \n");
 
     enviar_entero(atoi(tamanio_stk), conexion_memoria_main);
     printf("enviando tamanio del stick\n");
@@ -69,7 +69,7 @@ void* esperar_conexiones_cpu(void* arg_socket_servidor) {
     while (1) {
         int socket_cliente = esperar_cliente(socket_servidor);
         if (socket_cliente != -1) {
-            log_info(logger, "## CPU %d Conectada", socket_cliente);
+            log_info(logger, "## CPU %d Conectada \n", socket_cliente);
             pthread_t hilo_cpu;
             pthread_create(&hilo_cpu, NULL, (void*) recibir_instrucciones_de_cpu, (void*)(uintptr_t) socket_cliente);
             pthread_detach(hilo_cpu);
@@ -201,7 +201,7 @@ void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
     usleep(atoi(memory_stk.memory_delay));
     pthread_mutex_unlock(&mutex_memoria);
     
-    log_info(logger,"##Escritura de <%d> bytes\n", tamanio_del_dato);
+    log_info(logger,"##Escritura de %d bytes\n", tamanio_del_dato);
     
 }
 
@@ -214,7 +214,7 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     usleep(atoi(memory_stk.memory_delay));
     pthread_mutex_unlock(&mutex_memoria);
 
-    log_info(logger, "## Lectura de <%d> bytes\n", tamanio_de_lectura);
+    log_info(logger, "## Lectura de %d bytes\n", tamanio_de_lectura);
     return dato;
 }
 //TO DO: chequear

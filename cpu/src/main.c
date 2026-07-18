@@ -63,9 +63,9 @@ int main(int argc, char* argv[]) {
     //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
 
     int server_dispatch = iniciar_servidor(cpu.puerto_escucha_dispatch);
-    log_info(logger, "INICIO SERVIDOR DISPATCH");
+    log_info(logger, "INICIO SERVIDOR DISPATCH \n");
     int server_interrupt = iniciar_servidor(cpu.puerto_escucha_interrupt);
-    log_info(logger, "INICIO SERVIDOR INTERRUPT");
+    log_info(logger, "INICIO SERVIDOR INTERRUPT \n");
 
     socket_kernel_dispatch = esperar_cliente(server_dispatch); // ESPERAMOS CONEXIONES
     socket_kernel_interrupt = esperar_cliente(server_interrupt);
@@ -113,7 +113,7 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
     // rta de KM por consulta de tabla:
     int cod_op = recibir_operacion(conexion_kernel_memory);
     if(cod_op != ENVIAR_TABLA_STICKS) {
-        log_error(logger, "Error: No se pudo recibir la tabla de sticks")
+        log_error(logger, "Error: No se pudo recibir la tabla de sticks \n")
         return;
     }
     int cantidad_sticks = recibir_entero(conexion_kernel_memory);
@@ -121,14 +121,14 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
     for(int i = 0; i < cantidad_sticks; i++) {
         int puerto_stick_id = recibir_entero(conexion_kernel_memory);
         list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
-        log_info(logger, "Stick registrado en CPU por Puerto: %d", puerto_stick_id);
+        log_info(logger, "Stick registrado en CPU por Puerto: %d \n", puerto_stick_id);
     }
 }
 
 void registrar_nuevo_stick_en_cpu (int conexion_kernel_memory) {
     int puerto_stick_id = recibir_entero (conexion_kernel_memory);
     list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
-    log_info(logger, "## Actualización: Nuevo stick registrado en Puerto %d", puerto_stick_id);
+    log_info(logger, "## Actualización: Nuevo stick registrado en Puerto %d \n", puerto_stick_id);
 }
 
 void* escuchar_cambios_KM(void* conexion_a_kernel) {
@@ -142,11 +142,11 @@ void* escuchar_cambios_KM(void* conexion_a_kernel) {
                 registrar_nuevo_stick_en_cpu(conexion_km);
                 break;
             case -1:
-                log_error(logger, "Terminando hilo de escucha de sticks, perdida de conexión con Kernel Memory.");
+                log_error(logger, "Terminando hilo de escucha de sticks, perdida de conexión con Kernel Memory \n");
                 conectado = 0;
                 break;
             default:
-                log_warning(logger, "Hilo asíncronico recibe codigo de operacion no valido: %d", cod_op);
+                log_warning(logger, "Hilo asíncronico recibe codigo de operacion no valido: %d \n", cod_op);
                 break;
         }
     }
@@ -210,11 +210,11 @@ void* recibir_kernel_dispatch(void* args) {
 
 		    case -1:
                 noFinalizar = codigo_operacion;
-			    log_error(logger, "El cliente se desconecto. Terminando servidor con kernel por dispatch");
+			    log_error(logger, "El cliente se desconecto. Terminando servidor con kernel por dispatch \n");
                 break;
 
 		    default:
-			    log_warning(logger,"Operacion desconocida");
+			    log_warning(logger,"Operacion desconocida \n");
 			    break;
         }
     }
@@ -237,18 +237,18 @@ void* recibir_kernel_interrupt(void* args) {
             case FIN_QUANTUM:
                 pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = 1;
-                log_info(logger,"## Interrupción recibida");//LOGGER OBLIGATORIO
+                log_info(logger,"## Interrupción recibida \n");//LOGGER OBLIGATORIO
                 pid_interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
                 pthread_mutex_unlock(&mutex_interrupcion);
 			    break;
             
             case -1:
                 noFinalizar = codigo_operacion;
-			    log_error(logger, "El cliente se desconecto. Terminando servidor con kernel por interrupt");
+			    log_error(logger, "El cliente se desconecto. Terminando servidor con kernel por interrupt \n");
                 break;
 
 		    default:
-			    log_warning(logger,"Operacion desconocida");
+			    log_warning(logger,"Operacion desconocida \n");
 			    break;
 
         }
@@ -262,12 +262,12 @@ void ejecutar_ciclo_instruccion(){
     
         t_instruccion* instruccion = fetch(); 
         if (instruccion == NULL) {
-            log_error(logger, "Error al traer la instrucción (Fetch vació)");
+            log_error(logger, "Error al traer la instrucción (Fetch vació) \n");
             break;
         } 
 
         //LOGGER OBLIGATORIO
-        log_info(logger,"## PID: %d - FETCH - Program Counter: %d", pid_ejecutando, contexto_ejecutando->pc);
+        log_info(logger,"## PID: %d - FETCH - Program Counter: %d \n", pid_ejecutando, contexto_ejecutando->pc);
 
         contexto_ejecutando->pc++;
 
@@ -381,109 +381,109 @@ void execute(op_code instruccion_nombre, t_instruccion* instruccion){
 	{
 	case SET:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando SET: %s - %s", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: %d - Ejecutando SET: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
 		ejecutar_SET(instruccion->parametros2, instruccion->parametros3);
 		break;
     
     case COPY_MEM:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando COPY_MEM: %s", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando COPY_MEM: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_COPY_MEM(instruccion->parametros2);
 		break;
         
 	case SUM:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando SUM: %s - %s", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: %d - Ejecutando SUM: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_SUM(instruccion->parametros2, instruccion->parametros3);
 		break;
 
 	case SUB:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando SUB: %s - %s", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: %d - Ejecutando SUB: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
 		ejecutar_SUB(instruccion->parametros2, instruccion->parametros3);
 		break;
 
 	case JNZ:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando JNZ: %s - %s", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: %d - Ejecutando JNZ: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_JNZ(instruccion->parametros2, instruccion->parametros3);
 		break;
 
 	case MUTEX_CREATE:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MUTEX_CREATE: %s", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando MUTEX_CREATE: %s \n", pid_ejecutando, instruccion->parametros2);
         ejecutar_MUTEX_CREATE(instruccion->parametros2);
 		break;
 
 	case MUTEX_LOCK:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MUTEX_LOCK: %s", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando MUTEX_LOCK: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MUTEX_LOCK(instruccion->parametros2);
 		break;
 
 	case MUTEX_UNLOCK:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MUTEX_UNLOCK: %s", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando MUTEX_UNLOCK: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MUTEX_UNLOCK(instruccion->parametros2);
 		break;
 
     case NOOP:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando NOOP", pid_ejecutando);
+        log_info(logger, "## PID: %d - Ejecutando NOOP \n", pid_ejecutando);
 		ejecutar_NOOP();
 		break;
 
     case MOV_IN:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MOVE_IN: %s", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando MOVE_IN: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MOV_IN(instruccion->parametros2);
 		break;
 
     case MOV_OUT:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MOVE_OUT: %s", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando MOVE_OUT: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MOV_OUT(instruccion->parametros2);
 		break;
 
     case MEM_ALLOC:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MEM_ALLOC: %s - %s", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: %d - Ejecutando MEM_ALLOC: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_MEM_ALLOC(instruccion->parametros2, instruccion->parametros3);
 		break;
 
     case MEM_FREE:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MEM_FREE: %s", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando MEM_FREE: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MEM_FREE(instruccion->parametros2);
 		break;
 
     case SLEEP:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando SLEEP: %s", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando SLEEP: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_SLEEP(instruccion->parametros2);
 		break;
 
     case STDOUT:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando STDOUT: %s - %s", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: %d - Ejecutando STDOUT: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_STDOUT(instruccion->parametros2, instruccion->parametros3);
 		break;
     
     case STDIN:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando STDIN: %s - %s", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: %d - Ejecutando STDIN: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_STDIN(instruccion->parametros2, instruccion->parametros3);
 		break;
 
     case INIT_PROC:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando INIT_PROC: %s - %s", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        log_info(logger, "## PID: %d - Ejecutando INIT_PROC: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
         ejecutar_INIT_PROC(instruccion->parametros2, instruccion->parametros3);
 		break;
 
     case EXIT:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando EXIT", pid_ejecutando);
+        log_info(logger, "## PID: %d - Ejecutando EXIT \n", pid_ejecutando);
 		ejecutar_EXIT();
 		break;
 
@@ -704,7 +704,7 @@ void pedir_tam_max_segmento(){
     eliminar_paquete(paquete);
 
     tam_max_segmento = recibir_entero(conexion_kernel_memory);
-    log_info(logger, "Tamaño máximo de segmento recibido: %d", tam_max_segmento); // esto es algo que tengo que recibir de kernel memory
+    log_info(logger, "Tamaño máximo de segmento recibido: %d \n", tam_max_segmento); // esto es algo que tengo que recibir de kernel memory
 }
 
 uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion, int* socket_memory_stick, uint32_t* bytes_disp_stick){
@@ -719,7 +719,7 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
 
     int cod_op = recibir_operacion(conexion_kernel_memory);
     if (cod_op != RESPUESTA_SEGMENTO) {
-        log_error(logger, "Error: No se pudo recibir respuesta de segmento");
+        log_error(logger, "Error: No se pudo recibir respuesta de segmento \n");
         return UINT32_MAX;
     }
     int puerto_id_stick = recibir_entero(conexion_kernel_memory); 
@@ -787,7 +787,7 @@ void ejecutar_MOV_IN(char* registro_datos){
         void* stream_parcial = recibir_buffer(&size_recibido, socket_mem_stick);
         memcpy(&valor_parcial, stream_parcial, size_recibido);
         free(stream_parcial);
-        log_info(logger, "## PID: %d - Acción: LEER - Dirección Física: %u - Valor: %u", pid_ejecutando, dir_fisica, valor_parcial);
+        log_info(logger, "## PID: %d - Acción: LEER - Dirección Física: %u - Valor: %u \n", pid_ejecutando, dir_fisica, valor_parcial);
 
         uint8_t* puntero_dest = (uint8_t*) &valor_final;
         memcpy(puntero_dest + bytes_leidos, &valor_parcial, leer_ahora);
@@ -825,7 +825,7 @@ void ejecutar_MOV_OUT(char* registro_datos){
         uint8_t* puntero_bytes = (uint8_t*) &valor;
         uint32_t valor_parcial = 0;
         memcpy(&valor_parcial, puntero_bytes + bytes_escritos, escribir_ahora);
-        log_info(logger, "## PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u", pid_ejecutando, dir_fisica, valor_parcial);
+        log_info(logger, "## PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u \n", pid_ejecutando, dir_fisica, valor_parcial);
 
         t_paquete* paquete = crear_paquete_op(ESCRIBIR_MEMORIA);
         agregar_entero_a_paquete(paquete, dir_fisica);
@@ -850,7 +850,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
 
     void* buffer_intermedio = malloc(cantidad);
     if (buffer_intermedio == NULL) {
-        log_error(logger, "ERror al asignar memoria para buffer intermedio");
+        log_error(logger, "ERror al asignar memoria para buffer intermedio \n");
         return;
     }
 //int socket_mem_stick_origen;
@@ -881,7 +881,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
         memcpy((uint8_t*)buffer_intermedio + bytes_leidos, stream_parcial, size_recibido);
         free(stream_parcial);
 
-        log_info(logger, "## PID: %d - Acción: COPY_MEM(LEER) - Dirección Física: %u - Bytes: %u", pid_ejecutando, dir_fisica_origen, leer_ahora);
+        log_info(logger, "## PID: %d - Acción: COPY_MEM(LEER) - Dirección Física: %u - Bytes: %u \n", pid_ejecutando, dir_fisica_origen, leer_ahora);
         bytes_leidos += leer_ahora;
     }
     // ESCRITURA A DESTINO
@@ -909,7 +909,7 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
 
         recibir_operacion(socket_mem_stick_destino);
 
-        log_info(logger, "## PID: %d - Acción: COPY_MEM(ESCRIBIR) - Dirección Física: %u - Bytes: %u", pid_ejecutando, dir_fisica_destino, escribir_ahora);
+        log_info(logger, "## PID: %d - Acción: COPY_MEM(ESCRIBIR) - Dirección Física: %u - Bytes: %u \n", pid_ejecutando, dir_fisica_destino, escribir_ahora);
         bytes_escritos += escribir_ahora;
     }
     free(buffer_intermedio);
