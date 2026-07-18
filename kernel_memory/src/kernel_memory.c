@@ -92,7 +92,7 @@ int main(int argc, char* argv[]) {
     //int  socket_servidor_mem = iniciar_servidor(kernel_memory.puerto_escucha); //TO DO
     //int cliente_stick = esperar_cliente(socket_servidor_mem);
     pthread_create(&atiende_swap, NULL, (void*) recibir_swap, NULL);
-
+    
     pthread_create(&atiende_scheduler, NULL, (void*) recibir_KS, NULL);
 
     pthread_create(&atiende_cpu, NULL, (void*) manejo_de_cpu, NULL);
@@ -214,7 +214,7 @@ void manejo_de_stick(){
 }
 
 void recibir_swap(){
-    swapito = realizar_handshake(kernel_memory.ip_swap,kernel_memory.puerto_swap,"KERNEL MEMORY","SWAP");
+    swapito = realizar_handshake_persistente(kernel_memory.ip_swap,kernel_memory.puerto_swap,"KERNEL MEMORY","SWAP");
 
     t_list* paquete_de_swap = recibir_2enteros(swapito);
 

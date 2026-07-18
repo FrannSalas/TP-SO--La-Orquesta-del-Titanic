@@ -103,16 +103,7 @@ typedef struct
 	t_buffer* buffer;
 } t_paquete;
 
-/* typedef struct {
-	int id_segmento;
-	int base_direccion;
-	int tamanio_segmento;
-} estructura_del_segmento; */
-typedef struct {
-	int id_segmento;
-	int base_direccion;
-	int tamanio_segmento;
-} estructura_del_segmento;
+
 typedef struct {
 	 uint32_t pc,
 			  di,
@@ -162,5 +153,5 @@ void enviar_entero(int entero, int socket_cliente);
 int recibir_tamanio_stk(int socket);
 
 int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta);
-
+int realizar_handshake_persistente(char* ip, char* puerto, char* nombre_emisor, char* nombre_receptor);
 #endif
