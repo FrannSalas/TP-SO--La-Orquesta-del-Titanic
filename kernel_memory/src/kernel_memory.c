@@ -116,7 +116,7 @@ void manejo_de_stick(){
         //informamos tambien al KS que hay un nuevo stick
         printf("ANTES DE informamos al KS que hay un nuevo stick\n");
         t_paquete* paquete_para_KS = crear_paquete_op(MEMORIA_DISPONIBLE);
-        enviar_paquete(paquete_para_KS, conexion_KS);
+        enviar_paquete(paquete_para_KS, cliente_KS);
         eliminar_paquete(paquete_para_KS);
         printf("informamos al KS que hay un nuevo stick\n");
 
