@@ -61,8 +61,9 @@ int main(int argc, char* argv[]) {
    
     pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(uintptr_t)socket_servidor_cpu);
     pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(uintptr_t) conexion_memoria_main);
+    pthread_join(&hilo_servidor_cpu, NULL);
     
-    pthread_detach(&hilo_servidor_cpu);
+    //pthread_detach(&hilo_servidor_cpu);
 
     
     pthread_join(&atiende_memoria_stk,NULL);

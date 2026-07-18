@@ -4,6 +4,8 @@
 t_log* logger;
 t_config* config;
 t_swap swapy;
+int tamanio_bloque__;
+int tamanio_archivo__ ;
 
 int main(int argc, char* argv[]) {
     saludar("swap");
@@ -16,18 +18,27 @@ int main(int argc, char* argv[]) {
 //    int conexion_kernel_memory=realizar_handshake(swapy.ip_kernel_memory,swapy.puerto_kernel_memory,"SWAP","KERNEL_MEMORY");
     log_info(logger,"## Conectado a Kernel Memory \n");
 
+    printf("a ver el block size: %d\n", swapy.block_size);
+
+    tamanio_bloque__ = swapy.block_size;
+    printf("asignando tamanio bloque\n");
+    tamanio_archivo__ = swapy.swap_file_size;
+    printf("asigando tamanio archivo\n");
     t_paquete* paquete=crear_paquete_op(SWAP);
 
-    agregar_entero_a_paquete(paquete,swapy.block_size);
+    agregar_entero_a_paquete(paquete,tamanio_bloque__);
 
-    agregar_entero_a_paquete(paquete,swapy.swap_file_size);
-
-    enviar_paquete(paquete,conexion_kernel_memory);
+    agregar_entero_a_paquete(paquete,tamanio_archivo__);
+    printf("antes de enviar el paquete\n");
+    enviar_paquete(paquete,cliente_KM);
+    
+    printf("antes de eliminar el paquete\n");
 
     eliminar_paquete(paquete);
 
-   int file = open_file(swapy.swap_file_path,swapy.swap_file_size);
-
+    printf("antes de abrir el archivo\n");
+    int file = open_file(swapy.swap_file_path,tamanio_archivo__);
+    printf("antes del while\n");
     while(1){
         int op = recibir_operacion(conexion_kernel_memory);
         switch (op)
@@ -37,7 +48,7 @@ int main(int argc, char* argv[]) {
 
             log_info(logger,"## Lectura del Bloque: < %d >",bloque_r);
 
-            void* buffer = malloc(swapy.block_size); */
+            void* buffer = malloc(tamanio_bloque__); */
 
             t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
             int numero_del_bloque = (int)(intptr_t)list_get(paquetito_de_KM, 0);
@@ -46,13 +57,13 @@ int main(int argc, char* argv[]) {
 
             list_destroy(paquetito_de_KM);
             
-            void* buffer = malloc(swapy.block_size);
+            void* buffer = malloc(tamanio_bloque__);
 
-            pread(file, buffer, swapy.block_size, numero_del_bloque * swapy.block_size);
+            pread(file, buffer, tamanio_bloque__, numero_del_bloque * tamanio_bloque__);
 
             t_paquete* p = crear_paquete_op(FIN_READ_BLOCK);
 
-            agregar_a_paquete(p,buffer,swapy.block_size); 
+            agregar_a_paquete(p,buffer,tamanio_bloque__); 
 
             enviar_paquete(p,conexion_kernel_memory);
 
@@ -76,14 +87,14 @@ int main(int argc, char* argv[]) {
 
             void* data = list_get(paquetito_de_KM, 1);
             
-            pwrite(file, data, swapy.block_size, numero_del_bloque * swapy.block_size);
+            pwrite(file, data, tamanio_bloque__, numero_del_bloque * tamanio_bloque__);
 
             t_paquete* p_ = crear_paquete_op(OK);
             
             enviar_paquete( p_, conexion_kernel_memory);
             
             eliminar_paquete( p_);
-            list_destroy_and_destroy_elements(paquetito_de_KM, free);
+            list_destroy(paquetito_de_KM);
             break;
         }
         default:
@@ -127,7 +138,7 @@ int open_file(char* rt_completa,int tamanio){
     if(crear_dirs_recursivo(dir_solo)==-1){
         return -1;
     }
-    free(dir_solo);
+    //free(dir_solo);
 
     int file=open(rt_completa,O_RDWR | O_CREAT, 0666);
 

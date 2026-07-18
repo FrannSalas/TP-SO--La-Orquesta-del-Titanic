@@ -16,6 +16,7 @@ int cantidad_de_bloques;
 estructura_bloques* array_de_bloques;
 int swapito;
 int conexion_KS;
+int cliente_KS;
 int cliente_swap;
 t_list* lista_instrucciones_pid;
 
@@ -157,27 +158,41 @@ void manejo_de_stick(){
 }
 
 void recibir_swap(){
-    sleep(20);
+    sleep(3);
     swapito = realizar_handshake_persistente(kernel_memory.ip_swap,kernel_memory.puerto_swap,"KERNEL MEMORY","SWAP");
 
+    int r = recibir_operacion(swapito);
+    //t_list* paquete_de_swap = recibir_paquete(swapito);
     t_list* paquete_de_swap = recibir_2enteros(swapito);
-    printf("paquete de swap recibido\n");
-    tamanio_bloque = (int)(uintptr_t) list_get(paquete_de_swap, 0);
-    tamanio_del_file = (int)(uintptr_t) list_get(paquete_de_swap, 1);
 
+    if (paquete_de_swap == NULL) {
+        log_error(logger, "Error: recibir_paquete devolvió NULL.");
+        return;
+    }
+
+    if (list_size(paquete_de_swap) < 2) {
+        log_error(logger, "Error: Paquete de SWAP recibido está incompleto (Tamaño: %d)", list_size(paquete_de_swap));
+        list_destroy_and_destroy_elements(paquete_de_swap, free); // Limpia antes de salir
+        return;
+    }
+    printf("paquete de swap recibido\n");
+    tamanio_bloque = (int*) list_get(paquete_de_swap, 0);
+    tamanio_del_file = (int*) list_get(paquete_de_swap, 1);
+    printf("antes del calculo de la cantidad de bloques\n");
     cantidad_de_bloques = tamanio_del_file / tamanio_bloque;
     pthread_mutex_lock(&mutex_estructuras_memoria);
+    printf("antes del malloc del swap %d\n", cantidad_de_bloques);
     array_de_bloques = malloc(cantidad_de_bloques * sizeof(estructura_bloques));
     pthread_mutex_unlock(&mutex_estructuras_memoria);
     inicializar_array_de_bloques();
-
+    printf("antes de destruir paquete swap\n");
     list_destroy(paquete_de_swap);
-
+    printf("soy el destructor de paquetito swapy\n");
 }
 
 void recibir_KS(){
     conexion_KS = iniciar_servidor(kernel_memory.puerto_scheduler);
-    int cliente_KS = esperar_cliente(conexion_KS);
+    cliente_KS = esperar_cliente(conexion_KS);
     log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d \n", cliente_KS);
 
     while(1){
