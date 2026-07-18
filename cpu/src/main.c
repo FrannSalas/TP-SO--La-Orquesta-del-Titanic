@@ -43,8 +43,17 @@ int main(int argc, char* argv[]) {
     cpu=iniciar_cpu(argv[2]);
     
     int conexion_kernel_scheduler=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_dispatch,"CPU","Kenrel_planif");
+    t_paquete* paquete_inicial_KS = crear_paquete_op(MENSAJE);
+    agregar_entero_a_paquete(paquete_inicial_KS, cpu.identificador); // CPU envia cpu.identificador a KS
+    enviar_paquete(paquete_inicial_KS, conexion_kernel_scheduler);
+    eliminar_paquete(paquete_inicial_KS);
 
     conexion_kernel_memory=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU","Kenrel_Memory");
+    t_paquete* paquete_inicial_KM = crear_paquete_op(MENSAJE);
+    agregar_entero_a_paquete(paquete_inicial_KM, cpu.identificador); // CPU envia cpu.identificador a KM
+    enviar_paquete(paquete_inicial_KM, conexion_kernel_memory);
+    eliminar_paquete(paquete_inicial_KM);
+    // a partir de aca se solicita la lista de sticks
     puertos_sticks_activos = list_create();
     recibir_tabla_sticks_en_cpu(conexion_kernel_memory) ;
     pedir_tam_max_segmento();
