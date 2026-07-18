@@ -36,6 +36,17 @@ typedef struct
 }t_io_k;
 
 typedef struct {
+    uint32_t pid;
+    //uint32_t program_counter; No creo que se use por que el pc lo tiene en coicideracion el cpu
+    t_contexto_ejecucion registros;
+    char*archivo;
+    uint prioridad_base;
+    uint prioridad_actual;
+    int max_stdin;
+    t_temporal *tiempo_block;
+    uint64_t timestamp_susp;
+}t_pcb;
+typedef struct {
 char* nombre;
 int estado;
 t_list* p_blocked;
@@ -61,17 +72,7 @@ typedef struct
 }t_q_args;
 
 
-typedef struct {
-    uint32_t pid;
-    //uint32_t program_counter; No creo que se use por que el pc lo tiene en coicideracion el cpu
-    t_contexto_ejecucion registros;
-    char*archivo;
-    uint prioridad_base;
-    uint prioridad_actual;
-    int max_stdin;
-    t_temporal *tiempo_block;
-    uint64_t timestamp_susp;
-}t_pcb;
+
 int pid_generador=0;
 
 t_list* cola_new;
@@ -113,18 +114,18 @@ pthread_mutex_t mutex_cpu;
 sem_t sem_cpu_libre;
 
 void iniciar_serv_cpu();
-void crear_proceso_init(char* path_archivo);
 t_contexto_ejecucion iniciar_registro();
 t_kernel iniciar_kernel();
-void crear_proceso_init(char*archivo,int p);
+void crear_proceso_init(char*archivo, int p);
 int recibir_scheduler(int conexion);
+void* recibir_cpu_dispatch(void* arg);
 t_pcb * crear_pcb(char* archivo,int prioridad);
 t_contexto_ejecucion iniciar_registro();
 void iniciar_serv_io();
 void reubicar_proceso_en_ready(t_pcb* p);
 void* aceptar_io(int socket_io);
 void* aceptar_cpu(int socket_cpu);
-void* ejecutar_entrada_salida;
+
 uint64_t obtener_timestamp_actual();
 void* ejecutar_entrada_salida(void* arg);
 void iniciar_planificacion();
@@ -146,4 +147,10 @@ t_cpu_k* obtener_cpu_libre();
 void ejecutar_proceso(t_pcb* proceso);
 void iniciar_q_x_cpu(t_cpu_k *cpu, int pid);
 void* timer_quantum(void* arg);
+t_mutex_k* buscar_mutex_n(char* nombre);
+t_io_k* buscar_io(const char* tipo);
+uint32_t recalcular_prioridad_propietario(t_pcb* propietario);
+
+
+
 #endif
