@@ -58,8 +58,9 @@ int main(int argc, char* argv[]) {
     recibir_tabla_sticks_en_cpu(conexion_kernel_memory) ;
     pedir_tam_max_segmento();
     
-
+    log_info(logger, "Mori antes de crear el diccionario de sticks \n");
     conexiones_mem_sticks = dictionary_create();
+    log_info(logger, "Mori dsp de crear el diccionario de sticks \n");
     //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
     
     int server_dispatch = iniciar_servidor(cpu.puerto_escucha_dispatch);
@@ -69,18 +70,25 @@ int main(int argc, char* argv[]) {
     log_info(logger, "INICIO SERVIDOR INTERRUPT \n");
     log_info(logger, "kekito \n");
     socket_kernel_dispatch = esperar_cliente(server_dispatch); // ESPERAMOS CONEXIONES
+    log_info(logger, "espero cliente dispatch \n");
     socket_kernel_interrupt = esperar_cliente(server_interrupt);
+    log_info(logger, "espero cliente interrupt \n");
 
     pthread_t thread_dispatch, thread_interrupt, thread_kernel_memory;
 
+    log_info(logger, "hilos declarados \n");
+
     pthread_create(&thread_dispatch, NULL, recibir_kernel_dispatch, (void*)(intptr_t)socket_kernel_dispatch);
     pthread_detach(thread_dispatch);
+    log_info(logger, "hilo dispatch listo \n");
 
     pthread_create(&thread_interrupt, NULL, recibir_kernel_interrupt, (void*)(intptr_t)socket_kernel_interrupt);
     pthread_join(thread_interrupt, NULL);
+    log_info(logger, "hilo interrupt listo \n");
 
     pthread_create(&thread_kernel_memory, NULL, escuchar_cambios_KM, (void*)(intptr_t)conexion_kernel_memory); // Para atender aviso NUEVO_STICK
     pthread_join(thread_kernel_memory, NULL);
+    log_info(logger, "hilo km listo \n");
 
     close(socket_kernel_dispatch);
     close(socket_kernel_interrupt);

@@ -34,43 +34,41 @@ int main(int argc, char* argv[]) {
     int control_de_vivo = realizar_handshake(memory_stk.ip_memoria, memory_stk.puerto_memoria_control, "Memory stick reportandose vivo", "Kernel memory");
     
     log_info(logger, "## Conectado a Kernel Memory \n");
-
-    t_paquete* keke=crear_paquete_op(OK);
-    int kekito=atoi(tamanio_stk);
-  
-    agregar_entero_a_paquete(keke,kekito);
-    int kekito_=atoi(memory_stk.puerto_cpu);
-   
-    agregar_entero_a_paquete(keke,kekito_);
-    enviar_paquete(keke,conexion_memoria_main);
-    eliminar_paquete(keke);
-    printf("enviando tamanio del stick\n");
-   
-    printf("enviando puerto escucha de cpu\n");
-    //identificador = recibir_entero(conexion_memoria_main);
-    int r=recibir_operacion(conexion_memoria_main);
-    printf("El OP <%d>\n", r);
-    if(r==OK){
-        int identificador=recibir_entero(conexion_memoria_main);
-        printf("El identificador es: <%d>\n", identificador);
-
-    }
-    else{
-        printf("El identificador es: <%d> TODO MAL TE VOY A  MNATER\n", identificador);
-    }
     
-    printf("El identificador es: <%d>\n", identificador);
+    
+    int tamanio =atoi(tamanio_stk);
+    
+    
+    t_paquete* p1=crear_paquete_op(OK);
+    agregar_entero_a_paquete(p1, tamanio);
+    printf("enviando tamanio del stick %d\n",tamanio);
+    enviar_paquete(p1,conexion_memoria_main);
+    eliminar_paquete(p1);
+
+    identificador = atoi(memory_stk.puerto_cpu);
+
+    printf("enviando puerto de escucha\n");
+    enviar_string(conexion_memoria_main,memory_stk.puerto_cpu,OK);
+    
+    printf("post enviar String\n");
+
+    printf("el identificador es: %d\n", identificador);
+    
 
     int socket_servidor_cpu = iniciar_servidor(memory_stk.puerto_cpu);
    
     pthread_t  atiende_memoria_stk, hilo_servidor_cpu;
    
+    pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(uintptr_t)socket_servidor_cpu);
     pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(uintptr_t) conexion_memoria_main);
+    
+    pthread_detach(&hilo_servidor_cpu);
+
+    
     pthread_join(&atiende_memoria_stk,NULL);
     printf("post crear hilo memoria\n");
     //Por que hay un join yluego un detach? 
-    pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(uintptr_t)socket_servidor_cpu);
-    pthread_detach(&hilo_servidor_cpu);
+
 
     // pthread_create(&atiende_cpu_stk, NULL, (void*) recibir_instrucciones_de_cpu, (void*) socket_cpu);
     
@@ -79,9 +77,9 @@ int main(int argc, char* argv[]) {
     //recv(control_de_vivo, &basura, sizeof(int), MSG_WAITALL);
 
     
-    printf("antes de destruir el mutex de memoria");
+    printf("antes de destruir el mutex de memoria\n");
     pthread_mutex_destroy(&mutex_memoria);
-    printf("fin del juego");
+    printf("fin del juego\n");
     return 0;
 }
 
@@ -105,6 +103,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
     printf("recibir instrucciones de cpu\n");
     t_list* lista;
     while (1) {
+        printf("quien quiere keke\n");
 		int codigo_operacion = recibir_operacion(conexion);
         int posicion;
         int tamanio;
@@ -123,7 +122,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
                 list_iterate(lista, (void*) iterator);
 
                 escribir_datos(posicion, tamanio, dato);
-                printf(tamanio_stk);
+                printf("el tamaño es: %s",tamanio_stk);
                 list_remove(lista, 2);
                 list_destroy_and_destroy_elements(lista, free);
                 free(dato);
@@ -252,25 +251,6 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     log_info(logger, "## Lectura de %d bytes\n", tamanio_de_lectura);
     return dato;
 }
-//TO DO: chequear
-/* // 1. Declarar globalmente arriba de todo:
-void* espacio_de_almacenamiento;
-
-// 2. En el main, después de leer tamanio_stk:
-espacio_de_almacenamiento = malloc(atoi(tamanio_stk));
-
-// 3. En tus funciones, sumarle la posición al espacio real:
-void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
-    memcpy(espacio_de_almacenamiento + posicion, dato, tamanio_del_dato);
-    log_info(logger,"##Escritura de <%d> bytes", tamanio_del_dato);
-}
-
-void* leer_dato(int posicion, int tamanio_de_lectura){
-    void* dato = malloc(tamanio_de_lectura);
-    memcpy(dato, espacio_de_almacenamiento + posicion, tamanio_de_lectura);
-    log_info(logger, "## Lectura de <%d> bytes", tamanio_de_lectura);
-    return dato;
-} */
 
 
 t_memory_stc iniciar_memory_stc(){

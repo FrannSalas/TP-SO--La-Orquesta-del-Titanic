@@ -72,20 +72,31 @@ void manejo_de_stick(){
         printf("conexion de control hecha");
         int r = recibir_operacion(socket_datos);
         printf("operacion recibida: %d\n", r);  
-        //t_list* paquete_de_stick = recibir_paquete(socket_datos);
-        t_list* data_de_stick = recibir_2enteros(socket_datos);
-        int tamanio_memory_stick;
-        tamanio_memory_stick = list_get(data_de_stick, 0);
+        //t_list* data_de_stick = recibir_paquete(socket_datos);
+        int tamanio_memory_stick = 0;
+         tamanio_memory_stick= recibir_entero(socket_datos);
+        
+       
+        // recv(socket_datos, &tamanio_memory_stick, sizeof(int), MSG_WAITALL);
         //tamanio_memory_stick = recibir_tamanio_stk(socket_datos);
         printf("\n ## Memory Stick de <%d> bytes Conectada\n",tamanio_memory_stick);
         //int puerto_escucha_cpu = recibir_tamanio_stk(socket_datos);
-        int puerto_escucha_cpu;
-        printf("antes de recibir puerto escucha de CPU\n");
-        puerto_escucha_cpu = list_get(data_de_stick, 1);
-        printf("puerto eschucha de CPU: %d", puerto_escucha_cpu);
-
+        //int puerto_escucha_cpu = 0;
+        //printf("antes de recibir puerto escucha de CPU %d \n", puerto_escucha_cpu);
+       // recv(socket_datos, &puerto_escucha_cpu, sizeof(int), MSG_WAITALL);
+        int r2=recibir_operacion(socket_datos);
         
+        printf("operacion recibida parte 2: %d\n", r2);  
+        char* el_puerto_en_string = recibir_string(socket_datos,logger);
+        int puerto_escucha_cpu = atoi(el_puerto_en_string);
+        //puerto_escucha_cpu = recibir_entero(socket_datos);
+        printf("puerto eschucha de CPU: %d\n", puerto_escucha_cpu);
+        free(el_puerto_en_string);
+        //TO DO LISTDESTYo
+        printf("antes del sleep\n");
+        sleep(20);
         pthread_mutex_lock(&mutex_conexiones_cpu);
+        printf("entrando al cpu mutex\n");
         if(list_size(conexiones_cpu) != 0){
             
             t_list_iterator* iterador_de_cpus = list_iterator_create(conexiones_cpu);
@@ -98,9 +109,11 @@ void manejo_de_stick(){
                 eliminar_paquete(informar_nuevo_stick);
             }
             list_iterator_destroy(iterador_de_cpus);
-            pthread_mutex_unlock(&mutex_conexiones_cpu);
+            
         }
+        pthread_mutex_unlock(&mutex_conexiones_cpu);
         //informamos tambien al KS que hay un nuevo stick
+        printf("ANTES DE informamos al KS que hay un nuevo stick\n");
         t_paquete* paquete_para_KS = crear_paquete_op(MEMORIA_DISPONIBLE);
         enviar_paquete(paquete_para_KS, conexion_KS);
         eliminar_paquete(paquete_para_KS);
@@ -123,10 +136,8 @@ void manejo_de_stick(){
 
         pthread_mutex_unlock(&mutex_estructuras_memoria);
 
-        t_paquete * oki=crear_paquete_op(OK);
-        agregar_entero_a_paquete(oki,puerto_escucha_cpu);
-        enviar_paquete(oki,socket_datos);
-        eliminar_paquete(oki);
+        //enviar_string(socket_datos,el_puerto_en_string,OK);
+        
        
 
         log_info(logger, "El stick <%d> está conectado y tiene tamaño <%d>\n", sticky->id, tamanio_memory_stick);
@@ -150,7 +161,7 @@ void recibir_swap(){
     swapito = realizar_handshake_persistente(kernel_memory.ip_swap,kernel_memory.puerto_swap,"KERNEL MEMORY","SWAP");
 
     t_list* paquete_de_swap = recibir_2enteros(swapito);
-
+    printf("paquete de swap recibido\n");
     tamanio_bloque = (int)(uintptr_t) list_get(paquete_de_swap, 0);
     tamanio_del_file = (int)(uintptr_t) list_get(paquete_de_swap, 1);
 
