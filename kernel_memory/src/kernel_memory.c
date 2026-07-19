@@ -491,8 +491,8 @@ void recibir_peticiones_de_cpu(void* arg){
                 printf("dentro de pedir instruccion\n");
                 t_list* prg_counter_pid=recibir_2enteros(conexion);
                  printf("TAMAÑNO DEL LISTA %d\n",list_size(prg_counter_pid));
-                 uint32_t pc=*(uint32_t*)list_get(prg_counter_pid,0);
-                int pid= *(int*)list_get(prg_counter_pid,1);
+                 uint32_t pc=(uint32_t*)list_get(prg_counter_pid,0);
+                int pid= (int*)list_get(prg_counter_pid,1);
                  printf("PRE GET\n ");
 
                 printf("luego de encasillar el PC %d y PID %d\n",pc,pid);
@@ -502,9 +502,10 @@ void recibir_peticiones_de_cpu(void* arg){
                 printf("pre buscar instruccion\n");
                 instruccion_= buscar_instruccion(pc,pid);
                 printf("antes de los if's de Pedir instruccion\n");
-                log_info(logger,"%d instruccion",instruccion_->parametros1);
+                log_info(logger,"%s instruccion",instruccion_->parametros1);
                 printf("fuera de los ifs, antes del usleep\n");
-                usleep((atoi(kernel_memory.intruccion_delay))*100);
+                int delay = kernel_memory.intruccion_delay;   // con 'r' extra
+                usleep((useconds_t)(delay*100));
                 printf("paquete de pedir instruccione dentro de pedir instruccion\n");
                 t_paquete* paquete_instruccion_cpu= crear_paquete_op(PEDIR_INSTRUCCION);
                 printf("despues de crear paquete de pedir instruccion\n");
