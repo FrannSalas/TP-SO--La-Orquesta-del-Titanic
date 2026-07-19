@@ -96,7 +96,7 @@ void* esperar_conexiones_cpu(void* arg_socket_servidor) {
             log_info(logger, "## CPU %d Conectada \n", socket_cliente);
             pthread_t hilo_cpu;
             pthread_create(&hilo_cpu, NULL, (void*) recibir_instrucciones_de_cpu, (void*)(intptr_t)socket_cliente);
-            pthread_join(&hilo_cpu, NULL);
+            pthread_detach(&hilo_cpu);
         }
     }
     return NULL;
@@ -172,6 +172,7 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
          n++;
 	    codigo_operacion = recibir_operacion(conexion);
         int posicion;
+        printf("Operacion pinchada");
         int tamanio;
 		switch (codigo_operacion) {
             case OK:

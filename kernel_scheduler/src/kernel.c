@@ -150,7 +150,7 @@ void* aceptar_cpu(void* sockete){
             pthread_mutex_lock(&mutex_cpu);
             list_add(lista_de_cpu, cpu_conectada);
             pthread_mutex_unlock(&mutex_cpu);
-
+            sem_post(&sem_cpu_libre);
             log_info(logger, "## CPU %d - Conexion Dispatch recibida \n", id_cpu);
 
             pthread_t hilo_atiende_cpu_dispatch;
@@ -173,7 +173,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
     t_cpu_k* cpu=(t_cpu_k*) arg;
     int conexion=cpu->conexion_ks;
     bool cpu_encontrada = false;
-    
+    printf("el keke pasa");
     
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);

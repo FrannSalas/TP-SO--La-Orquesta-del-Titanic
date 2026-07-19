@@ -22,6 +22,7 @@ t_cpu cpu;
 uint32_t tam_max_segmento;
 t_dictionary* conexiones_mem_sticks;
 
+
 pthread_mutex_t mutex_interrupcion = PTHREAD_MUTEX_INITIALIZER;
 
 int main(int argc, char* argv[]) {
@@ -42,6 +43,10 @@ int main(int argc, char* argv[]) {
     config=iniciar_config(argv[1]);
     cpu=iniciar_cpu(argv[2]);
     
+    log_info(logger, "Mori antes de crear el diccionario de sticks \n");
+    conexiones_mem_sticks = dictionary_create();
+    log_info(logger, "Mori dsp de crear el diccionario de sticks \n");
+
     int conexion_kernel_scheduler_dispatch=realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_dispatch,"CPU","Kenrel_planif");
     t_paquete* paquete_inicial_KS = crear_paquete_op(MENSAJE);
     agregar_entero_a_paquete(paquete_inicial_KS, cpu.identificador); // CPU envia cpu.identificador a KS
@@ -58,14 +63,18 @@ int main(int argc, char* argv[]) {
     agregar_entero_a_paquete(paquete_inicial_KM, cpu.identificador); // CPU envia cpu.identificador a KM
     enviar_paquete(paquete_inicial_KM, conexion_kernel_memory);
     eliminar_paquete(paquete_inicial_KM);
+    printf("despues de eliminar paquete de iniciar KM\n");
     // a partir de aca se solicita la lista de sticks
     puertos_sticks_activos = list_create();
+    printf("despues de crear la lista para puertos sticks activos\n");
     recibir_tabla_sticks_en_cpu(conexion_kernel_memory) ;
+    printf("fuera ya de recibir tabla de sticks\n");
+    
     pedir_tam_max_segmento();
     
-    log_info(logger, "Mori antes de crear el diccionario de sticks \n");
-    conexiones_mem_sticks = dictionary_create();
-    log_info(logger, "Mori dsp de crear el diccionario de sticks \n");
+    printf("despues de pedir tam max\n");
+
+
     //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
     
     // int server_dispatch = iniciar_servidor(cpu.puerto_escucha_dispatch);
@@ -98,9 +107,9 @@ int main(int argc, char* argv[]) {
     pthread_join(thread_interrupt, NULL);
     pthread_join(thread_kernel_memory, NULL);
 
-    close(conexion_kernel_scheduler_dispatch);
-    close(conexion_kernel_scheduler_interrupt);
-    close(conexion_kernel_memory);
+    // close(conexion_kernel_scheduler_dispatch);
+    // close(conexion_kernel_scheduler_interrupt);
+    // close(conexion_kernel_memory);
 
     dictionary_destroy_and_destroy_elements(conexiones_mem_sticks, (void*)close);
 
@@ -133,26 +142,46 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
     eliminar_paquete(paquete_consultar_tabla);
 
     // rta de KM por consulta de tabla:
-    int cod_op = recibir_operacion(conexion_kernel_memory);
-    if(cod_op != ENVIAR_TABLA_STICKS) {
-        log_error(logger, "Error: No se pudo recibir la tabla de sticks \n");
-        return;
-    }
-    int cantidad_sticks = recibir_entero(conexion_kernel_memory);
+    // int cod_op = recibir_operacion(conexion_kernel_memory);
+    // if(cod_op != ENVIAR_TABLA_STICKS) {
+    //     log_error(logger, "Error: No se pudo recibir la tabla de sticks \n");
+    //     return;
+    // }
+    //t_list* paquete_de_KM = recibir_paquete(conexion_kernel_memory);
+    //int cantidad_sticks = (int*)list_get(conexion_kernel_memory, 0);
+    int cantidad_sticks=0;
+    cantidad_sticks=recibir_entero_crudo(conexion_kernel_memory);
     list_clean(puertos_sticks_activos);
     for(int i = 0; i < cantidad_sticks; i++) {
-        int puerto_stick_id = recibir_entero(conexion_kernel_memory);
+        
+        int puerto_stick_id = recibir_entero_crudo(conexion_kernel_memory);
         list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
         log_info(logger, "Stick registrado en CPU por Puerto: %d \n", puerto_stick_id);
+        // 1. Convertimos el puerto a string (para el handshake y como clave del diccionario)
+        char puerto_str[10];
+        snprintf(puerto_str, sizeof(puerto_str), "%d", puerto_stick_id);
+
+        // 2. Realizamos el handshake con este stick inicial
+        int socket_stick = realizar_handshake(cpu.ip_mem_stk, puerto_str, "CPU", "Memory_STK");
+        log_info(logger, "Conexión establecida con STK inicial en puerto %s (Socket: %d)\n", puerto_str, socket_stick);
+
+        // 3. Lo guardamos en el diccionario global de la CPU
+        dictionary_put(conexiones_mem_sticks, puerto_str, (void*)(intptr_t)socket_stick);
+        printf("post diccionario put\n");
     }
+    printf("fuera del for de recibir tabal sticks en cpu\n");
 }
 
 void registrar_nuevo_stick_en_cpu (int conexion_kernel_memory) {
     int puerto_stick_id = recibir_entero (conexion_kernel_memory);
     list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
     log_info(logger, "## Actualización: Nuevo stick registrado en Puerto %d \n", puerto_stick_id);
-    int nuevo_socket = realizar_handshake(cpu.ip_mem_stk, puerto_stick_id, "CPU", "Memory_STK");
-    printf("handshake con nuevo stick realizado, socket: %d \n", nuevo_socket);
+    /*char* puerto_del_stick[6];
+    printf("pasando de entero a char*\n");
+    snprintf(puerto_del_stick, sizeof(puerto_del_stick), "%d", puerto_del_stick);
+    printf("post conversion\n");
+    int nuevo_socket = realizar_handshake(cpu.ip_mem_stk, puerto_del_stick, "CPU", "Memory_STK");
+    printf("handshake con nuevo stick realizado, socket: %d \n", nuevo_socket);*/
 }
 
 void* escuchar_cambios_KM(void* conexion_a_kernel) {
@@ -333,13 +362,12 @@ t_instruccion* fetch() {
     t_paquete* paquete = crear_paquete_op(PEDIR_INSTRUCCION);
     agregar_enterou32_a_paquete(paquete, contexto_ejecutando->pc);
     agregar_entero_a_paquete(paquete, pid_ejecutando);
-
     enviar_paquete(paquete, conexion_kernel_memory);
     eliminar_paquete(paquete);
 
     int operacion_recibida = recibir_operacion(conexion_kernel_memory);
     operacion_recibida = operacion_recibida + 0;
-
+    printf("RECIBI LA OPERACION %d",operacion_recibida);
     t_instruccion* instruccion;
     instruccion = recibir_instruccion(conexion_kernel_memory);
     return instruccion;

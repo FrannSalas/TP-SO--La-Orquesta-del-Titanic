@@ -349,6 +349,7 @@ void recibir_KS(){
 t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     
     t_instruccion *devolver=NULL;
+    printf("dentro de Buscar instruccion \n");
     pthread_mutex_lock(&mutex_estructuras_memoria);    
  
     for(int i =0; i<list_size(lista_de_procesos);i++){
@@ -358,6 +359,7 @@ t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
         }
     }
     pthread_mutex_unlock(&mutex_estructuras_memoria);
+    printf("el valor de devolver es %s\n",devolver->parametros1);
     return devolver;
 }
 
@@ -444,197 +446,163 @@ void inicializar_array_de_bloques(){
 }
 
 void manejo_de_cpu(){
-     
+     printf("dentro de manejo de cpu\n");
      int socket_servidor_mem = iniciar_servidor(kernel_memory.puerto_cpu);
+     printf("despues de iniciar servidor para recibir a las cpu's\n");
      while(1){
-      int conexion_cpu_n= esperar_cliente(socket_servidor_mem);
-      int r= recibir_operacion(conexion_cpu_n);
-      int id_cpu=recibir_entero(conexion_cpu_n);
-      t_cpu_km* cpu_n=malloc(sizeof(t_cpu_km));
-      cpu_n->conexion_cpu=conexion_cpu_n;
-      cpu_n->identificador_cpu=id_cpu;
-      pthread_mutex_lock(&mutex_conexiones_cpu);
-      list_add(conexiones_cpu,cpu_n);
-      pthread_mutex_unlock(&mutex_conexiones_cpu);
-      log_info(logger,"## CPU %d Conectada\n", id_cpu);
- 
-      pthread_t atender_peticiones_cpu;
+        printf("antes de recibir a la cpu's\n");
+        int conexion_cpu_n= esperar_cliente(socket_servidor_mem);
+        printf("despues de recibir a la cpu's\n");
+        int r= recibir_operacion(conexion_cpu_n);
+        printf("recibiendo operacion de cpu\n");
+        int id_cpu=recibir_entero(conexion_cpu_n);
+        printf("recibiendo su ID de la cpu\n");
+        t_cpu_km* cpu_n=malloc(sizeof(t_cpu_km));
+        cpu_n->conexion_cpu=conexion_cpu_n;
+        cpu_n->identificador_cpu=id_cpu;
+        pthread_mutex_lock(&mutex_conexiones_cpu);
+        printf("dentro del mutex conexiones cpu\n");
+        list_add(conexiones_cpu,cpu_n);
+        pthread_mutex_unlock(&mutex_conexiones_cpu);
+        log_info(logger,"## CPU %d Conectada\n", id_cpu);
+    
+        pthread_t atender_peticiones_cpu;
+        printf("antes de crear el hilo, solo declararlo\n");
+        pthread_create(&atender_peticiones_cpu,NULL,(void*) recibir_peticiones_de_cpu,(void*) cpu_n);
+        printf("antes del detach de atender peticiones cpu\n");
+        pthread_detach(&atender_peticiones_cpu);
 
-      pthread_create(&atender_peticiones_cpu,NULL,(void*) recibir_peticiones_de_cpu,(void*) cpu_n);
-      pthread_detach(&atender_peticiones_cpu);
-
-     }
+        }
 }
 
 void recibir_peticiones_de_cpu(void* arg){
+    printf("dentro recibir peticiones de cpu\n");
     t_cpu_km* cpu=(t_cpu_km*) arg;
     int conexion=cpu->conexion_cpu;
+    printf("una vez armado la conexión con cpu para el while\n");
     while (1)
     {
+        printf("dentro del while de recibir peticiones de cpu\n");
         int cod_op=recibir_operacion(conexion);
-        
+        printf("código de operacion en el while de recibir operaciones %d\n", cod_op);
         switch (cod_op)
         {
-        case PEDIR_INSTRUCCION:
-            t_list* prg_counter_pid=recibir_2enteros(conexion);
+            case PEDIR_INSTRUCCION:
+                printf("dentro de pedir instruccion\n");
+                t_list* prg_counter_pid = recibir_2enteros(conexion);
+                printf("posterior de recibir 2 enteros\n");
+                uint32_t pc=*(uint32_t*)list_get(prg_counter_pid,0);
+                printf("obtenido el PC?\n");
+                int pid= *(int*)list_get(prg_counter_pid,1);
+                printf("luego de encasillar el PC y PID\n");
+                list_destroy(prg_counter_pid);
+                printf("luego de liberar\n");
+                t_instruccion* instruccion_ = malloc(sizeof(t_instruccion));
+                printf("pre buscar instruccion\n");
+                instruccion_= buscar_instruccion(pc,pid);
+                printf("antes de los if's de Pedir instruccion\n");
+                log_info(logger,"%d instruccion",instruccion_->parametros1);
+                printf("fuera de los ifs, antes del usleep\n");
+                usleep((atoi(kernel_memory.intruccion_delay))*100);
+                printf("paquete de pedir instruccione dentro de pedir instruccion\n");
+                t_paquete* paquete_instruccion_cpu= crear_paquete_op(PEDIR_INSTRUCCION);
+                printf("despues de crear paquete de pedir instruccion\n");
+                agregar_instruccion_a_paquete(paquete_instruccion_cpu,instruccion_);
+                printf("instrucciones agregado a paquete\n");
+                enviar_paquete(paquete_instruccion_cpu,conexion);
+                printf("reenviando el paquete a cpu de pedir instruccion\n");
 
-            uint32_t pc=list_get(prg_counter_pid,0);
-            int pid= list_get(prg_counter_pid,1);
-
-            t_instruccion* instruccion_ = buscar_instruccion(pc,pid);
-
-                if(strcmp(instruccion_->parametros1,"NOOP")==0){
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-
-                if (strcmp(instruccion_->parametros1, "SET") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "SUM") == 0)
-                {
-                     log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "SUB") == 0)
-                {
-                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                    
-                }
-                if (strcmp(instruccion_->parametros1, "MOV_IN") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "MOV_OUT") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-            
-                if (strcmp(instruccion_->parametros1, "JNZ") == 0)
-                {
-                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                    
-                }
-                if (strcmp(instruccion_->parametros1, "STDOUT") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "STDIN") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "SLEEP") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "INIT_PROC") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);                                       
-                }
-
-                if (strcmp(instruccion_->parametros1, "MUTEX_CREATE") == 0)
-                {
-                   log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1); 
-                }
-                if (strcmp(instruccion_->parametros1, "MUTEX_LOCK") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "MUTEX_UNLOCK") == 0)
-                {
-                  log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "MEM_ALLOC") == 0)
-                {
-                     log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);                  
-                }
-                if (strcmp(instruccion_->parametros1, "MEM_FREE") == 0)
-                {
-                    log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                if (strcmp(instruccion_->parametros1, "COPY_MEM") == 0)
-                {
-                      log_info(logger,"## Obtener Instruccion - pid - %d  - instruccion %s \n",pid,instruccion_->parametros1);
-                }
-                
-            usleep((atoi(kernel_memory.intruccion_delay))*1000);
-            t_paquete* paquete_instruccion_cpu= crear_paquete_op(PEDIR_INSTRUCCION);
-            agregar_instruccion_a_paquete(paquete_instruccion_cpu,instruccion_);
-            enviar_paquete(paquete_instruccion_cpu,conexion);
-
-            eliminar_paquete(paquete_instruccion_cpu);
-            
-            
-            break;
-        case ACTUALIZAR_CONTEXTO:
-            
-            t_list* pid_contexto_actualizada=recibir_entero_contexto(conexion);
-            int pid_actualizar_contexo= list_get(pid_contexto_actualizada,0);
-            t_contexto_ejecucion* context=list_get(pid_contexto_actualizada,1);
-            actualizar_contexto(pid_actualizar_contexo,context);
-
-        break;
-        case CONTEXTO_EJECUCION:
-            int pid_ejecutando=recibir_entero(conexion);
-            estructura_del_proceso* pepe= buscar_proceso(pid_ejecutando);
-            t_paquete* p_context=crear_paquete_op(CONTEXTO_EJECUCION);
-            agregar_contexto(p_context,pepe->registros);
-            enviar_paquete(p_context,conexion);
-            eliminar_paquete(p_context);
-
-            break;
-        case PEDIR_TAM_MAX_SEGMENTO:
-                log_info(logger, "CPU solicitó el tamaño máximo de segmento\n");
-                int tam_max_segmento = atoi(kernel_memory.segmento_max);
-                t_paquete * mechi=crear_paquete_op(OK);
-                agregar_entero_a_paquete(mechi,tam_max_segmento);
-                enviar_paquete(mechi,conexion);
-                eliminar_paquete(mechi);
-                // enviar_entero(tam_max_segmento, conexion);
-                log_info(logger, "Se envió el tamaño máximo de segmento: %d \n", tam_max_segmento);
-                break;
-
-        case CONSULTAR_SEGMENTO:
-                t_list* paquetito = recibir_paquete(conexion);
-                int pid_en_ejecucion = list_get(paquetito,0);
-                int numero_de_segmento = list_get(paquetito,1);
-                estructura_del_proceso* process = buscar_proceso(pid_en_ejecucion);
-                estructura_del_segmento* el_seg = buscar_segmento(numero_de_segmento, process);
-                stk_estructura* el_stick = stick_buscado(pid_en_ejecucion);
-                int pos_ini_stick = posicion_inicial_del_stick(el_seg);
-                int direccion_base = el_seg->base_direccion;
-                int tamanio_del_seg = el_seg->tamanio_segmento;
-                t_paquete* paquete_con_identificador = crear_paquete_op(RESPUESTA_SEGMENTO);
-                agregar_entero_a_paquete(paquete_con_identificador, &el_stick->id);
-                agregar_entero_a_paquete(paquete_con_identificador, direccion_base);
-                agregar_entero_a_paquete(paquete_con_identificador, tamanio_del_seg);
-                agregar_entero_a_paquete(paquete_con_identificador, pos_ini_stick);
-                agregar_entero_a_paquete(paquete_con_identificador, &el_stick->tama_stk);
-                enviar_paquete(paquete_con_identificador, conexion);
-                eliminar_paquete(paquete_con_identificador);
-                
-             break;
-
-        case PEDIR_TABLA_STICKS:
-                log_info(logger, "CPU solicitó el stick \n");
-                t_list_iterator* iterador_de_sticks = list_iterator_create(sticks);
-                t_paquete* paquete_de_sticks = crear_paquete_op(ENVIAR_TABLA_STICKS);
-                agregar_entero_a_paquete(paquete_de_sticks, list_size(sticks)); 
-                while(list_iterator_has_next(iterador_de_sticks)){
-                    stk_estructura* el_sticky = list_iterator_next(iterador_de_sticks);
-                    agregar_entero_a_paquete(paquete_de_sticks, el_sticky->id);
-                }
-                list_iterator_destroy(iterador_de_sticks);
-                enviar_paquete(paquete_de_sticks, conexion);
-                eliminar_paquete(paquete_de_sticks);
-                log_info(logger, "paquete con todos los sticks enviados \n");
+                eliminar_paquete(paquete_instruccion_cpu);
+                printf("luego de eliminar el paquete de pedir instruccion\n");
                 
                 break;
-        
+            case ACTUALIZAR_CONTEXTO:
+                    printf("dentro de ACTUALIZAR_CONTEXTO\n");
+                    t_list* pid_contexto_actualizada=recibir_entero_contexto(conexion);
+                    int pid_actualizar_contexo= list_get(pid_contexto_actualizada,0);
+                    printf("pid_actualizar_contexto :3\n");
+                    t_contexto_ejecucion* context=list_get(pid_contexto_actualizada,1);
+                    printf("obteniendo contexto a actualizar :D\n");
+                    actualizar_contexto(pid_actualizar_contexo,context);
+                    printf("post_actualizar contexto :D\n");
+                break;
+            case CONTEXTO_EJECUCION:
+                    printf("dentro de contexto de ejecución\n");
+                    int pid_ejecutando=recibir_entero(conexion);
+                    printf("pid_ejecutando de contexto de ejecucion\n");
+                    estructura_del_proceso* pepe= buscar_proceso(pid_ejecutando);
+                    printf("proceso encontrado\n");
+                    t_paquete* p_context=crear_paquete_op(CONTEXTO_EJECUCION);
+                    printf("paquete creado de contexto de ejecucion como respuesta\n");
+                    agregar_contexto(p_context,pepe->registros);
+                    printf("contexto de registros agregado al paquete\n");
+                    enviar_paquete(p_context,conexion);
+                    printf("paquete enviado contexto de ejecucion\n");
+                    eliminar_paquete(p_context);
+                    printf("paquete eliminado contexto de ejecucion\n");
 
-        default:
+                break;
+            case PEDIR_TAM_MAX_SEGMENTO:
+                    log_info(logger, "CPU solicitó el tamaño máximo de segmento\n");
+                    int tam_max_segmento = atoi(kernel_memory.segmento_max);
+                    t_paquete * mechi=crear_paquete_op(OK);
+                    agregar_entero_a_paquete(mechi,tam_max_segmento);
+                    enviar_paquete(mechi,conexion);
+                    eliminar_paquete(mechi);
+                    // enviar_entero(tam_max_segmento, conexion);
+                    log_info(logger, "Se envió el tamaño máximo de segmento: %d \n", tam_max_segmento);
+                    break;
+
+            case CONSULTAR_SEGMENTO:
+                    t_list* paquetito = recibir_paquete(conexion);
+                    int pid_en_ejecucion = list_get(paquetito,0);
+                    int numero_de_segmento = list_get(paquetito,1);
+                    estructura_del_proceso* process = buscar_proceso(pid_en_ejecucion);
+                    estructura_del_segmento* el_seg = buscar_segmento(numero_de_segmento, process);
+                    stk_estructura* el_stick = stick_buscado(pid_en_ejecucion);
+                    int pos_ini_stick = posicion_inicial_del_stick(el_seg);
+                    int direccion_base = el_seg->base_direccion;
+                    int tamanio_del_seg = el_seg->tamanio_segmento;
+                    t_paquete* paquete_con_identificador = crear_paquete_op(RESPUESTA_SEGMENTO);
+                    agregar_entero_a_paquete(paquete_con_identificador, &el_stick->id);
+                    agregar_entero_a_paquete(paquete_con_identificador, direccion_base);
+                    agregar_entero_a_paquete(paquete_con_identificador, tamanio_del_seg);
+                    agregar_entero_a_paquete(paquete_con_identificador, pos_ini_stick);
+                    agregar_entero_a_paquete(paquete_con_identificador, &el_stick->tama_stk);
+                    enviar_paquete(paquete_con_identificador, conexion);
+                    eliminar_paquete(paquete_con_identificador);
+                    
+                break;
+
+            case PEDIR_TABLA_STICKS:
+                    log_info(logger, "CPU solicitó el stick \n");
+                    t_list_iterator* iterador_de_sticks = list_iterator_create(sticks);
+                    // t_paquete* paquete_de_sticks = crear_paquete_op(ENVIAR_TABLA_STICKS);
+                    // agregar_entero_a_paquete(paquete_de_sticks, list_size(sticks)); 
+                    int total_stick=list_size(sticks);
+                    send(conexion,&total_stick,sizeof(int),0);
+                    while(list_iterator_has_next(iterador_de_sticks)){
+                        stk_estructura* el_sticky = list_iterator_next(iterador_de_sticks);
+                        // agregar_entero_a_paquete(paquete_de_sticks, el_sticky->id);
+                        send(conexion,&el_sticky->id,sizeof(int),0);
+                    }
+                    list_iterator_destroy(iterador_de_sticks);
+                    //enviar_paquete(paquete_de_sticks, conexion);
+                    //eliminar_paquete(paquete_de_sticks);
+                    log_info(logger, "paquete con todos los sticks enviados \n");
+                    
+                    break;
+            
+            case -1:
+                    log_info(logger, "se rompió la conexion de cpu che, corta cortá\n");
+                    break;
+            default:
+                break;
+            }
+        if (cod_op==-1){
+            log_info(logger, "se rompió la conexion de cpu che, corta cortá x2\n");
             break;
         }
-
     }
     
 }
