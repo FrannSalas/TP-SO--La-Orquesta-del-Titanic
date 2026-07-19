@@ -489,12 +489,13 @@ void recibir_peticiones_de_cpu(void* arg){
         {
             case PEDIR_INSTRUCCION:
                 printf("dentro de pedir instruccion\n");
-                t_list* prg_counter_pid = recibir_2enteros(conexion);
-                printf("posterior de recibir 2 enteros\n");
-                uint32_t pc=*(uint32_t*)list_get(prg_counter_pid,0);
-                printf("obtenido el PC?\n");
+                t_list* prg_counter_pid=recibir_2enteros(conexion);
+                 printf("TAMAÑNO DEL LISTA %d\n",list_size(prg_counter_pid));
+                 uint32_t pc=*(uint32_t*)list_get(prg_counter_pid,0);
                 int pid= *(int*)list_get(prg_counter_pid,1);
-                printf("luego de encasillar el PC y PID\n");
+                 printf("PRE GET\n ");
+
+                printf("luego de encasillar el PC %d y PID %d\n",pc,pid);
                 list_destroy(prg_counter_pid);
                 printf("luego de liberar\n");
                 t_instruccion* instruccion_ = malloc(sizeof(t_instruccion));
@@ -529,11 +530,12 @@ void recibir_peticiones_de_cpu(void* arg){
             case CONTEXTO_EJECUCION:
                     printf("dentro de contexto de ejecución\n");
                     int pid_ejecutando=recibir_entero(conexion);
-                    printf("pid_ejecutando de contexto de ejecucion\n");
+                    printf("pid_ejecutando de contexto de ejecucion del pid %d \n",pid_ejecutando);
                     estructura_del_proceso* pepe= buscar_proceso(pid_ejecutando);
                     printf("proceso encontrado\n");
                     t_paquete* p_context=crear_paquete_op(CONTEXTO_EJECUCION);
                     printf("paquete creado de contexto de ejecucion como respuesta\n");
+                    agregar_entero_a_paquete(p_context,pid);
                     agregar_contexto(p_context,pepe->registros);
                     printf("contexto de registros agregado al paquete\n");
                     enviar_paquete(p_context,conexion);

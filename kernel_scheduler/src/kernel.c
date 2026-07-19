@@ -40,7 +40,7 @@ int main(int argc, char* argv[]) {
  
     
  
-    printf("despues de IO, antes de crear_proceso_init");
+    
     
     
   
@@ -169,11 +169,11 @@ void* aceptar_cpu(void* sockete){
 //====================Atender CPU=====
 
 void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
-    printf("PEDAZO DE PUTITO ");
+  
     t_cpu_k* cpu=(t_cpu_k*) arg;
     int conexion=cpu->conexion_ks;
     bool cpu_encontrada = false;
-    printf("el keke pasa");
+   
     
     while (1) {
 		int codigo_operacion = recibir_operacion(conexion);
@@ -1656,7 +1656,7 @@ void ejecutar_proceso(t_pcb* proceso){
         agregar_entero_a_paquete(paquete,proceso->pid);
         enviar_paquete(paquete,cpu_libre->conexion_ks);
         eliminar_paquete(paquete);
-
+        printf("ENVIE EL PAQUETE EXECT con el pid %d",cpu_libre->pid_actual);
         if(strcmp(kernel_scheduler.algoritmo_planificador,"RR")==0){
             iniciar_q_x_cpu(cpu_libre,proceso->pid);
         }

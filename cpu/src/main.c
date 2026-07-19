@@ -23,12 +23,13 @@ uint32_t tam_max_segmento;
 t_dictionary* conexiones_mem_sticks;
 
 
-pthread_mutex_t mutex_interrupcion = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_sticks = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_interrupcion;
+pthread_mutex_t mutex_sticks ;
 
 int main(int argc, char* argv[]) {
     saludar("cpu");
-
+    pthread_mutex_init(&mutex_interrupcion,NULL);
+    pthread_mutex_init(&mutex_sticks,NULL);
     if (argc < 3) {
         fprintf (stderr, "Error: Faltan parámetros.\nUso: %s [Archivo Config] [Identificador]\n", argv[0]);
         return EXIT_FAILURE;
@@ -252,7 +253,7 @@ void* recibir_kernel_dispatch(void* args) {
     while(noFinalizar != -1){
         printf("dentro del while de recibir kernel dispatch\n");
         int codigo_operacion = recibir_operacion(SOCKET_CLIENTE_KERNEL_DISPATCH);
-        printf("codigo de operacion recibido: %d \n", codigo_operacion);
+        printf("codigo de operacion recibido: %d  de KS\n", codigo_operacion);
         switch(codigo_operacion){
             case MENSAJE:
                 recibir_mensaje(SOCKET_CLIENTE_KERNEL_DISPATCH);
@@ -264,22 +265,26 @@ void* recibir_kernel_dispatch(void* args) {
 
             case EXEC:
                 pid_ejecutando = recibir_entero(SOCKET_CLIENTE_KERNEL_DISPATCH);
-
+                printf("Solicito Contexto_ejecucion el pid %d\n",pid_ejecutando);
                 t_paquete* paquete_a_memoria = crear_paquete_op(CONTEXTO_EJECUCION);
                 agregar_entero_a_paquete(paquete_a_memoria, pid_ejecutando);
                 enviar_paquete(paquete_a_memoria, conexion_kernel_memory);
                 eliminar_paquete(paquete_a_memoria);
-
+                
                 int respuesta = recibir_operacion(conexion_kernel_memory);
+                printf("Espero contexto respesta es %d\n",respuesta);
                 respuesta = respuesta + 0;
-
+                
                 if (contexto_ejecutando != NULL) { //Libero el contexto anterior antes de pisarlo (me evito memory leaks)
                     free(contexto_ejecutando);
                     contexto_ejecutando = NULL;
                 }
-
-                contexto_ejecutando = recibir_entero_contexto(conexion_kernel_memory);
-
+                t_list* xd =recibir_entero_contexto(conexion_kernel_memory);
+                int basura=(int)(intptr_t)list_get(xd,0);
+                contexto_ejecutando = (t_contexto_ejecucion*)list_get(xd,1);
+                printf("Recibi el conexto_ejecucuoion \n");
+                list_destroy(xd);
+                printf("MIERDA DE MUTEX");
                 pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = 0; 
                 pthread_mutex_unlock(&mutex_interrupcion);
@@ -342,8 +347,10 @@ void* recibir_kernel_interrupt(void* args) {
 
 void ejecutar_ciclo_instruccion(){
 	seguir_ejecutando = 1;
+                printf("MIERDA DE Seguirejecutando");
+
     while(seguir_ejecutando){
-    
+        printf("quiero keke (pre fetch)");
         t_instruccion* instruccion = fetch(); 
         if (instruccion == NULL) {
             log_error(logger, "Error al traer la instrucción (Fetch vació) \n");
@@ -377,12 +384,13 @@ void destruir_instruccion(t_instruccion* instr) {
 }
 
 t_instruccion* fetch() {
+    printf("TODO ES UNA MIERDA");
     t_paquete* paquete = crear_paquete_op(PEDIR_INSTRUCCION);
     agregar_enterou32_a_paquete(paquete, contexto_ejecutando->pc);
     agregar_entero_a_paquete(paquete, pid_ejecutando);
     enviar_paquete(paquete, conexion_kernel_memory);
     eliminar_paquete(paquete);
-
+   
     int operacion_recibida = recibir_operacion(conexion_kernel_memory);
     operacion_recibida = operacion_recibida + 0;
     printf("RECIBI LA OPERACION %d",operacion_recibida);
