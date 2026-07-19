@@ -24,6 +24,7 @@ t_dictionary* conexiones_mem_sticks;
 
 
 pthread_mutex_t mutex_interrupcion = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_sticks = PTHREAD_MUTEX_INITIALIZER;
 
 int main(int argc, char* argv[]) {
     saludar("cpu");
@@ -74,6 +75,12 @@ int main(int argc, char* argv[]) {
     
     printf("despues de pedir tam max\n");
 
+    //TESTEO DEEP
+    int conexion_km_notif=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU notif", "Kernel_MEME");
+    t_paquete* p_testeo = crear_paquete_op(MENSAJE);
+    agregar_entero_a_paquete(p_testeo, cpu.identificador); // CPU envia cpu.identificador a KM
+    enviar_paquete(p_testeo, conexion_km_notif);
+    eliminar_paquete(p_testeo);
 
     //conexion_mem_stk=realizar_handshake(cpu.ip_mem_stk,cpu.puerto_mem_stk,"CPU","Memory_STK");
     
@@ -100,8 +107,10 @@ int main(int argc, char* argv[]) {
     pthread_create(&thread_interrupt, NULL, recibir_kernel_interrupt, (void*)(intptr_t)conexion_kernel_scheduler_interrupt);
     printf ("hilo interrupt listo \n");
 
-    pthread_create(&thread_kernel_memory, NULL, escuchar_cambios_KM, (void*)(intptr_t)conexion_kernel_memory); // Para atender aviso NUEVO_STICK
+    //pthread_create(&thread_kernel_memory, NULL, escuchar_cambios_KM, (void*)(intptr_t)conexion_kernel_memory); // Para atender aviso NUEVO_STICK
     printf ("hilo km listo \n");
+    
+    pthread_create(&thread_kernel_memory,NULL,escuchar_cambios_KM,(void*)(intptr_t)conexion_km_notif);
 
     pthread_join(thread_dispatch, NULL);
     pthread_join(thread_interrupt, NULL);
@@ -155,7 +164,9 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
     for(int i = 0; i < cantidad_sticks; i++) {
         
         int puerto_stick_id = recibir_entero_crudo(conexion_kernel_memory);
+        pthread_mutex_lock(&mutex_sticks);
         list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
+        pthread_mutex_unlock(&mutex_sticks);
         log_info(logger, "Stick registrado en CPU por Puerto: %d \n", puerto_stick_id);
         // 1. Convertimos el puerto a string (para el handshake y como clave del diccionario)
         char puerto_str[10];
@@ -166,7 +177,9 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
         log_info(logger, "Conexión establecida con STK inicial en puerto %s (Socket: %d)\n", puerto_str, socket_stick);
 
         // 3. Lo guardamos en el diccionario global de la CPU
+        pthread_mutex_lock(&mutex_sticks);
         dictionary_put(conexiones_mem_sticks, puerto_str, (void*)(intptr_t)socket_stick);
+        pthread_mutex_unlock(&mutex_sticks);
         printf("post diccionario put\n");
     }
     printf("fuera del for de recibir tabal sticks en cpu\n");
@@ -174,7 +187,9 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
 
 void registrar_nuevo_stick_en_cpu (int conexion_kernel_memory) {
     int puerto_stick_id = recibir_entero (conexion_kernel_memory);
+    pthread_mutex_lock(&mutex_sticks);
     list_add(puertos_sticks_activos, (void*)(intptr_t)puerto_stick_id);
+    pthread_mutex_unlock(&mutex_sticks);
     log_info(logger, "## Actualización: Nuevo stick registrado en Puerto %d \n", puerto_stick_id);
     /*char* puerto_del_stick[6];
     printf("pasando de entero a char*\n");
@@ -211,14 +226,17 @@ int obtener_socket_mem_stick(int puerto_id){
     sprintf(puerto_str, "%d", puerto_id); // puerto_id -> int a char
     char key[50];
     sprintf(key, "%s:%s", cpu.ip_mem_stk, puerto_str);
-    
+    pthread_mutex_lock(&mutex_sticks);
     if (dictionary_has_key(conexiones_mem_sticks, key)) {
+        pthread_mutex_unlock(&mutex_sticks);
         return (int)(intptr_t)dictionary_get(conexiones_mem_sticks, key);
     } 
 
     else {
         int nuevo_socket = realizar_handshake(cpu.ip_mem_stk, puerto_str, "CPU", "Memory_STK");
+        pthread_mutex_lock(&mutex_sticks);
         dictionary_put(conexiones_mem_sticks, key, (void*)(intptr_t)nuevo_socket);
+        pthread_mutex_unlock(&mutex_sticks);
         return nuevo_socket;
     }
 }
