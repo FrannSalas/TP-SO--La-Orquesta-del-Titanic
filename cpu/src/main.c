@@ -284,7 +284,7 @@ void* recibir_kernel_dispatch(void* args) {
                 contexto_ejecutando = (t_contexto_ejecucion*)list_get(xd,1);
                 printf("Recibi el conexto_ejecucuoion \n");
                 list_destroy(xd);
-                printf("MIERDA DE MUTEX");
+               
                 pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = 0; 
                 pthread_mutex_unlock(&mutex_interrupcion);
@@ -347,7 +347,7 @@ void* recibir_kernel_interrupt(void* args) {
 
 void ejecutar_ciclo_instruccion(){
 	seguir_ejecutando = 1;
-                printf("MIERDA DE Seguirejecutando");
+               
 
     while(seguir_ejecutando){
         printf("quiero keke (pre fetch)");
@@ -384,7 +384,7 @@ void destruir_instruccion(t_instruccion* instr) {
 }
 
 t_instruccion* fetch() {
-    printf("TODO ES UNA MIERDA");
+   
     t_paquete* paquete = crear_paquete_op(PEDIR_INSTRUCCION);
     agregar_enterou32_a_paquete(paquete, contexto_ejecutando->pc);
     agregar_entero_a_paquete(paquete, pid_ejecutando);
@@ -699,7 +699,7 @@ void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
 
     enviar_paquete(paquete_kernel, socket_kernel_dispatch);
     eliminar_paquete(paquete_kernel);
-
+    printf("Envie el keke \n");
     seguir_ejecutando = 0;
 }
 
@@ -776,11 +776,22 @@ void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
 }
 
 void ejecutar_INIT_PROC(char* archivo, char* prioridad){
-    t_paquete* buffer = crear_paquete_op(0);
+    
+    t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
+    agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
+    agregar_contexto(paquete_memoria, contexto_ejecutando);
+    enviar_paquete(paquete_memoria, conexion_kernel_memory);
+    eliminar_paquete(paquete_memoria);
+    printf("ENVIE A MEMORIA EL INIT_PROC \n");
+    t_paquete* buffer = crear_paquete_op(INIT_PROC);
     agregar_a_paquete(buffer, archivo, strlen(archivo)+1);
-    agregar_a_paquete(buffer, prioridad, strlen(prioridad)+1);
+    int prioridad_modif=atoi(prioridad);
 
-    enviar_syscall_a_kernel(INIT_PROC, buffer->buffer->stream, buffer->buffer->size);
+    agregar_entero_a_paquete(buffer, prioridad_modif);
+    enviar_paquete(buffer,socket_kernel_dispatch);
+    seguir_ejecutando=0;
+    printf("TE ENVIE ALGO A KERNEL S\n");
+   // enviar_syscall_a_kernel(INIT_PROC, buffer->buffer->stream, buffer->buffer->size);
     eliminar_paquete(buffer);
 }
 

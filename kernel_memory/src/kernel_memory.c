@@ -490,11 +490,8 @@ void recibir_peticiones_de_cpu(void* arg){
             case PEDIR_INSTRUCCION:
                 printf("dentro de pedir instruccion\n");
                 t_list* prg_counter_pid=recibir_2enteros(conexion);
-                 printf("TAMAÑNO DEL LISTA %d\n",list_size(prg_counter_pid));
-                 uint32_t pc=(uint32_t*)list_get(prg_counter_pid,0);
+                uint32_t pc=(uint32_t*)list_get(prg_counter_pid,0);
                 int pid= (int*)list_get(prg_counter_pid,1);
-                 printf("PRE GET\n ");
-
                 printf("luego de encasillar el PC %d y PID %d\n",pc,pid);
                 list_destroy(prg_counter_pid);
                 printf("luego de liberar\n");
@@ -513,7 +510,6 @@ void recibir_peticiones_de_cpu(void* arg){
                 printf("instrucciones agregado a paquete\n");
                 enviar_paquete(paquete_instruccion_cpu,conexion);
                 printf("reenviando el paquete a cpu de pedir instruccion\n");
-
                 eliminar_paquete(paquete_instruccion_cpu);
                 printf("luego de eliminar el paquete de pedir instruccion\n");
                 
@@ -522,11 +518,9 @@ void recibir_peticiones_de_cpu(void* arg){
                     printf("dentro de ACTUALIZAR_CONTEXTO\n");
                     t_list* pid_contexto_actualizada=recibir_entero_contexto(conexion);
                     int pid_actualizar_contexo= list_get(pid_contexto_actualizada,0);
-                    printf("pid_actualizar_contexto :3\n");
+                    printf("pid_actualizar_contexto %d \n",pid_actualizar_contexo);
                     t_contexto_ejecucion* context=list_get(pid_contexto_actualizada,1);
-                    printf("obteniendo contexto a actualizar :D\n");
                     actualizar_contexto(pid_actualizar_contexo,context);
-                    printf("post_actualizar contexto :D\n");
                 break;
             case CONTEXTO_EJECUCION:
                     printf("dentro de contexto de ejecución\n");

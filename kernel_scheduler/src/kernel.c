@@ -123,7 +123,7 @@ void* aceptar_cpu(void* sockete){
     odio_op* esta_locura=(odio_op*)sockete;
 
     while(1){
-        printf("se conecto dis");
+        
         int conexion_cpu_n=esperar_cliente(esta_locura->sokete_dis);
         int conexion_cpu_inter=esperar_cliente(esta_locura->sokete_inter);
 
@@ -197,34 +197,36 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             }
             break;
         }
-
-		switch (codigo_operacion) {
+        printf("CODIGO OPERACION %d \n",codigo_operacion);
+	switch (codigo_operacion) {
 		case INIT_PROC:
-
-            char*  archivo;
-
-            int prioridad;
-            
+            printf("Recibi el keke \n");
+    
             t_list * archivo_prioridad= recibir_string_entero(conexion);
             
-            archivo=list_get(archivo_prioridad,0);
+            printf("Tamanio del archivo %d \n",list_size(archivo_prioridad));
+
+            char* archivo=list_get(archivo_prioridad,0);
             
-            prioridad= *(int*)list_get(archivo_prioridad,1);
+            int prioridad= list_get(archivo_prioridad,1);
           
-            list_destroy(archivo_prioridad);
             
+            
+             printf("me llego el init_proc con prioridad %d",prioridad);
+
             t_pcb* proceso=crear_pcb(archivo,prioridad);
 
-            free(archivo);
+          
            
             pthread_mutex_lock(&mutex_cola_new);
             
             list_add(cola_new,proceso);    
             
             pthread_mutex_unlock(&mutex_cola_new);
-
+            list_destroy(archivo_prioridad);
+            free(archivo);
             sem_post(&sem_procesos_en_new);
-
+            
             break;
         case EXIT:
 			
@@ -936,6 +938,7 @@ t_pcb* crear_pcb(char* archivo, int prioridad){
     pthread_mutex_unlock(&mutex_iniciar_pid);
     t_paquete* pid_arc=crear_paquete_op(CREACION_DE_PROCESO);
 
+    printf("ENVIE EL PID a MEME  %d \n",pcb->pid);
     agregar_a_paquete(pid_arc,archivo,strlen(archivo)+1);
 
     agregar_entero_a_paquete(pid_arc,pcb->pid);
@@ -1502,7 +1505,7 @@ void *exect_process(){
              continue;
              
          }
-         printf("estoy por ensima de proceos_exct");
+         
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
          if(proceso_exect!=NULL){
            ejecutar_proceso(proceso_exect);
@@ -1532,7 +1535,7 @@ t_pcb* obtener_proceso_segunPlanificador(){
         proceso_a_elegir=buscar_segunCMN_ready();
     }
     if(proceso_a_elegir!=NULL){
-    log_info(logger,"## (%d) pasa del estadoREADY al estado EXEC \n",proceso_a_elegir->pid);
+    log_info(logger,"## (%d) pasa del estado READY al estado EXEC \n",proceso_a_elegir->pid);
     }
     
     return proceso_a_elegir;
@@ -1656,16 +1659,17 @@ void ejecutar_proceso(t_pcb* proceso){
         agregar_entero_a_paquete(paquete,proceso->pid);
         enviar_paquete(paquete,cpu_libre->conexion_ks);
         eliminar_paquete(paquete);
-        printf("ENVIE EL PAQUETE EXECT con el pid %d",cpu_libre->pid_actual);
+    
         if(strcmp(kernel_scheduler.algoritmo_planificador,"RR")==0){
             iniciar_q_x_cpu(cpu_libre,proceso->pid);
         }
         else if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0 && strcmp(colas_cmn[proceso->prioridad_actual]->algorit,"RR")==0){
+            printf("INICIO EL CLOCK");
              iniciar_q_x_cpu(cpu_libre,proceso->pid);
             }
-       }else{
-        agregar_proceso_a_ready(proceso);
-       }
+        }//   }else{
+    //     agregar_proceso_a_ready(proceso);
+    //    }
 }
 
 void iniciar_q_x_cpu(t_cpu_k *cpu, int pid){
@@ -1674,13 +1678,13 @@ void iniciar_q_x_cpu(t_cpu_k *cpu, int pid){
     arg->cpu=cpu;
     arg->pid=pid;
 
-    pthread_t timer_quantum;
+    pthread_t timer_quantumx;
 
     //Crear hilo y pasar parametros
-    pthread_create(&timer_quantum,NULL,timer_quantum,arg);
+    pthread_create(&timer_quantumx,NULL,timer_quantum,arg);
 
     //Hacemos que corra libremente
-    pthread_detach(timer_quantum);
+    pthread_detach(timer_quantumx);
 
 }
 
