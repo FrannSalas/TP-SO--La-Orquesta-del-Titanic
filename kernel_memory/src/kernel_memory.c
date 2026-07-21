@@ -269,12 +269,14 @@ void recibir_KS(){
                 pthread_mutex_unlock(&mutex_estructuras_memoria);
                 printf("post mutex\n");
                 t_paquete* paquete_res=crear_paquete_op(OK);
+                printf("creando paquete de respuesta\n");
                 enviar_paquete(paquete_res,cliente_KS);
+                printf("enviando paquete de respuesta\n");
                 eliminar_paquete(paquete_res);
-                list_destroy_and_destroy_elements(pid_archivo,free);
-                 t_paquete* c=crear_paquete_op(OK);
-                enviar_paquete(c,cliente_KS);
-                eliminar_paquete(c);
+                printf("eliminando paquete de respuesta\n");
+                free(nombre_archivo);
+                list_destroy(pid_archivo);
+                printf("despues de destruir la lista de pid y archivo\n");
                 printf("fin\n");
                 break;
             case LECTURA_DE_DATOS:
@@ -351,21 +353,27 @@ t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     t_instruccion *devolver=NULL;
     printf("dentro de Buscar instruccion \n");
     pthread_mutex_lock(&mutex_estructuras_memoria);    
- 
+    printf("antes del for de buscar instruccion\n");
     for(int i =0; i<list_size(lista_de_procesos);i++){
         estructura_del_proceso* pr = list_get(lista_de_procesos,i);
+        printf("dentro del for de buscar instruccion, pid del proceso %d\n",pr->pid_proceso);
         if(pr->pid_proceso==pid_instruccion){
             devolver=list_get(lista_instruciones_pid[i],pc_insturccion);
+            printf("instruccion encontrada %s\n",devolver->parametros1);
         }
     }
+    printf("fuera del for de buscar instruccion\n");
     pthread_mutex_unlock(&mutex_estructuras_memoria);
     printf("el valor de devolver es %s\n",devolver->parametros1);
     return devolver;
 }
 
 void cargar_instrucciones_desde_archi(char* nombre_archivo, t_list* lista_instrucciones){
-    
-    FILE* archivo =fopen(nombre_archivo, "r");
+    char final_archivo[256];
+    //strcat(&final_archivo,"../kernel_memory/prueba/");
+    //strcat(&final_archivo, nombre_archivo);
+    snprintf(final_archivo, sizeof(final_archivo), "../kernel_memory/prueba/%s", nombre_archivo);
+    FILE* archivo =fopen(final_archivo, "r");
 
     if (archivo == NULL) {
         log_error(logger, "No se pudo abrir el archivo de pseudocódigo: %s", nombre_archivo);
@@ -1084,9 +1092,9 @@ void crear_proceso(int pid){
 }
 
 void actualizar_contexto(int pid, t_contexto_ejecucion* contexto){
-
+    printf("dentro de actualizar contexto (la funcion)\n");
     estructura_del_proceso* batata = buscar_proceso(pid); // al ser un listado con los punteros a esos procesos, simplemente modifico el proceso
-
+    printf("proceso encontrado\n");
     batata->registros->ax = contexto->ax;
     batata->registros->bx = contexto->bx;
     batata->registros->cx = contexto->cx;
@@ -1098,7 +1106,7 @@ void actualizar_contexto(int pid, t_contexto_ejecucion* contexto){
     batata->registros->ecx = contexto->ecx;
     batata->registros->edx = contexto->edx;
     batata->registros->si = contexto->si;
-
+    printf("contexto actualizado\n");
 }
 
 estructura_del_proceso* buscar_proceso(int pid){
