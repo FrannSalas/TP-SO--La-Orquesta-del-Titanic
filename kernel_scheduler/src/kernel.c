@@ -1445,44 +1445,43 @@ void agregar_proceso_a_ready(t_pcb* pcb){
            printf("PRIORIDAD DEL PCB %d \n",prioridad_pcb);
            if(prioridad_pcb<niveles_cola){
                if(kernel_scheduler.queue_preemption && list_size(cola_exec)>0){
-                bool es_menor_prio(t_pcb* proceso){return proceso->prioridad_actual<prioridad_pcb;}
+                bool es_menor_prio(t_pcb* proceso){return proceso->prioridad_actual>prioridad_pcb;}
                 printf("entra a ver si hay un proceso de menor prioridad en exec \n");
-                pthread_mutex_lock(&mutex_cpu);
+                printf(" SE HIZO EL MAKE? \n");
                 pthread_mutex_lock(&mutex_cola_exec);
+                pthread_mutex_lock(&mutex_cpu);
                 printf("mutes lockeados \n");
                 printf("tamanio de la lista exec %d\n",list_size(cola_exec));
                 t_pcb* proceso_ejecutando=(t_pcb*)list_find(cola_exec,es_menor_prio);
-                printf("proceso encontrando %d \n",proceso_ejecutando->pid);
+               // printf("proceso encontrando PID %d y PRIO %d \n",proceso_ejecutando->pid, proceso_ejecutando->prioridad_actual);
                 
                 bool es_cpu_de_pid(t_cpu_k* c){return c->pid_actual == proceso_ejecutando->pid;}
                 printf("proceso ejecutando antes del if anidado weon\n");
-                if(proceso_ejecutando->prioridad_actual>pcb->prioridad_actual){
+                if(proceso_ejecutando!=NULL){
+                    printf("proceso encontrando PID %d y PRIO %d \n",proceso_ejecutando->pid, proceso_ejecutando->prioridad_actual);
                     printf("dentro del while de proceso distinto de null\n");
                    
-                    printf("busco cpu de pid weon2\n");
+                    printf("busco cpu de pid weon cpu\n");
                     t_cpu_k* cpu_a_interrumpir = list_find(lista_de_cpu,es_cpu_de_pid);
-                    printf("cpu a interrumpir weon3\n");
+                   
                     if(cpu_a_interrumpir!=NULL && cpu_a_interrumpir->ocupada){
+                         printf("cpu a interrumpir weon encontre cpu id %d\n",cpu_a_interrumpir->id);
                         enviar_interrupcion_rr(cpu_a_interrumpir,proceso_ejecutando->pid);
-                        
+                    
                         log_info(logger_obligatorio,"## (%d) Prioridad:  %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d \n",proceso_ejecutando->pid,proceso_ejecutando->prioridad_actual,pcb->pid,pcb->prioridad_actual);
                     }
-                    pthread_mutex_unlock(&mutex_cola_exec);
                     pthread_mutex_unlock(&mutex_cpu);
-                    printf("libere el cpu kekito");
-                    continue;
                 }
-                     pthread_mutex_unlock(&mutex_cola_exec);
-                    pthread_mutex_unlock(&mutex_cpu);
-                    printf("libere el cpu kekito");
-                
+                    pthread_mutex_unlock(&mutex_cola_exec);
+                   
+                  
                }
                 
                
                pthread_mutex_lock(&colas_cmn[prioridad_pcb]->mutex_cola);
                list_add(colas_cmn[prioridad_pcb]->cola_procesos,pcb);
                pthread_mutex_unlock(&colas_cmn[prioridad_pcb]->mutex_cola);
-               
+               printf(" Agrege el pid a la cola %d \n",pcb->pid);
             }
            else{
                 log_error(logger,"Prioridad %d Fuera del Rango de Prioridad \n",prioridad_pcb);

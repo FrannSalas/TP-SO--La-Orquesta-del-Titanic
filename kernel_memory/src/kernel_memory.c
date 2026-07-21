@@ -372,9 +372,12 @@ void cargar_instrucciones_desde_archi(char* nombre_archivo, t_list* lista_instru
     char final_archivo[256];
     //strcat(&final_archivo,"../kernel_memory/prueba/");
     //strcat(&final_archivo, nombre_archivo);
-    snprintf(final_archivo, sizeof(final_archivo), "../kernel_memory/prueba/%s", nombre_archivo);
-    FILE* archivo =fopen(final_archivo, "r");
+    strcpy(final_archivo,"../kernel_memory/prueba/");
+    strcat(final_archivo,nombre_archivo);
 
+
+    FILE* archivo =fopen(final_archivo, "r");
+    printf("el archivo es %s \n",final_archivo);
     if (archivo == NULL) {
         log_error(logger, "No se pudo abrir el archivo de pseudocódigo: %s", nombre_archivo);
         return; 
