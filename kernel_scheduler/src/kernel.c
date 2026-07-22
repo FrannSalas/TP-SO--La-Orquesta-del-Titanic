@@ -85,7 +85,7 @@ void* aceptar_io(int socket_io){
     while(1){
         printf("dentro del while \n"); 
         t_io_k* io_a_conectada = malloc(sizeof(t_io_k));
-        printf("IO conectado con malloc \n");e
+        printf("IO conectado con malloc \n");
         int conexion_io_n=esperar_cliente(socket_io);
         printf("Conexion IO aceptada \n");
         int r =recibir_operacion(conexion_io_n);
@@ -664,7 +664,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 t_io_k* io = buscar_io((char*)"SLEEP");
                 if(io!=NULL){
-                t_list* tiempo_pid = recibir_2entero(conexion);
+                t_list* tiempo_pid = recibir_2enteros(conexion);
                 int tiempo =list_get(tiempo_pid,0);
                 int kekito=list_get(tiempo_pid,1);
                 printf("A ver si ahora funca esta VERGAAAAAAAAAA \n");
