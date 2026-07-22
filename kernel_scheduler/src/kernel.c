@@ -60,7 +60,7 @@ void iniciar_serv_io(){
    
     
     int socket_io=iniciar_servidor(kernel_scheduler.puerto_io);
-
+    printf("Servidor IO iniciado en puerto %d \n",kernel_scheduler.puerto_io);
     ///EEE depende el peor caso esd LEAN 
     //int conexion_IO = esperar_cliente(socket_io);
     //y dentro del hilo hay un esperar cliente
@@ -71,25 +71,31 @@ void iniciar_serv_io(){
     // Paso 3: darte de baja y ser uber
     //tengo el FAT64 (usb killer) 
     pthread_t hilo_io_acepct;
-  
+    printf("hilo creado, armando hilos\n");
     // NO ENTRA EN EL IO TIRA ERROR 
     pthread_create(&hilo_io_acepct,NULL,aceptar_io,(void *)(intptr_t)socket_io);
-    sleep(2);
-  
-    sleep(2);
+
     pthread_detach(&hilo_io_acepct);
   
     // PROBA sino me mato pls! 
 } 
 
 void* aceptar_io(int socket_io){
-    
+    printf("Esperando IO \n");
     while(1){
+        printf("dentro del while \n"); 
         t_io_k* io_a_conectada = malloc(sizeof(t_io_k));
+        printf("IO conectado con malloc \n");e
         int conexion_io_n=esperar_cliente(socket_io);
+        printf("Conexion IO aceptada \n");
         int r =recibir_operacion(conexion_io_n);
+        printf("Operacion IO recibida %d \n",r);
         io_a_conectada->tipo_io =recibir_string(conexion_io_n,logger);
+        printf("TIPO IO\n");
         io_a_conectada->conexion_io_k=conexion_io_n;
+        printf("conexion IO guardada \n");
+        log_info(logger_obligatorio,"## IO de tipo %s Conectada \n",io_a_conectada->tipo_io);
+        //Agrego a la lista de IO conect
 
         pthread_mutex_lock(&mutex_entrada_salida);
         list_add(lista_entrada_salida,io_a_conectada);
@@ -121,7 +127,7 @@ void* aceptar_cpu(void* sockete){
     odio_op* esta_locura=(odio_op*)sockete;
 
     while(1){
-        
+        printf("Esperando CPU \n");
         int conexion_cpu_n=esperar_cliente(esta_locura->sokete_dis);
         int conexion_cpu_inter=esperar_cliente(esta_locura->sokete_inter);
 
@@ -133,7 +139,7 @@ void* aceptar_cpu(void* sockete){
             return c->id == id_cpu;
         }
          pthread_mutex_lock(&mutex_cpu);
-        t_cpu_k* cpu_existente = list_find(lista_de_cpu, (void*)buscar_cpu_por_id);
+         t_cpu_k* cpu_existente = list_find(lista_de_cpu, (void*)buscar_cpu_por_id);
          pthread_mutex_unlock(&mutex_cpu);
 
         if(cpu_existente == NULL){ //Asumimos DISPATCH
@@ -159,6 +165,7 @@ void* aceptar_cpu(void* sockete){
             printf("antes del detach\n");
 
             pthread_detach(&hilo_atiende_cpu_dispatch);
+        }else {continue;
         }
     }
     return NULL;
@@ -199,12 +206,12 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             }
             break;
         }
-        printf("CODIGO OPERACION %d \n",codigo_operacion);
+       
         switch (codigo_operacion) {
             case INIT_PROC:
                 printf("Recibi el keke \n");
         
-                t_list * archivo_prioridad= recibir_string_entero(conexion);
+                t_list * archivo_prioridad= recibir_string_2enteros(conexion);
                 
                 printf("Tamanio del archivo %d \n",list_size(archivo_prioridad));
 
@@ -212,9 +219,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 printf("archivo recibido %s \n",archivo);
                 int prioridad= (int)(uintptr_t)list_get(archivo_prioridad,1);
                 printf("prioridad recibida %d \n",prioridad);
+                int _=list_get(archivo_prioridad,2);
                 
-                
-                printf("me llego el init_proc con prioridad %d",prioridad);
+                printf("me llego el init_proc con prioridad %d con el pid %d",prioridad,_);
 
                 t_pcb* proceso=crear_pcb(archivo,prioridad);
 
@@ -231,14 +238,22 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 
                 break;
             case EXIT:
-                
-                bool buscar_pcb_x_pid(t_pcb* p1){
-                    return p1->pid==cpu->pid_actual;
+                printf("Caso EXIT \n");
+               
+
+                int numero_pid = recibir_entero(conexion);
+                 bool buscar_pcb_x_pid_nigga(t_pcb* p1){
+                    return p1->pid==numero_pid;
                 }
-                
+                printf("Recibí el PID \n");
+               
                 pthread_mutex_lock(&mutex_cola_exec);
-                t_pcb* proceso_a_exit = list_remove_by_condition(cola_exec, buscar_pcb_x_pid);
+                printf("dentro del mutex caquita\n");
+                t_pcb* proceso_a_exit = list_remove_by_condition(cola_exec, buscar_pcb_x_pid_nigga);
+                printf("post proceso a exit\n");
                 pthread_mutex_unlock(&mutex_cola_exec);
+                
+                printf("Salí de la seccion critica \n");
                 if(proceso_a_exit!=NULL){
                 //Poner LOG de exec a exit
                 pthread_mutex_lock(&mutex_cola_exit);
@@ -248,7 +263,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 
                 t_paquete* paquete_fin_proceso = crear_paquete_op(FINALIZACION_DE_PROCESO);
                 
-                agregar_entero_a_paquete(paquete_fin_proceso, cpu->pid_actual);
+                agregar_entero_a_paquete(paquete_fin_proceso,numero_pid);
                 
                 enviar_paquete(paquete_fin_proceso, conexion_memoria);
                 
@@ -646,21 +661,18 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 break;    
             case SLEEP:
-                
-                log_info(logger_obligatorio,"## (%d) - Solicitó syscall: SLEEP \n",cpu->pid_actual);
-                
-                bool buscar_pcb_x_pid_(t_pcb* p1){
-                    return p1->pid==cpu->pid_actual;
-                }
-                pthread_mutex_lock(&mutex_cola_exec);
-                t_pcb* proceso_a_bloquear = list_remove_by_condition(cola_exec,buscar_pcb_x_pid_); // No creo 
-                pthread_mutex_unlock(&mutex_cola_exec);
 
                 t_io_k* io = buscar_io((char*)"SLEEP");
                 if(io!=NULL){
-                int tiempo = recibir_entero(conexion);
+                t_list* tiempo_pid = recibir_2entero(conexion);
+                int tiempo =list_get(tiempo_pid,0);
+                int kekito=list_get(tiempo_pid,1);
+                printf("A ver si ahora funca esta VERGAAAAAAAAAA \n");
+                list_destroy(tiempo_pid);
+                t_pcb* proceso_a_bloquear;
+                proceso_a_bloquear->tiempo_block = temporal_create();
                 
-                proceso_a_bloquear->tiempo_block=temporal_create();
+                log_info(logger_obligatorio,"## (%d) - Solicitó syscall: SLEEP \n",kekito);
                 pthread_mutex_lock(&mutex_cola_block);
                 list_add(cola_block,proceso_a_bloquear);
                 pthread_mutex_unlock(&mutex_cola_block);
@@ -685,11 +697,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             
             case STDIN:
 
-                t_list*  tam_leer_y_dr_fis= recibir_2enteros(conexion);
+                t_list*  tam_leer_y_dr_fis= recibir_3enteros(conexion);
                 
                 uint32_t tam_leer= *(uint32_t*)list_get(tam_leer_y_dr_fis,0);
                 
                 uint32_t dr_fis= *(uint32_t*)list_get(tam_leer_y_dr_fis,1);
+
+                uint32_t pid__ = *(uint32_t*)list_get(tam_leer_y_dr_fis,2);
                 
                 list_destroy(tam_leer_y_dr_fis);
 
@@ -750,10 +764,11 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 break;
             case STDOUT:
-                t_list*  tam_leer_y_dr_fis_= recibir_2enteros(conexion);
+                t_list*  tam_leer_y_dr_fis_= recibir_3enteros(conexion);
                 
                 uint32_t tam_leer_= *(uint32_t*)list_get(tam_leer_y_dr_fis_,1);
                 uint32_t dr_fis_= *(uint32_t*)list_get(tam_leer_y_dr_fis_,0);
+                uint32_t __= *(uint32_t*)list_get(tam_leer_y_dr_fis_,2);
                 ///PROCESO DE EXECT TO BOLOCK
                 list_destroy(tam_leer_y_dr_fis_);
 
@@ -1440,7 +1455,8 @@ void* ready_process(){
 void agregar_proceso_a_ready(t_pcb* pcb){
    
     if (strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0 && colas_cmn!=NULL)
-        {
+        {   
+            bool soy_salame=true;
            int prioridad_pcb=pcb->prioridad_actual;
            printf("PRIORIDAD DEL PCB %d \n",prioridad_pcb);
            if(prioridad_pcb<niveles_cola){
@@ -1470,16 +1486,24 @@ void agregar_proceso_a_ready(t_pcb* pcb){
                     
                         log_info(logger_obligatorio,"## (%d) Prioridad:  %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d \n",proceso_ejecutando->pid,proceso_ejecutando->prioridad_actual,pcb->pid,pcb->prioridad_actual);
                     }
-                    pthread_mutex_unlock(&mutex_cpu);
+                    if(soy_salame){
+                        pthread_mutex_unlock(&mutex_cpu);
+                        pthread_mutex_unlock(&mutex_cola_exec);
+                        soy_salame=false;
+                    }
                 }
+                    if(soy_salame){
+                    pthread_mutex_unlock(&mutex_cpu);
                     pthread_mutex_unlock(&mutex_cola_exec);
-                   
+                    }    
                   
                }
                 
-               
+               printf("previo del mutex lock de la cola\n");
                pthread_mutex_lock(&colas_cmn[prioridad_pcb]->mutex_cola);
+               printf("antes de agregar a la lista\n");
                list_add(colas_cmn[prioridad_pcb]->cola_procesos,pcb);
+               printf("despues de agregar a la lista\n");
                pthread_mutex_unlock(&colas_cmn[prioridad_pcb]->mutex_cola);
                printf(" Agrege el pid a la cola %d \n",pcb->pid);
             }

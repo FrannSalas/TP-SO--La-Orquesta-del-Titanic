@@ -18,7 +18,7 @@ int swapito;
 int conexion_KS;
 int cliente_KS;
 int cliente_swap;
-t_list* lista_instrucciones_pid;
+t_list** lista_instrucciones_pid ;
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
@@ -27,7 +27,7 @@ int main(int argc, char* argv[]) {
 
     kernel_memory = iniciar_kernel_memory();
 
-    lista_instruciones_pid=NULL;
+    lista_instrucciones_pid =NULL;
 
     sticks = list_create();
 
@@ -251,6 +251,7 @@ void recibir_KS(){
             case CREACION_DE_PROCESO:
                 t_list* pid_archivo= recibir_string_entero(cliente_KS);
                 char* nombre_archivo= list_get(pid_archivo,0);
+                printf("nombre del archivo a crear %s\n", nombre_archivo);
                 int pid = (int)(uintptr_t)list_get(pid_archivo,1);
                 log_info(logger,"## Proceso <Creado> -  PID: %d \n",pid);
                 
@@ -259,12 +260,12 @@ void recibir_KS(){
                 pthread_mutex_lock(&mutex_estructuras_memoria);
                 printf("dentro del mutex\n");
                 int cantidad_procesos = list_size(lista_de_procesos);
-                lista_instruciones_pid=realloc(lista_instruciones_pid,sizeof(t_list*)* cantidad_procesos);
+                lista_instrucciones_pid =realloc(lista_instrucciones_pid ,sizeof(t_list*)* cantidad_procesos);
                 printf("post realloc\n");
                 int indice_nuevo = cantidad_procesos - 1;
-                lista_instruciones_pid[indice_nuevo] = list_create();
+                lista_instrucciones_pid [indice_nuevo] = list_create();
                 log_info(logger," %s",nombre_archivo); //make 
-                cargar_instrucciones_desde_archi(nombre_archivo,lista_instruciones_pid[indice_nuevo]);
+                cargar_instrucciones_desde_archi(nombre_archivo,lista_instrucciones_pid [indice_nuevo]);
                 printf("carga instrucciones desde archivo\n");
                 pthread_mutex_unlock(&mutex_estructuras_memoria);
                 printf("post mutex\n");
@@ -357,8 +358,10 @@ t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     for(int i =0; i<list_size(lista_de_procesos);i++){
         estructura_del_proceso* pr = list_get(lista_de_procesos,i);
         printf("dentro del for de buscar instruccion, pid del proceso %d\n",pr->pid_proceso);
+        printf("pid instruccion: %d\n", pid_instruccion);
         if(pr->pid_proceso==pid_instruccion){
-            devolver=list_get(lista_instruciones_pid[i],pc_insturccion);
+            printf("dentro del if de si el pid_proceso == pid instruccion\n");
+            devolver= list_get(lista_instrucciones_pid [i],pc_insturccion);
             printf("instruccion encontrada %s\n",devolver->parametros1);
         }
     }
@@ -374,10 +377,12 @@ void cargar_instrucciones_desde_archi(char* nombre_archivo, t_list* lista_instru
     //strcat(&final_archivo, nombre_archivo);
     strcpy(final_archivo,"../kernel_memory/prueba/");
     strcat(final_archivo,nombre_archivo);
+    printf("final_archivo: %s \n",final_archivo);
+    //snprintf(final_archivo, sizeof(final_archivo), "%s%s", kernel_memory.script_base, nombre_archivo);
 
-
+    
     FILE* archivo =fopen(final_archivo, "r");
-    printf("el archivo es %s \n",final_archivo);
+    printf("el archivo es %s \n",nombre_archivo);
     if (archivo == NULL) {
         log_error(logger, "No se pudo abrir el archivo de pseudocódigo: %s", nombre_archivo);
         return; 

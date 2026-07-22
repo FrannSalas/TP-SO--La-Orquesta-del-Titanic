@@ -235,8 +235,11 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
 void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
 
     pthread_mutex_lock(&mutex_memoria);
+    printf("escribiendo en memoria sticky\n");
     memcpy(buffer_de_la_memoria + posicion, dato, tamanio_del_dato);
+    printf("escrito en memoria sticky\n");
     usleep(atoi(memory_stk.memory_delay));
+    printf("desbloqueando mutex memoria sticky\n");
     pthread_mutex_unlock(&mutex_memoria);
     
     log_info(logger,"##Escritura de %d bytes\n", tamanio_del_dato);
@@ -248,8 +251,11 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     void* dato = malloc(tamanio_de_lectura);
 
     pthread_mutex_lock(&mutex_memoria);
+    printf("leyendo de memoria sticky\n");
     memcpy(dato, buffer_de_la_memoria + posicion, tamanio_de_lectura);
+    printf("leido de memoria sticky\n");
     usleep(atoi(memory_stk.memory_delay));
+    printf("desbloqueando mutex memoria sticky\n");
     pthread_mutex_unlock(&mutex_memoria);
 
     log_info(logger, "## Lectura de %d bytes\n", tamanio_de_lectura);

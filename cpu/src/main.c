@@ -53,13 +53,13 @@ int main(int argc, char* argv[]) {
     agregar_entero_a_paquete(paquete_inicial_KS, cpu.identificador); // CPU envia cpu.identificador a KS
     enviar_paquete(paquete_inicial_KS, conexion_kernel_scheduler_dispatch);
     eliminar_paquete(paquete_inicial_KS);
+    printf("CONEXION KERNEL DISPATCH HECHO");
 
     conexion_kernel_scheduler_interrupt = realizar_handshake(cpu.ip_kernel_scheduler,cpu.puerto_escucha_interrupt,"CPU","Kenrel_interr");
-    t_paquete* paquete_inicial_KS_2 = crear_paquete_op(MENSAJE);
-    enviar_paquete(paquete_inicial_KS_2, conexion_kernel_scheduler_interrupt);
-    eliminar_paquete(paquete_inicial_KS_2);
+    printf("CONEXION KERNEL INTERRUPT HECHO");
 
     conexion_kernel_memory=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU","Kenrel_Memory");
+    printf("CONEXION KERNEL MEMORY HECHO");
     t_paquete* paquete_inicial_KM = crear_paquete_op(MENSAJE);
     agregar_entero_a_paquete(paquete_inicial_KM, cpu.identificador); // CPU envia cpu.identificador a KM
     enviar_paquete(paquete_inicial_KM, conexion_kernel_memory);
@@ -283,7 +283,7 @@ void* recibir_kernel_dispatch(void* args) {
                 contexto_ejecutando = (t_contexto_ejecucion*)list_get(xd,1);
                 printf("Recibi el conexto_ejecucuoion \n");
                 list_destroy(xd);
-               
+                printf("se destruye lista");
                 pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = 0; 
                 pthread_mutex_unlock(&mutex_interrupcion);
@@ -383,18 +383,24 @@ void destruir_instruccion(t_instruccion* instr) {
 }
 
 t_instruccion* fetch() {
-   
+    printf("quiero keke (fetch)\n");
     t_paquete* paquete = crear_paquete_op(PEDIR_INSTRUCCION);
+    printf("quiero keke (fetch) 2\n");
     agregar_enterou32_a_paquete(paquete, contexto_ejecutando->pc);
+    printf("quiero keke (fetch) 3\n");
     agregar_entero_a_paquete(paquete, pid_ejecutando);
+    printf("quiero keke (fetch) 3.5\n");
     enviar_paquete(paquete, conexion_kernel_memory);
     eliminar_paquete(paquete);
-   
+    printf("quiero keke (fetch) 4\n");
     int operacion_recibida = recibir_operacion(conexion_kernel_memory);
-    operacion_recibida = operacion_recibida + 0;
+    printf("la operacion recibida es %d \n",operacion_recibida);
+    operacion_recibida = operacion_recibida;
     printf("RECIBI LA OPERACION %d",operacion_recibida);
     t_instruccion* instruccion;
+    printf("SE PREPARA PARA RECIBIR INSTRUCCION");
     instruccion = recibir_instruccion(conexion_kernel_memory);
+    printf("SE RECIBIO LA INSTRUCCION");
     return instruccion;
 }
 
@@ -688,17 +694,20 @@ void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
     agregar_contexto(paquete_memoria, contexto_ejecutando);
     enviar_paquete(paquete_memoria, conexion_kernel_memory);
     eliminar_paquete(paquete_memoria);
+    
+    printf("Envie a memoria y estoy por enviar el INIT PROC \n");
 
     t_paquete* paquete_kernel = crear_paquete_op(codigo);
-    agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
 
     if(buffer != NULL && size > 0){
         agregar_a_paquete(paquete_kernel, buffer, size); // Este if hace que funcione para cualquiera de las funciones, si tiene otro parametro lo agrega y sino sale y envía el paquete solo con el pid
     }
+    agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
 
     enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
     eliminar_paquete(paquete_kernel);
-    printf("Envie el keke \n");
+    
+    printf("TE ENVIE ALGO A KERNEL S\n");
     seguir_ejecutando = 0;
 }
 
@@ -728,7 +737,8 @@ void ejecutar_MEM_FREE(char* id_segmento){
 }
 
 void ejecutar_SLEEP(char* tiempo){
-    enviar_syscall_a_kernel(SLEEP, tiempo, strlen(tiempo)+1);
+    int x_sexo=atoi(tiempo);
+    enviar_syscall_a_kernel(SLEEP, x_sexo, sizeof(int));
 }
 
 void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){
@@ -781,20 +791,21 @@ void ejecutar_INIT_PROC(char* archivo, char* prioridad){
     agregar_contexto(paquete_memoria, contexto_ejecutando);
     enviar_paquete(paquete_memoria, conexion_kernel_memory);
     eliminar_paquete(paquete_memoria);
-    printf("ENVIE A MEMORIA EL INIT_PROC \n");
-    t_paquete* buffer = crear_paquete_op(INIT_PROC);
-    agregar_a_paquete(buffer, archivo, strlen(archivo)+1);
+    
+    printf("Envie a memoria y estoy por enviar el INIT PROC \n");
+
+
+    t_paquete* p_kernel = crear_paquete_op(INIT_PROC);
+    agregar_a_paquete(p_kernel, archivo, strlen(archivo)+1);
     int prioridad_modif=atoi(prioridad);
     printf("PRIORIDAD MODIF %d \n",prioridad_modif);
-    agregar_entero_a_paquete(buffer, prioridad_modif);
-    printf("apunto de enviar INIT_PROC a kernel S \n");
-    enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
-    printf("ENVIE A KERNEL dispatch %d \n", conexion_kernel_scheduler_dispatch);
-    printf("ENVIE A KERNEL EL INIT_PROC \n");
-    seguir_ejecutando=0;
-    printf("TE ENVIE ALGO A KERNEL S\n");
-   // enviar_syscall_a_kernel(INIT_PROC, buffer->buffer->stream, buffer->buffer->size);
-    eliminar_paquete(buffer);
+    agregar_entero_a_paquete(p_kernel, prioridad_modif);
+    agregar_entero_a_paquete(p_kernel,pid_ejecutando);
+    enviar_paquete(p_kernel, conexion_kernel_scheduler_dispatch);
+    eliminar_paquete(p_kernel);
+    
+    
+    //enviar_syscall_a_kernel(INIT_PROC, buffer->buffer->stream, buffer->buffer->size);
     printf("Fin de ejecutar init proc \n");
 }
 
