@@ -669,9 +669,14 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 int kekito=list_get(tiempo_pid,1);
                 printf("A ver si ahora funca esta VERGAAAAAAAAAA \n");
                 list_destroy(tiempo_pid);
-                t_pcb* proceso_a_bloquear;
+                //t_pcb* proceso_a_bloquear;
+//                bool es_estePID(t_pcb* p){return p->pid== cpu->pid_actual;};
+
+                pthread_mutex_lock(&mutex_cola_exec);
+                t_pcb* proceso_a_bloquear = list_remove_by_condition(cola_exec, es_estePID);
+                pthread_mutex_unlock(&mutex_cola_exec);
                 proceso_a_bloquear->tiempo_block = temporal_create();
-                
+
                 log_info(logger_obligatorio,"## (%d) - Solicitó syscall: SLEEP \n",kekito);
                 pthread_mutex_lock(&mutex_cola_block);
                 list_add(cola_block,proceso_a_bloquear);
@@ -683,6 +688,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
                 
+
                 t_paquete* paquete_sleep = crear_paquete_op(SLEEP);
                 
                 agregar_entero_a_paquete(paquete_sleep,cpu->pid_actual);
