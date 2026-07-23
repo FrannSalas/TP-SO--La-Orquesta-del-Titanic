@@ -266,6 +266,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 agregar_entero_a_paquete(paquete_fin_proceso,numero_pid);
                 
                 enviar_paquete(paquete_fin_proceso, conexion_memoria);
+                printf("ACABO DE ENVIAR %d \n", conexion_memoria);
                 
                 eliminar_paquete(paquete_fin_proceso);
                 
@@ -1348,6 +1349,7 @@ void planificar_mediano_plazo(){
 void planificar_corto_plazo(){
     pthread_t hilo_corto_plazo;
     pthread_create(&hilo_corto_plazo, NULL, (void *)exect_process, NULL);
+    printf("Laburó el plani de corto plazo \n");
     pthread_detach(hilo_corto_plazo);
 
     pthread_t hilo_bs;
@@ -1554,6 +1556,7 @@ void *exect_process(){
          t_pcb* proceso_exect = obtener_proceso_segunPlanificador();
          if(proceso_exect!=NULL){
            ejecutar_proceso(proceso_exect);
+           printf("Pudimos ejecutar el proceso \n");
          } else{
             sem_post(&sem_cpu_libre);
             sem_post(&sem_listos_para_exec);
@@ -1709,8 +1712,8 @@ void ejecutar_proceso(t_pcb* proceso){
             iniciar_q_x_cpu(cpu_libre,proceso->pid);
         }
         else if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0 && strcmp(colas_cmn[proceso->prioridad_actual]->algorit,"RR")==0){
-            printf("INICIO EL CLOCK");
-             iniciar_q_x_cpu(cpu_libre,proceso->pid);
+            printf("INICIO EL CLOCK \n");
+             iniciar_q_x_cpu(cpu_libre,(int*)proceso->pid);
             }
         }//   }else{
     //     agregar_proceso_a_ready(proceso);
@@ -1730,6 +1733,8 @@ void iniciar_q_x_cpu(t_cpu_k *cpu, int pid){
 
     //Hacemos que corra libremente
     pthread_detach(timer_quantumx);
+
+    printf("Pude iniciar Q x CPU \n");
 
 }
 

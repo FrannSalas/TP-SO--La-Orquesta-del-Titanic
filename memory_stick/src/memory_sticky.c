@@ -112,10 +112,12 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
         int tamanio;
 		switch (codigo_operacion) {
             case MENSAJE:
+                printf("Caso mensaje \n");
                 recibir_mensaje(conexion);
                 break;
 
             case ESCRITURA_DE_DATOS:
+                printf("caso escritura_de_datos");
                 lista = recibir_paquete(conexion);
                 posicion = *(int*) list_get(lista, 0);
                 tamanio = *(int*) list_get(lista, 1);
@@ -132,6 +134,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
                 break;
 
             case LECTURA_DE_DATOS:
+                printf("caso lectura_de_datos");
                 lista = recibir_paquete(conexion);
                 posicion = *(int*) list_get(lista, 0);
                 tamanio = *(int*) list_get(lista, 1);
@@ -151,10 +154,12 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
                 break;
 
             case -1:
+                printf("caso -1 error bad");
                 log_error(logger, "el cliente se desconecto. Terminando servidor\n");
                 return ;
 
             default:
+                printf("caso default");
                 log_warning(logger,"Operacion desconocida. No quieras meter la pata\n");
                 break;
 
@@ -165,7 +170,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
 void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
     printf("recibir instrucciones de kernel memory\n");
     int codigo_operacion =0;
-    t_list* lista;
+    t_list* lista = list_create();
     int n=0;
     while (1) {
          printf("MUERO 1iteracion : %d \n",n);
@@ -176,9 +181,11 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
         int tamanio;
 		switch (codigo_operacion) {
             case OK:
+                printf("Codigo recibido de KM OK \n");
                 break;
 
             case MENSAJE:
+                printf("Codigo recibido de KM MENSAJE \n");
                 recibir_mensaje(conexion);
                 break;
 

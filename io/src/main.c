@@ -26,11 +26,15 @@ int main(int argc, char* argv[]) {
 
 
     enviar_string(conexion_kernel_sche,io.tipo_io,TIPO_IO);
+    printf("Envié el string %d \n", io.tipo_io);
 
     pthread_t ejecutar_kernel_scheduler;
     pthread_create(&ejecutar_kernel_scheduler,NULL,(void*)exect_request_kernel_sch,(void*)conexion_kernel_sche);
+    printf("JOINEAMOS HILO \n");
     pthread_join(ejecutar_kernel_scheduler,NULL);
+    printf("Hilo JOINEADO. Cerrando conexion \n");
     close(conexion_kernel_sche);
+    printf("Mandamos a ejecutar a KS \n");
 
 
     return 0;

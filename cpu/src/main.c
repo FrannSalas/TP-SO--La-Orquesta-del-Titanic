@@ -278,6 +278,7 @@ void* recibir_kernel_dispatch(void* args) {
                     free(contexto_ejecutando);
                     contexto_ejecutando = NULL;
                 }
+                
                 t_list* xd =recibir_entero_contexto(conexion_kernel_memory);
                 int basura=(int)(intptr_t)list_get(xd,0);
                 contexto_ejecutando = (t_contexto_ejecucion*)list_get(xd,1);
@@ -700,10 +701,11 @@ void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
     t_paquete* paquete_kernel = crear_paquete_op(codigo);
 
     if(buffer != NULL && size > 0){
-        agregar_a_paquete(paquete_kernel, buffer, size); // Este if hace que funcione para cualquiera de las funciones, si tiene otro parametro lo agrega y sino sale y envía el paquete solo con el pid
+        agregar_a_paquete(paquete_kernel, buffer, (uint32_t*)size); // Este if hace que funcione para cualquiera de las funciones, si tiene otro parametro lo agrega y sino sale y envía el paquete solo con el pid
     }
     agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
 
+    printf("Llego a enviar el paquete \n");
     enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
     eliminar_paquete(paquete_kernel);
     
