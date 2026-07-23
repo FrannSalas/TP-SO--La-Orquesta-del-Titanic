@@ -696,10 +696,10 @@ void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
     enviar_paquete(paquete_memoria, conexion_kernel_memory);
     eliminar_paquete(paquete_memoria);
     
-    printf("Envie a memoria y estoy por enviar el INIT PROC \n");
+    printf("Envie a memoria y estoy por enviar el codigo %d \n",codigo);
 
     t_paquete* paquete_kernel = crear_paquete_op(codigo);
-
+    if(buffer== NULL) {printf("NO LLEGO ACA");}
     if(buffer != NULL && size > 0){
         agregar_a_paquete(paquete_kernel, buffer, (uint32_t*)size); // Este if hace que funcione para cualquiera de las funciones, si tiene otro parametro lo agrega y sino sale y envía el paquete solo con el pid
     }
@@ -709,7 +709,7 @@ void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
     enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
     eliminar_paquete(paquete_kernel);
     
-    printf("TE ENVIE ALGO A KERNEL S\n");
+    printf("TE ENVIE ALGO A KERNEL S con el codigo %d \n",codigo);
     seguir_ejecutando = 0;
 }
 
@@ -740,7 +740,27 @@ void ejecutar_MEM_FREE(char* id_segmento){
 
 void ejecutar_SLEEP(char* tiempo){
     int x_sexo=atoi(tiempo);
-    enviar_syscall_a_kernel(SLEEP, x_sexo, sizeof(int));
+    t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
+    agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
+    agregar_contexto(paquete_memoria, contexto_ejecutando);
+    enviar_paquete(paquete_memoria, conexion_kernel_memory);
+    eliminar_paquete(paquete_memoria);
+    
+    printf("Envie a memoria y estoy por enviar el codigo %d \n",SLEEP);
+
+    t_paquete* paquete_kernel = crear_paquete_op(SLEEP);
+    agregar_entero_a_paquete(paquete_kernel, x_sexo); //// Este if hace que funcione para cualquiera de las funciones, si tiene otro parametro lo agrega y sino sale y envía el paquete solo con el pid
+   
+    agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
+
+    printf("Llego a enviar el paquete \n");
+    enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
+    eliminar_paquete(paquete_kernel);
+    
+    printf("TE ENVIE ALGO A KERNEL S con el codigo desde sleep casero %d \n",SLEEP);
+    seguir_ejecutando = 0;
+
+    //enviar_syscall_a_kernel(SLEEP, x_sexo, sizeof(int));
 }
 
 void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){

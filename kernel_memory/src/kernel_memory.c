@@ -354,11 +354,9 @@ t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     t_instruccion *devolver=NULL;
     printf("dentro de Buscar instruccion \n");
     pthread_mutex_lock(&mutex_estructuras_memoria);    
-    printf("antes del for de buscar instruccion\n");
+   
     for(int i =0; i<list_size(lista_de_procesos);i++){
         estructura_del_proceso* pr = list_get(lista_de_procesos,i);
-        printf("dentro del for de buscar instruccion, pid del proceso %d\n",pr->pid_proceso);
-        printf("pid instruccion: %d\n", pid_instruccion);
         if(pr->pid_proceso==pid_instruccion){
             printf("dentro del if de si el pid_proceso == pid instruccion\n");
             devolver= list_get(lista_instrucciones_pid [i],pc_insturccion);
@@ -534,7 +532,7 @@ void recibir_peticiones_de_cpu(void* arg){
                     printf("dentro de ACTUALIZAR_CONTEXTO\n");
                     t_list* pid_contexto_actualizada=recibir_entero_contexto(conexion);
                     int pid_actualizar_contexo= list_get(pid_contexto_actualizada,0);
-                    printf("pid_actualizar_contexto %d \n",pid_actualizar_contexo);
+                    printf("pid_actualizar_contexto pid : %d \n",pid_actualizar_contexo);
                     t_contexto_ejecucion* context=list_get(pid_contexto_actualizada,1);
                     actualizar_contexto(pid_actualizar_contexo,context);
                 break;
@@ -543,7 +541,7 @@ void recibir_peticiones_de_cpu(void* arg){
                     int pid_ejecutando=recibir_entero(conexion);
                     printf("pid_ejecutando de contexto de ejecucion del pid %d \n",pid_ejecutando);
                     estructura_del_proceso* pepe= buscar_proceso(pid_ejecutando);
-                    printf("proceso encontrado pid del proceso %d \n",pepe->pid_proceso);
+                    printf("proceso encontrado pid del proceso %d  dentro de acontexto ejecucion\n",pepe->pid_proceso);
                     t_paquete* p_context=crear_paquete_op(CONTEXTO_EJECUCION);
                     printf("paquete creado de contexto de ejecucion como respuesta\n");
                     agregar_entero_a_paquete(p_context,pid);
@@ -651,7 +649,7 @@ int posicion_inicial_del_stick(estructura_del_segmento* el_segmento){
     }
     
     list_iterator_destroy(iterador);
-
+    return suma_sticks;
 }
 
 
@@ -1057,8 +1055,8 @@ void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion){
 
 void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
     t_paquete* datos_a_leer = crear_paquete_op(LECTURA_DE_DATOS);
-    agregar_a_paquete(datos_a_leer, direccion, sizeof(int));
-    agregar_a_paquete(datos_a_leer, tamanio, sizeof(int));
+    agregar_entero_a_paquete(datos_a_leer, direccion);
+    agregar_entero_a_paquete(datos_a_leer, tamanio);
     enviar_paquete(datos_a_leer, conexion);
     log_info(logger, "paquete de datos que queremos leer a memory stick :b \n");
     eliminar_paquete(datos_a_leer);
@@ -1100,9 +1098,9 @@ void crear_proceso(int pid){
 }
 
 void actualizar_contexto(int pid, t_contexto_ejecucion* contexto){
-    printf("dentro de actualizar contexto (la funcion)\n");
+    printf("dentro de actualizar contexto (la funcion) pid: %d \n",pid);
     estructura_del_proceso* batata = buscar_proceso(pid); // al ser un listado con los punteros a esos procesos, simplemente modifico el proceso
-    printf("proceso encontrado\n");
+    printf("proceso encontrado v1\n");
     batata->registros->ax = contexto->ax;
     batata->registros->bx = contexto->bx;
     batata->registros->cx = contexto->cx;
@@ -1120,13 +1118,22 @@ void actualizar_contexto(int pid, t_contexto_ejecucion* contexto){
 estructura_del_proceso* buscar_proceso(int pid){
 
     bool pid_del_proceso(void* ptr){
-        estructura_del_proceso* proceso0 = (estructura_del_proceso*) ptr;
-        return proceso0->pid_proceso == pid;
+        estructura_del_proceso* proceso_ = (estructura_del_proceso*) ptr;
+        return proceso_->pid_proceso == pid;
     };
+
     pthread_mutex_lock(&mutex_estructuras_memoria);
     estructura_del_proceso* proceso = list_find(lista_de_procesos, (void*) pid_del_proceso);
     pthread_mutex_unlock(&mutex_estructuras_memoria);
+    if(proceso!=NULL){
+     printf("el proceso fue encontrado y tiene pid %d \n",proceso->pid_proceso);
+    
     return proceso;
+    }else {
+        printf("NO SE ENCONTRO EL PROCESO con el PID %d \n",pid);
+        return NULL;
+    }
+    
 }
 
 estructura_del_segmento* buscar_segmento(int numero_segmento, estructura_del_proceso* proceso){
@@ -1146,7 +1153,7 @@ estructura_del_segmento* buscar_segmento(int numero_segmento, estructura_del_pro
 }
 
 t_instruccion instruccion_a_mandar(char* linea){
-    char buffer = strdup(linea);
+    char *buffer = strdup(linea);
     t_instruccion instruccion;
 
     instruccion.parametros1 = NULL;
@@ -1195,10 +1202,10 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
     while(list_iterator_has_next(iterador)){
         void* bytes = leer_segmento(segmento);
         int indice_donde_guardar_bloque = buscar_hueco_en_array();
-            int bytes_leidos = 0;
+            int bytes_leidos;
             void* buffer = malloc(tamanio_bloque);
             int contador_parte_segmento = 0;
-            for(bytes_leidos; bytes_leidos < segmento->tamanio_segmento; bytes_leidos += tamanio_bloque){
+            for(bytes_leidos=0; bytes_leidos < segmento->tamanio_segmento; bytes_leidos += tamanio_bloque){
                 if(indice_donde_guardar_bloque == -1){
                     printf("NO HAY MÁS HUECOS PARA TERMINAR DE SUSPENDER EL PROCESO, YO TIRO ERROCITO CON AMOR");
                     break;//en el enunciado no dice nada, fingimos demencia sobre qué hacer al respecto jaja
@@ -1250,12 +1257,12 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
     pthread_mutex_lock(&mutex_estructuras_memoria);
     while( i < cantidad_de_bloques){ 
         
-        if(array_de_bloques[i].pid_process == pid){
-            list_add_sorted(lista_de_los_bloques, &(array_de_bloques[i]), ete_va_ante);
+        if(array_de_bloques[i].pid_process == proceso->pid_proceso){
+            list_add_sorted(lista_de_los_bloques, &(array_de_bloques[i]),ete_va_ante);
         }
         i++;
     }
-    pthread_mutex_unlock(&mutex_estructuras_memoria);
+    pthread_mutex_unlock(&mutex_estructuras_memoria); 
 
     if(list_is_empty(lista_de_los_bloques)){
         printf("no hay nada en swap");
@@ -1391,6 +1398,7 @@ int buscar_indice_del_proceso(int pid_buscado){
             break;
         }
     }
+    return index_a_remover;
 }
 
 void borrar_proceso(void* elemento) {

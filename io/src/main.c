@@ -51,8 +51,9 @@ int exect_request_kernel_sch(int conexion){
     while(1){
         
         uint32_t pid =0;
-        
-        op_code operacion=recibir_operacion(conexion);
+         
+        int operacion=recibir_operacion(conexion);
+        printf("Recibi la operacion %d",operacion);
         if(operacion<=0){
             break;
         }
@@ -60,16 +61,17 @@ int exect_request_kernel_sch(int conexion){
         switch (operacion)
         {
             case SLEEP:
+
                 t_list* pid_sleep=recibir_2enteros(conexion);
-                pid=(uint32_t)list_get(pid_sleep,1);
+                pid=(uint32_t)list_get(pid_sleep,0);
 
                 log_info(logger,"## PID: %d - Inicio de IO \n",pid);
                 
-                uint ejecutar_sleep=(uint)list_get(pid_sleep,0);
+                uint ejecutar_sleep=(uint)list_get(pid_sleep,1);
 
                 log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos \n",pid,ejecutar_sleep);
 
-                usleep(ejecutar_sleep*1000);
+                usleep(ejecutar_sleep);
                 
                 log_info(logger,"## PID: %d - Fin de IO \n",pid);
 

@@ -153,7 +153,7 @@ void ejecutar_proceso(t_pcb* proceso);
 void iniciar_q_x_cpu(t_cpu_k *cpu, int pid);
 void* timer_quantum(void* arg);
 t_mutex_k* buscar_mutex_n(char* nombre);
-t_io_k* buscar_io(const char* tipo);
+t_io_k* buscar_io( char* tipo);
 uint32_t recalcular_prioridad_propietario(t_pcb* propietario);
 
 

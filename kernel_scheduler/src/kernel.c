@@ -32,9 +32,10 @@ int main(int argc, char* argv[]) {
     log_info(logger_obligatorio,"## Conectado a Kernel Memory \n");
     iniciar_planificacion();
    
-    iniciar_serv_io();
 
     crear_proceso_init(argv[2],0);
+    
+    iniciar_serv_io();
 
     iniciar_serv_cpu();
  
@@ -91,7 +92,7 @@ void* aceptar_io(int socket_io){
         int r =recibir_operacion(conexion_io_n);
         printf("Operacion IO recibida %d \n",r);
         io_a_conectada->tipo_io =recibir_string(conexion_io_n,logger);
-        printf("TIPO IO\n");
+        printf("TIPO IO %s \n",io_a_conectada->tipo_io);
         io_a_conectada->conexion_io_k=conexion_io_n;
         printf("conexion IO guardada \n");
         log_info(logger_obligatorio,"## IO de tipo %s Conectada \n",io_a_conectada->tipo_io);
@@ -183,6 +184,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
     printf("antes del while \n");
     //int codigo_operacion = recibir_operacion(conexion);
     //printf("codigo operacion %d \n",codigo_operacion);
+   
+
     while (1) {
         printf("entro al while \n");
 		int codigo_operacion = recibir_operacion(conexion);
@@ -206,6 +209,11 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             }
             break;
         }
+         pthread_mutex_lock(&mutex_entrada_salida);
+        int total_ios=list_size(lista_entrada_salida);
+   
+        pthread_mutex_unlock(&mutex_entrada_salida);
+        printf(" total de ios %d \n",total_ios);
        
         switch (codigo_operacion) {
             case INIT_PROC:
@@ -662,13 +670,15 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 break;    
             case SLEEP:
-
-                t_io_k* io = buscar_io((char*)"SLEEP");
-                if(io!=NULL){
+                
+               
                 t_list* tiempo_pid = recibir_2enteros(conexion);
                 int tiempo =list_get(tiempo_pid,0);
                 int kekito=list_get(tiempo_pid,1);
-                printf("A ver si ahora funca esta VERGAAAAAAAAAA \n");
+                t_io_k* io = buscar_io("SLEEP");
+                
+                printf("encontre el io\n");
+                
                 list_destroy(tiempo_pid);
                 //t_pcb* proceso_a_bloquear;
 //                bool es_estePID(t_pcb* p){return p->pid== cpu->pid_actual;};
@@ -683,23 +693,24 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 list_add(cola_block,proceso_a_bloquear);
                 pthread_mutex_unlock(&mutex_cola_block);
                 
-                liberar_cpu(cpu);
+                
                 
                 
 
                 log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
                 
+                liberar_cpu(cpu);
 
                 t_paquete* paquete_sleep = crear_paquete_op(SLEEP);
                 
-                agregar_entero_a_paquete(paquete_sleep,cpu->pid_actual);
+                agregar_entero_a_paquete(paquete_sleep,kekito);
 
                 agregar_entero_a_paquete(paquete_sleep,tiempo);
 
                 enviar_paquete(paquete_sleep,io->conexion_io_k);
 
                 eliminar_paquete(paquete_sleep);
-                }
+                
                 break;
             
             case STDIN:
@@ -727,7 +738,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 proceso_a_bloquear_->registros.si=dr_fis;
 
-                liberar_cpu(cpu);
+                
                 
 
 
@@ -743,12 +754,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 
                 log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
 
+                
             
                 //GESTION IO
                 t_io_k* io_ = buscar_io("STDIN");
 
                 //Verificar que el IO está conectado
-                if(!io_){
+                if(io_ ==NULL){
                     log_error(logger, "No hay IO de tipo STDIN conectado \n");
                     pthread_mutex_lock(&mutex_cola_exit);
                     list_add(cola_exit, proceso_a_bloquear_);
@@ -768,6 +780,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 enviar_paquete(paquete_io,io->conexion_io_k);
                 
                 eliminar_paquete(paquete_io);
+
+                liberar_cpu(cpu);
 
                 break;
             case STDOUT:
@@ -825,10 +839,10 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 //GESTION IO
                 
                 
-                    t_io_k* io = buscar_io("STDOUT");
+                    t_io_k* io___ = buscar_io("STDOUT");
 
                     //Verificar que el IO está conectado
-                    if(!io){
+                    if(io___==NULL){
                         log_error(logger, "No hay IO de tipo STDOUT conectado \n");
                         pthread_mutex_lock(&mutex_cola_exit);
                         list_add(cola_exit, proceso_a_bloquear__);
@@ -863,6 +877,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 liberar_cpu(cpu);
                 }
                 }
+
                 break;
             default:
                 log_warning(logger,"Operacion desconocida. No quieras meter la pata \n");
@@ -892,19 +907,27 @@ void liberar_cpu(t_cpu_k* cpu){
 }
 
 // FUN AUx
-t_io_k* buscar_io(const char* tipo){
+t_io_k* buscar_io(char* tipo){
 
+    char* pepito_del_pipo=strdup((tipo));
+    log_debug(logger_obligatorio,"BUSCANDO A %s . . . \n",tipo);
     bool es_tipo_x(t_io_k* io){
 
-        return strcmp(io->tipo_io,tipo) == 0;       //TRUE si son iguales
+        return strcmp(io->tipo_io,pepito_del_pipo) == 0;       //TRUE si son iguales
     }
 
 
     pthread_mutex_lock(&mutex_entrada_salida);
     t_io_k* io_tipo = list_find(lista_entrada_salida,es_tipo_x);
     pthread_mutex_unlock(&mutex_entrada_salida);
-
-    return io_tipo;
+    if(io_tipo!=NULL){printf("IO ENCONTRADA ES DE TIPO %s \n",io_tipo->tipo_io);
+        free(pepito_del_pipo);
+    return io_tipo;}
+    else{
+        printf("IO DE tipo %s \n",pepito_del_pipo);
+        free(pepito_del_pipo);
+        return NULL;
+    }
 }
 
 void cambiar_prioridad_proceso (t_pcb* pcb,uint32_t nuevaPrioridad){

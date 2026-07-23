@@ -28,7 +28,7 @@ t_list** lista_instruciones_pid;
 typedef struct {
     char*segmento_max,
         *compactacion_delay,
-        *intruccion_delay,
+        
         *script_base,
         *puerto_memoria_sticky,
         *puerto_memoria_sticky_control,
@@ -41,6 +41,7 @@ typedef struct {
         *puerto_cpu,
         *puerto_escucha,
         *puerto_scheduler;
+        int intruccion_delay;
 }t_kernel_memory;
 
 typedef struct{
@@ -127,5 +128,6 @@ stk_estructura* stick_buscado(int id_buscado);
 int posicion_inicial_del_stick(estructura_del_segmento* el_segmento);
 int calcular_memoria_libre_total();
 
-
+void agregar_void_a_paquete(t_paquete* p,void* contenido,int tamanio);
+void agregar_instruccion_a_paquete(t_paquete *paquete, t_instruccion *instruccion_nueva);
 #endif
