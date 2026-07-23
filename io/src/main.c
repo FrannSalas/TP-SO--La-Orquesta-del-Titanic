@@ -26,12 +26,12 @@ int main(int argc, char* argv[]) {
 
 
     enviar_string(conexion_kernel_sche,io.tipo_io,TIPO_IO);
-    printf("Envié el string %d \n", io.tipo_io);
+    printf("Envié el string %s \n", io.tipo_io);
 
     pthread_t ejecutar_kernel_scheduler;
     pthread_create(&ejecutar_kernel_scheduler,NULL,(void*)exect_request_kernel_sch,(void*)conexion_kernel_sche);
     printf("JOINEAMOS HILO \n");
-    pthread_join(ejecutar_kernel_scheduler,NULL);
+    pthread_join(&ejecutar_kernel_scheduler,NULL);
     printf("Hilo JOINEADO. Cerrando conexion \n");
     close(conexion_kernel_sche);
     printf("Mandamos a ejecutar a KS \n");
@@ -61,11 +61,11 @@ int exect_request_kernel_sch(int conexion){
         {
             case SLEEP:
                 t_list* pid_sleep=recibir_2enteros(conexion);
-                pid=(uint32_t)list_get(pid_sleep,0);
+                pid=(uint32_t)list_get(pid_sleep,1);
 
                 log_info(logger,"## PID: %d - Inicio de IO \n",pid);
                 
-                uint ejecutar_sleep=(uint)list_get(pid_sleep,1);
+                uint ejecutar_sleep=(uint)list_get(pid_sleep,0);
 
                 log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos \n",pid,ejecutar_sleep);
 

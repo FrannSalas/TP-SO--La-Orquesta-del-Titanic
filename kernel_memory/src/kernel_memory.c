@@ -543,7 +543,7 @@ void recibir_peticiones_de_cpu(void* arg){
                     int pid_ejecutando=recibir_entero(conexion);
                     printf("pid_ejecutando de contexto de ejecucion del pid %d \n",pid_ejecutando);
                     estructura_del_proceso* pepe= buscar_proceso(pid_ejecutando);
-                    printf("proceso encontrado\n");
+                    printf("proceso encontrado pid del proceso %d \n",pepe->pid_proceso);
                     t_paquete* p_context=crear_paquete_op(CONTEXTO_EJECUCION);
                     printf("paquete creado de contexto de ejecucion como respuesta\n");
                     agregar_entero_a_paquete(p_context,pid);
