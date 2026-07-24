@@ -732,16 +732,39 @@ void ejecutar_MUTEX_UNLOCK(char* nombre){
 }
 
 void ejecutar_MEM_ALLOC(char* id_segmento, char* tamanio){
-    t_paquete* buffer = crear_paquete_op(0);
-    agregar_a_paquete(buffer, id_segmento, strlen(id_segmento)+1);
-    agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
+    int id = atoi(id_segmento);
+    int tam = atoi(tamanio);
 
-    enviar_syscall_a_kernel(MEM_ALLOC, buffer->buffer->stream, buffer->buffer->size);
-    eliminar_paquete(buffer);
+
+    // 2. Enviamos los dos enteros limpios al Scheduler
+    t_paquete* paquete_kernel = crear_paquete_op(MEM_ALLOC);
+    agregar_entero_a_paquete(paquete_kernel, id);
+    agregar_entero_a_paquete(paquete_kernel, tam);
+    enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
+    eliminar_paquete(paquete_kernel);
+    //t_paquete* buffer = crear_paquete_op(MEM_ALLOC);
+    //agregar_a_paquete(buffer, id_segmento, strlen(id_segmento)+1);
+    //printf("ID segmento agregado al paquete \n");
+    //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
+    //printf("tamanio agregado al paquete \n");
+    //enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
+   // enviar_syscall_a_kernel(MEM_ALLOC, buffer->buffer->stream, buffer->buffer->size);
+    //eliminar_paquete(buffer);
+    seguir_ejecutando = 0;
+
 }
 
 void ejecutar_MEM_FREE(char* id_segmento){
-    enviar_syscall_a_kernel(MEM_FREE, id_segmento, strlen(id_segmento)+1);
+    //enviar_syscall_a_kernel(MEM_FREE, id_segmento, strlen(id_segmento)+1);
+    int id = atoi(id_segmento);
+
+    t_paquete* paquete_kernel = crear_paquete_op(MEM_FREE);
+    agregar_entero_a_paquete(paquete_kernel, id);
+    enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
+    eliminar_paquete(paquete_kernel);
+
+    seguir_ejecutando = 0;
+
 }
 
 void ejecutar_SLEEP(char* tiempo){
@@ -780,13 +803,15 @@ void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){
     if (dir_fisica = UINT32_MAX) {
         return;
     }
-    t_paquete* buffer = crear_paquete_op(0);
-    agregar_enterou32_a_paquete(buffer, dir_fisica);
+    t_paquete* buffer = crear_paquete_op(STDOUT);
     agregar_enterou32_a_paquete(buffer, tamanio);
+    agregar_enterou32_a_paquete(buffer, dir_fisica);
+    agregar_entero_a_paquete(buffer, pid_ejecutando);
+    enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
     //agregar_a_paquete(buffer, dir_fisica, strlen(dir_fisica)+1);
     //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
 
-    enviar_syscall_a_kernel(STDOUT, buffer->buffer->stream, buffer->buffer->size);
+//    enviar_syscall_a_kernel(STDOUT, buffer->buffer->stream, buffer->buffer->size);
     eliminar_paquete(buffer);
 }
 
@@ -809,7 +834,7 @@ void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
     //agregar_a_paquete(buffer, dir_logica, strlen(dir_logica)+1);
     //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
 
-    enviar_syscall_a_kernel(STDIN, buffer->buffer->stream, buffer->buffer->size);
+    //enviar_syscall_a_kernel(STDIN, buffer->buffer->stream, buffer->buffer->size);
     eliminar_paquete(buffer);
 }
 

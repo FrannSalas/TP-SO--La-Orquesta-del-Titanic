@@ -201,14 +201,18 @@ void recibir_KS(){
         switch(codigo_operacion){
             case CREACION_DE_SEGMENTO:
                 log_info(logger, "Recibiendo solicitud de creación de segmento desde el scheduler\n");
-                t_list* elementos_paquete = recibir_paquete(cliente_KS);
+                t_list* elementos_paquete = recibir_3enteros(cliente_KS);
+                printf("elementos del paquete recibidos\n");
                 int pidDelProceso = (int)(uintptr_t) list_get(elementos_paquete, 0);
                 int idDelSegmento = (int)(uintptr_t) list_get(elementos_paquete, 1);
                 int tamanioDelNuevoSegmento = (int)(uintptr_t) list_get(elementos_paquete, 2);
-                void* bytes_a_escribir = list_get(elementos_paquete, 3);
+                printf("pid del proceso %d, id del segmento %d, tamaño del nuevo segmento %d\n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);
+                
                 estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);
                 if(espacio_disponible == NULL){
+                    printf("no encontramos el espacio disponible\n");
                     int memoria_libre_total = calcular_memoria_libre_total();
+                    printf("memoria libre total: %d \n", memoria_libre_total);
                     if(memoria_libre_total >= tamanioDelNuevoSegmento){
                         t_paquete* paquete = crear_paquete_op(COMPACTAR);
                         enviar_paquete(paquete, conexion_KS);
@@ -222,12 +226,24 @@ void recibir_KS(){
                     }
 
                 }
-                crear_segmento(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, bytes_a_escribir, buscar_espacio(tamanioDelNuevoSegmento));
+
+                void* bytes_a_escribir = malloc(tamanioDelNuevoSegmento);
+                printf("bytes a escribir \n");
+                memset(bytes_a_escribir, 0, tamanioDelNuevoSegmento);
+
+                printf("Antes de crear el segmento\n");
+                crear_segmento(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, bytes_a_escribir, espacio_disponible);
+                printf("FREEEEEEEEEEE\n");
+                free(bytes_a_escribir);
+                printf("antes de crear el paquete OK a KS\n");
                 t_paquete* p=crear_paquete_op(OK);
                 enviar_paquete(p,cliente_KS);
                 eliminar_paquete(p);
-                list_clean_and_destroy_elements(elementos_paquete, free);
+                printf("paquete enviado y eliminado\n");
+                
+                printf("limpiando elementos del paquete original\n");
                 list_destroy(elementos_paquete);
+                printf("fin de creacion de segmento\n");
                 break;
             case FINALIZACION_DE_PROCESO:
                 printf("## Recibiendo solicitud de finalización de proceso desde el scheduler\n");
@@ -799,15 +815,19 @@ void agregar_procesos_a_lista(int pidDelProceso, int idDelSegmento, int tamanioD
 }
 
 void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_escribir, int direccion_espacio, int tamanio_espacio){
+    printf("dentro de escribir de segmento ");
     t_list_iterator* iterador = list_iterator_create(sticks);
+    printf("iterador armado de stick\n");
     stk_estructura* el_estick;
     int suma_sticks = 0; //sumando tamaños para saber en qué sticks estoy
     while(list_iterator_has_next(iterador)){
+        printf("dentro del iterador falofa\n");
         el_estick = list_iterator_next(iterador);
         suma_sticks += el_estick->tama_stk;
         if(suma_sticks > direccion_espacio){
-
+            printf("suma de sticks mayor que la direccion espacio\n");
             if(suma_sticks >= direccion_espacio + tamanioDelNuevoSegmento){
+                printf("antes de escribir dato\n");
                 escribir_dato(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
                 log_info(logger, "enviando data desde primera mano :)\n");
                 break;
@@ -816,13 +836,18 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
                 int bytes_enviados = 0;
                 while (bytes_enviados < tamanioDelNuevoSegmento){   
                     //tamaño del espacio de LA memoria stick 
+                    printf("dentro del while de bytes enviados menor al tamanio del nuevo segmento\n");
                     int tamanio_a_enviar =  fmin(suma_sticks - (direccion_espacio + bytes_enviados), tamanioDelNuevoSegmento - bytes_enviados);
+                    printf("antes de escribir dato v2\n");
                     escribir_dato(direccion_espacio + bytes_enviados - (suma_sticks - tamanio_espacio), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
                     log_info(logger, "enviando data desde el deep loop :D\n");
                     bytes_enviados += tamanio_a_enviar;
+                    printf("bytes a escribir sumado ya\n");
                     if(bytes_enviados < tamanioDelNuevoSegmento && suma_sticks == direccion_espacio + bytes_enviados){
                         if(list_iterator_has_next(iterador)){
+                            printf("patata v1\n");
                             el_estick = list_iterator_next(iterador);
+                            printf("patata v2\n");
                             suma_sticks += el_estick->tama_stk;
                             log_info(logger, "se agregó stick :3\n");
                         } else {
@@ -834,20 +859,28 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
             }
         }
 
-        break;
+        //break;
     }
-
+    printf("patata v5\n");
     list_iterator_destroy(iterador);
 }
 
 void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes){
+    printf("enviandole escritura de datos\n");
     t_paquete* un_nombre = crear_paquete_op(ESCRITURA_DE_DATOS);
-    agregar_a_paquete(un_nombre, direccion, sizeof(int));
-    agregar_a_paquete(un_nombre, tamanio_segmento, sizeof(int));
+    printf("preparando wea 1\n");
+    agregar_entero_a_paquete(un_nombre, direccion);
+    //agregar_a_paquete(un_nombre, direccion, sizeof(int));
+    printf("preparando wea 2\n");
+    agregar_entero_a_paquete(un_nombre, tamanio_segmento);
+    //agregar_a_paquete(un_nombre, tamanio_segmento, sizeof(int));
+    printf("preparando wea 3\n");
     agregar_a_paquete(un_nombre, faltan_los_bytes, tamanio_segmento);
+    printf("preparando wea 4\n");
     enviar_paquete(un_nombre, conexion);
     log_info(logger, "paquete de segmento a memory stick :b \n");
     eliminar_paquete(un_nombre);
+    printf("preparando wea 5\n");
 }
 
 void escritura_datos(int direccion_fisica, int tamanio, void* contenido) {

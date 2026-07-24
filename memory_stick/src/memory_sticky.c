@@ -127,10 +127,10 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
                 list_iterate(lista, (void*) iterator);
 
                 escribir_datos(posicion, tamanio, dato);
-                printf("el tamaño es: %s",tamanio_stk);
-                list_remove(lista, 2);
+                printf("el tamaño es: %d", atoi(tamanio_stk));
+                //list_remove(lista, 2);
                 list_destroy_and_destroy_elements(lista, free);
-                free(dato);
+
                 break;
 
             case LECTURA_DE_DATOS:
@@ -170,7 +170,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
 void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
     printf("recibir instrucciones de kernel memory\n");
     int codigo_operacion =0;
-    t_list* lista = list_create();
+    t_list* lista;
     int n=0;
     while (1) {
          printf("MUERO 1iteracion : %d \n",n);
@@ -199,12 +199,12 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
                 list_iterate(lista, (void*) iterator);
 
                 escribir_datos(posicion, tamanio, dato);
-                printf(tamanio_stk);
+                printf("tamanio stick?: %d\n", atoi(tamanio_stk));
 
-                list_remove(lista, 2);
+                //list_remove(lista, 2);
 
                 list_destroy_and_destroy_elements(lista, free);
-                free(dato);
+                
                 break;
 
             case LECTURA_DE_DATOS:
