@@ -1482,7 +1482,7 @@ void* operaciones_de_memoria(){
             }
             pthread_mutex_unlock(&mutex_cola_exec);
 
-
+            //ola
             sem_post(&sem_listos_para_exit);
 
             sem_post(&sem_termina_kernel);
