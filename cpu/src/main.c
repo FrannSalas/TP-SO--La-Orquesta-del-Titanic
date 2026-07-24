@@ -397,11 +397,11 @@ t_instruccion* fetch() {
     int operacion_recibida = recibir_operacion(conexion_kernel_memory);
     printf("la operacion recibida es %d \n",operacion_recibida);
     operacion_recibida = operacion_recibida;
-    printf("RECIBI LA OPERACION %d",operacion_recibida);
+    printf("RECIBI LA OPERACION %d \n",operacion_recibida);
     t_instruccion* instruccion;
-    printf("SE PREPARA PARA RECIBIR INSTRUCCION");
+    printf("SE PREPARA PARA RECIBIR INSTRUCCION\n");
     instruccion = recibir_instruccion(conexion_kernel_memory);
-    printf("SE RECIBIO LA INSTRUCCION");
+    printf("SE RECIBIO LA INSTRUCCION\n");
     return instruccion;
 }
 
@@ -469,8 +469,10 @@ void checkInturrupt() {
 
             return;
         }
+         pthread_mutex_unlock(&mutex_interrupcion);
     }
-    pthread_mutex_unlock(&mutex_interrupcion);
+     pthread_mutex_unlock(&mutex_interrupcion);
+   
 }
 
 void execute(op_code instruccion_nombre, t_instruccion* instruccion){
@@ -689,17 +691,18 @@ void ejecutar_NOOP () {
 }
 
 void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
-
+    if(codigo!=EXIT && codigo!=INIT_PROC){
     t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
     agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
     agregar_contexto(paquete_memoria, contexto_ejecutando);
     enviar_paquete(paquete_memoria, conexion_kernel_memory);
     eliminar_paquete(paquete_memoria);
-    
     printf("Envie a memoria y estoy por enviar el codigo %d \n",codigo);
+    }
+    
 
     t_paquete* paquete_kernel = crear_paquete_op(codigo);
-    if(buffer== NULL) {printf("NO LLEGO ACA");}
+    if(buffer== NULL) {printf("NO LLEGO ACA\n");}
     if(buffer != NULL && size > 0){
         agregar_a_paquete(paquete_kernel, buffer, (uint32_t*)size); // Este if hace que funcione para cualquiera de las funciones, si tiene otro parametro lo agrega y sino sale y envía el paquete solo con el pid
     }
@@ -711,7 +714,10 @@ void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
     
     printf("TE ENVIE ALGO A KERNEL S con el codigo %d \n",codigo);
     seguir_ejecutando = 0;
-}
+    pthread_mutex_lock(&mutex_interrupcion);
+    hay_interrupcion=codigo==EXIT?1:0;
+    pthread_mutex_unlock(&mutex_interrupcion);
+    }
 
 void ejecutar_MUTEX_CREATE(char* nombre){
     enviar_syscall_a_kernel(MUTEX_CREATE, nombre, strlen(nombre)+1); //+1 por el \0
@@ -795,10 +801,11 @@ void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
         return;
     }
 
-    t_paquete* buffer = crear_paquete_op(0);
-    agregar_enterou32_a_paquete(buffer, dir_fisica);
+    t_paquete* buffer = crear_paquete_op(STDIN);
     agregar_enterou32_a_paquete(buffer, tamanio);
-    
+    agregar_enterou32_a_paquete(buffer, dir_fisica);
+    agregar_entero_a_paquete(buffer, pid_ejecutando);
+    enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
     //agregar_a_paquete(buffer, dir_logica, strlen(dir_logica)+1);
     //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
 
@@ -807,12 +814,6 @@ void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
 }
 
 void ejecutar_INIT_PROC(char* archivo, char* prioridad){
-    
-    t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
-    agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
-    agregar_contexto(paquete_memoria, contexto_ejecutando);
-    enviar_paquete(paquete_memoria, conexion_kernel_memory);
-    eliminar_paquete(paquete_memoria);
     
     printf("Envie a memoria y estoy por enviar el INIT PROC \n");
 

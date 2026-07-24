@@ -18,7 +18,7 @@ int swapito;
 int conexion_KS;
 int cliente_KS;
 int cliente_swap;
-t_list** lista_instrucciones_pid ;
+//t_list** lista_instrucciones_pid ;
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
@@ -27,7 +27,7 @@ int main(int argc, char* argv[]) {
 
     kernel_memory = iniciar_kernel_memory();
 
-    lista_instrucciones_pid =NULL;
+    //lista_instrucciones_pid =NULL;
 
     sticks = list_create();
 
@@ -197,6 +197,7 @@ void recibir_KS(){
 
     while(1){
         int codigo_operacion = recibir_operacion(cliente_KS);
+        log_info(logger, "Recibiendo solicitud de Kernel Scheduler - Código de instrucción: %d \n", codigo_operacion);
         switch(codigo_operacion){
             case CREACION_DE_SEGMENTO:
                 log_info(logger, "Recibiendo solicitud de creación de segmento desde el scheduler\n");
@@ -229,16 +230,18 @@ void recibir_KS(){
                 list_destroy(elementos_paquete);
                 break;
             case FINALIZACION_DE_PROCESO:
-                
+                printf("## Recibiendo solicitud de finalización de proceso desde el scheduler\n");
                 int pid_a_liberar=recibir_entero(cliente_KS);
+                printf("pid a liberar %d\n",pid_a_liberar);
                 //deberia buscara l proceso y liberar todos los segmenteos asociados
                 finalizacion_de_proceso(pid_a_liberar);
+                printf("proceso finalizado\n");
                 //logear_finalizacion de proceso
                 t_paquete* a=crear_paquete_op(OK);
                 enviar_paquete(a,cliente_KS);
                 eliminar_paquete(a);
-
-                    break;
+                printf("paquete de respuesta enviado\n");
+                break;
             case OK_DESALOJO:
                 compactacion();
                 usleep((atoi(kernel_memory.compactacion_delay))*1000);
@@ -257,17 +260,25 @@ void recibir_KS(){
                 
                 crear_proceso(pid); //La instruccion que puede ser es el INITPROC pq ese test crea 3 procesos
                 printf("antes de cargar instrucciones\n");
-                pthread_mutex_lock(&mutex_estructuras_memoria);
-                printf("dentro del mutex\n");
-                int cantidad_procesos = list_size(lista_de_procesos);
-                lista_instrucciones_pid =realloc(lista_instrucciones_pid ,sizeof(t_list*)* cantidad_procesos);
-                printf("post realloc\n");
-                int indice_nuevo = cantidad_procesos - 1;
-                lista_instrucciones_pid [indice_nuevo] = list_create();
-                log_info(logger," %s",nombre_archivo); //make 
-                cargar_instrucciones_desde_archi(nombre_archivo,lista_instrucciones_pid [indice_nuevo]);
-                printf("carga instrucciones desde archivo\n");
-                pthread_mutex_unlock(&mutex_estructuras_memoria);
+                //pthread_mutex_lock(&mutex_estructuras_memoria);
+                //printf("dentro del mutex\n");
+                estructura_del_proceso* proceso_nuevo = buscar_proceso(pid);
+                //int cantidad_procesos = list_size(lista_de_procesos);
+                //lista_instrucciones_pid =realloc(lista_instrucciones_pid ,sizeof(t_list*)* cantidad_procesos);
+                //printf("post realloc\n");
+                //int indice_nuevo = cantidad_procesos - 1;
+                //lista_instrucciones_pid [indice_nuevo] = list_create();
+                //log_info(logger," %s",nombre_archivo); //make 
+                //cargar_instrucciones_desde_archi(nombre_archivo,lista_instrucciones_pid [indice_nuevo]);
+                if(proceso_nuevo != NULL){
+                    cargar_instrucciones_desde_archi(nombre_archivo, proceso_nuevo);
+                    printf("carga instrucciones desde archivo\n");
+                }else{
+                    log_info(logger, "SE ROMPIO EN LA CREACION DE PROCESOS MUCACHOS´\n");
+                }
+                
+                
+                //pthread_mutex_unlock(&mutex_estructuras_memoria);
                 printf("post mutex\n");
                 t_paquete* paquete_res=crear_paquete_op(OK);
                 printf("creando paquete de respuesta\n");
@@ -275,6 +286,7 @@ void recibir_KS(){
                 printf("enviando paquete de respuesta\n");
                 eliminar_paquete(paquete_res);
                 printf("eliminando paquete de respuesta\n");
+                
                 free(nombre_archivo);
                 list_destroy(pid_archivo);
                 printf("despues de destruir la lista de pid y archivo\n");
@@ -348,7 +360,7 @@ void recibir_KS(){
     }
 
 }
-
+/*
 t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     
     t_instruccion *devolver=NULL;
@@ -368,7 +380,27 @@ t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
     printf("el valor de devolver es %s\n",devolver->parametros1);
     return devolver;
 }
+*/
+t_instruccion* buscar_instruccion(uint32_t pc_insturccion, int pid_instruccion){
+    t_instruccion *devolver = NULL;
+    
+    //pthread_mutex_lock(&mutex_estructuras_memoria);    
+    estructura_del_proceso* pr = buscar_proceso(pid_instruccion);
+    
+    if(pr != NULL) {
+        // Bloqueamos ahora para leer la lista de forma segura
+        pthread_mutex_lock(&mutex_estructuras_memoria);    
+        if (pc_insturccion < list_size(pr->instrucciones)) {
+            devolver = list_get(pr->instrucciones, pc_insturccion);
+        }
+        pthread_mutex_unlock(&mutex_estructuras_memoria);
+    }
+    //pthread_mutex_unlock(&mutex_estructuras_memoria);
+    
+    return devolver;
+}
 
+/*
 void cargar_instrucciones_desde_archi(char* nombre_archivo, t_list* lista_instrucciones){
     char final_archivo[256];
     //strcat(&final_archivo,"../kernel_memory/prueba/");
@@ -377,12 +409,12 @@ void cargar_instrucciones_desde_archi(char* nombre_archivo, t_list* lista_instru
     strcat(final_archivo,nombre_archivo);
     printf("final_archivo: %s \n",final_archivo);
     //snprintf(final_archivo, sizeof(final_archivo), "%s%s", kernel_memory.script_base, nombre_archivo);
-
+    free(nombre_archivo);
     
     FILE* archivo =fopen(final_archivo, "r");
-    printf("el archivo es %s \n",nombre_archivo);
+    printf("el archivo es %s \n",final_archivo);
     if (archivo == NULL) {
-        log_error(logger, "No se pudo abrir el archivo de pseudocódigo: %s", nombre_archivo);
+        log_error(logger, "No se pudo abrir el archivo de pseudocódigo: %s", final_archivo);
         return; 
     }
     
@@ -430,6 +462,61 @@ void cargar_instrucciones_desde_archi(char* nombre_archivo, t_list* lista_instru
     }
     fclose(archivo);
 
+}
+*/
+void cargar_instrucciones_desde_archi(char* nombre_archivo, estructura_del_proceso* proceso){
+    
+    char final_archivo[256];
+    //strcat(&final_archivo,"../kernel_memory/prueba/");
+    //strcat(&final_archivo, nombre_archivo);
+    strcpy(final_archivo,"../kernel_memory/prueba/");
+    strcat(final_archivo,nombre_archivo);
+    printf("final_archivo: %s \n",final_archivo);
+    //snprintf(final_archivo, sizeof(final_archivo), "%s%s", kernel_memory.script_base, nombre_archivo);
+    //free(nombre_archivo);
+    
+    FILE* archivo =fopen(final_archivo, "r");
+    printf("el archivo es %s \n",final_archivo);
+    if (archivo == NULL) {
+        log_error(logger, "No se pudo abrir el archivo de pseudocódigo: %s", final_archivo);
+        return; 
+    }
+    
+    
+    int indice_instruccion = 0;
+    char linea[200];
+
+    while(fgets(linea, 200, archivo) != NULL && indice_instruccion < 200){
+
+        if (linea[0] == '\n' || linea[0] == '\r') continue;
+
+        t_instruccion* instruccion = malloc(sizeof(t_instruccion));
+        instruccion->parametros1 = NULL;
+        instruccion->parametros2 = NULL;
+        instruccion->parametros3 = NULL;
+
+        char* tokken = strtok(linea," \t\n\r");
+        int param_count = 0;
+
+        while (tokken != NULL && param_count < 3) {
+            switch (param_count) {
+                case 0: instruccion->parametros1 = strdup(tokken); break;
+                case 1: instruccion->parametros2 = strdup(tokken); break;
+                case 2: instruccion->parametros3 = strdup(tokken); break;
+            }
+            tokken = strtok(NULL, " \t\n\r");
+            param_count++;
+        }
+        
+        if (instruccion->parametros1 != NULL) {
+            // 2. Se inyecta la instrucción directamente a la lista privada del proceso
+            list_add(proceso->instrucciones, instruccion);
+            indice_instruccion++;
+        } else {
+            free(instruccion); 
+        }
+    }
+    fclose(archivo);
 }
 
 void* monitorear_stick_conectado(void* arg) {
@@ -506,7 +593,7 @@ void recibir_peticiones_de_cpu(void* arg){
                 t_list* prg_counter_pid=recibir_2enteros(conexion);
                 uint32_t pc=(uint32_t*)list_get(prg_counter_pid,0);
                 int pid= (int*)list_get(prg_counter_pid,1);
-                printf("luego de encasillar el PC %d y PID %d\n",pc,pid);
+                log_info(logger,"## CPU %d - PID: %d - PC: %d \n", cpu->identificador_cpu, pid, pc);
                 list_destroy(prg_counter_pid);
                 printf("luego de liberar\n");
                 t_instruccion* instruccion_ = malloc(sizeof(t_instruccion));
@@ -1090,6 +1177,7 @@ void crear_proceso(int pid){
     printf("dentro de creacion del proceso, despues de asignar registros\n");
     patata->pid_proceso = pid;
     patata->segmentosss = list_create();
+    patata->instrucciones = list_create();
     printf("pid y lista de segmentos creados en proceso\n");
     pthread_mutex_lock(&mutex_estructuras_memoria);
     list_add(lista_de_procesos, patata);
@@ -1360,31 +1448,43 @@ bool comparar_por_parte(void* a, void* b) {
 }
 
 void finalizacion_de_proceso(int pid){
-    
+    printf("dentro de finalizacion de proceso, pid: %d \n",pid);
     estructura_del_proceso* el_proceso = buscar_proceso(pid);
-    
+    printf("proceso encontrado, pid: %d \n",el_proceso->pid_proceso);
     estructura_del_segmento* el_segmento; 
-
+    printf("eliminando segmentos del proceso, pid: %d \n",el_proceso->pid_proceso);
     while(!list_is_empty(el_proceso->segmentosss)){
         el_segmento = list_get(el_proceso->segmentosss, 0);
-        
+        printf("eliminando segmento, id: %d \n",el_segmento->id_segmento);
         // como eliminar Segmento elimina el elemento/segmento, me mueve el resto de ubicacion, es decir, si borro el que estaba en cero
         // el que estaba en 1 pasa ahora al lugar del 0, y si hago un iterador acá, se pone a mover al siguiente, por eso lo mejor es borrar el primer elemento
         //hasta que quede vacía
         eliminar_segmento(pid, el_segmento->id_segmento);
+        printf("segmento eliminado\n");
     }
-
+    printf("eliminando proceso de la lista, pid: %d \n",el_proceso->pid_proceso);
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     int indice_proceso = buscar_indice_del_proceso(pid);
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
     if(indice_proceso != -1) {
+        printf("proceso encontrado en la lista, eliminando, pid: %d \n",el_proceso->pid_proceso);
+        pthread_mutex_lock(&mutex_estructuras_memoria);
         list_remove_and_destroy_element(lista_de_procesos, indice_proceso, borrar_proceso);
+        pthread_mutex_unlock(&mutex_estructuras_memoria);
+        printf("proceso eliminado de la lista, pid: %d \n", pid);
     }
     pthread_mutex_lock(&mutex_estructuras_memoria);
+    printf("antes del for, pid: %d \n",pid);
     for (int i=0;i<cantidad_de_bloques;i++){
         if (array_de_bloques[i].pid_process==pid){
+            printf("eliminando bloque de swap, pid: %d, bloque: %d \n",pid,i);
             array_de_bloques[i].pid_process=-1;
+            printf("bloque de swap eliminado, pid: %d, bloque: %d \n",pid,i);
         }
     }
+    printf("post for, pid: %d \n",pid);
     pthread_mutex_unlock(&mutex_estructuras_memoria);
+    log_info(logger, "Proceso finalizado correctamente, pid: %d \n",pid);
 }
 
 int buscar_indice_del_proceso(int pid_buscado){

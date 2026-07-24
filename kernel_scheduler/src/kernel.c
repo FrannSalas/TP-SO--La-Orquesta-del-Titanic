@@ -209,12 +209,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             }
             break;
         }
-         pthread_mutex_lock(&mutex_entrada_salida);
-        int total_ios=list_size(lista_entrada_salida);
-   
-        pthread_mutex_unlock(&mutex_entrada_salida);
-        printf(" total de ios %d \n",total_ios);
-       
+    
         switch (codigo_operacion) {
             case INIT_PROC:
                 printf("Recibi el keke \n");
@@ -246,10 +241,10 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 
                 break;
             case EXIT:
-                printf("Caso EXIT \n");
                
-
+               
                 int numero_pid = recibir_entero(conexion);
+                 printf("Caso EXIT %d \n",numero_pid);
                  bool buscar_pcb_x_pid_nigga(t_pcb* p1){
                     return p1->pid==numero_pid;
                 }
@@ -258,31 +253,45 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 pthread_mutex_lock(&mutex_cola_exec);
                 printf("dentro del mutex caquita\n");
                 t_pcb* proceso_a_exit = list_remove_by_condition(cola_exec, buscar_pcb_x_pid_nigga);
-                printf("post proceso a exit\n");
+                //t_pcb* proceso_a_exit = NULL;
+
+                // Búsqueda segura manual (evita bugs de funciones anidadas)
+                /*for(int i = 0; i < list_size(cola_exec); i++) {
+                    t_pcb* p = list_get(cola_exec, i);
+                    if(p->pid == numero_pid) {
+                        proceso_a_exit = list_remove(cola_exec, i);
+                        break;
+                    }
+                }*/
+
+        
                 pthread_mutex_unlock(&mutex_cola_exec);
                 
                 printf("Salí de la seccion critica \n");
-                if(proceso_a_exit!=NULL){
                 //Poner LOG de exec a exit
                 pthread_mutex_lock(&mutex_cola_exit);
                 list_add(cola_exit, proceso_a_exit);
                 pthread_mutex_unlock(&mutex_cola_exit);
                 log_info(logger_obligatorio,"## (%d) Proceso pasa del estado EXEC al estado EXIT \n",proceso_a_exit->pid);
-                
+                    
                 t_paquete* paquete_fin_proceso = crear_paquete_op(FINALIZACION_DE_PROCESO);
-                
+                    
                 agregar_entero_a_paquete(paquete_fin_proceso,numero_pid);
-                
+                    
                 enviar_paquete(paquete_fin_proceso, conexion_memoria);
                 printf("ACABO DE ENVIAR %d \n", conexion_memoria);
-                
-                eliminar_paquete(paquete_fin_proceso);
-                
-                sem_post(&sem_listos_para_exit);
-                
-                liberar_cpu(cpu);
-                
-            }
+                    
+                    eliminar_paquete(paquete_fin_proceso);
+                    
+                    sem_post(&sem_listos_para_exit);
+                    
+                    liberar_cpu(cpu);
+                    /* else {
+                        log_error(logger, "El proceso PID %d no fue encontrado en EXEC al hacer EXIT", numero_pid);
+                    }
+
+                    liberar_cpu(cpu);*/
+
                 break;
             case INTERRUPCION:
                 int pid_devuelto = recibir_entero(conexion);
@@ -888,21 +897,34 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
 //Otra funcion aux
 void liberar_cpu(t_cpu_k* cpu){
+    printf("dentro de liberar_cpu\n");
     pthread_mutex_lock(&mutex_cpu);
+    printf("entro al mutex\n");
     cpu->ocupada = false;
     cpu->pid_actual = -1;
+    printf("cpu %d liberada \n",cpu->id);
     bool pendiente_de_compactacion=cpu->pendiente_compactacion;
+    printf("pendiente de compactacion \n");
     cpu->pendiente_compactacion=false;
     pthread_mutex_unlock(&mutex_cpu);
+    printf("salgo del mutex\n");
     
     sem_post(&sem_cpu_libre);
     pthread_mutex_lock(&mutex_compactacion);
+    printf("entro al mutex de compactacion\n");
 
     if(se_compacto&&pendiente_de_compactacion){
+        printf("entro al if de compactacion v2\n");
         pthread_mutex_unlock(&mutex_compactacion);
         sem_post(&sem_compactacion);
+        printf("salgo del if de compactacion v2\n");
     }
-    pthread_mutex_unlock(&mutex_compactacion);
+    else{
+        printf("entro al else de compactacion v3\n");
+        pthread_mutex_unlock(&mutex_compactacion);
+        printf("salgo del else de compactacion v3\n");
+    }
+
 
 }
 
@@ -1809,8 +1831,8 @@ bool ordenar_suspendidos(t_pcb* p1,t_pcb* p2){
 }
 
 void *block_process(){
+   
     while(1){
-
 
        pthread_mutex_lock(&mutex_cola_block);
        t_list_iterator* cola_block_iterador=list_iterator_create(cola_block);
@@ -1855,6 +1877,8 @@ void *block_process(){
 }
 
 void* suspReady(){
+    
+  
     while(1){
     sem_wait(&sem_hay_block_a_suspReady);
 
@@ -1936,14 +1960,18 @@ void* suspReady(){
 }
 
 void* exit_process(){
+   
     while(1){
+       
         sem_wait(&sem_listos_para_exit);
-        pthread_mutex_lock(&mutex_cola_exit);
         while (!list_is_empty(cola_exit)) {
+             pthread_mutex_lock(&mutex_cola_exit);
             t_pcb* p = list_remove(cola_exit, 0);
+             pthread_mutex_unlock(&mutex_cola_exit);
             if (p) {
                 log_info(logger_obligatorio, "## (%d) Finalizó su ejecución con motivo de EXIT \n", p->pid);
                 free(p->archivo);
+                printf("Entre a la funcion exit \n");
                 if (p->tiempo_block) temporal_destroy(p->tiempo_block);
                 pthread_mutex_lock(&mutex_lista_mutex);
                 for(int i=0;i<list_size(lista_mutex);i++){
@@ -2006,7 +2034,7 @@ void* exit_process(){
                 
             }
         }
-        pthread_mutex_unlock(&mutex_cola_exit);
+       
     }
     return NULL;
 }

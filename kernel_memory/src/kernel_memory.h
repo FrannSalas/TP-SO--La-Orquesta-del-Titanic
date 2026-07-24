@@ -55,6 +55,7 @@ typedef struct{
     int pid_proceso;
     t_contexto_ejecucion* registros;
     t_list* segmentosss;
+    t_list* instrucciones;
 }estructura_del_proceso;
 
 typedef struct{
