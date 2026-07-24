@@ -253,9 +253,7 @@ void recibir_KS(){
                 finalizacion_de_proceso(pid_a_liberar);
                 printf("proceso finalizado\n");
                 //logear_finalizacion de proceso
-                t_paquete* a=crear_paquete_op(OK);
-                enviar_paquete(a,cliente_KS);
-                eliminar_paquete(a);
+              
                 printf("paquete de respuesta enviado\n");
                 break;
             case OK_DESALOJO:
@@ -326,9 +324,7 @@ void recibir_KS(){
                     
                         
                     list_destroy_and_destroy_elements(pid_dr_fis_tam_leer,free);
-                    t_paquete* d=crear_paquete_op(OK);
-                    enviar_paquete(d,cliente_KS);
-                    eliminar_paquete(d);
+                    
                         break;
             case ESCRITURA_DE_DATOS:
                     t_list* elementos_a_escribir = recibir_string_entero(cliente_KS);
@@ -342,33 +338,25 @@ void recibir_KS(){
                     log_info(logger, "##PID: %d - Escritura - Dir. Física: %d - Tamaño: %d \n,", pid_escritura_datos, dir_fisic, tam);
 
                     list_destroy_and_destroy_elements(elementos_a_escribir,free);
-                    t_paquete* f = crear_paquete_op(OK);
-                    enviar_paquete(f,cliente_KS);
-                    eliminar_paquete(f);
+                   
                         break;
             case ELIMINACION_DE_SEGMENTO:
                 t_list* pid_id_segmento=recibir_2enteros(cliente_KS);
                 int pid_eliminacion_segmento=list_get(pid_id_segmento,0),id_seg=list_get(pid_id_segmento,1);
                  eliminar_segmento(pid_eliminacion_segmento,id_seg);
                  list_destroy_and_destroy_elements(pid_id_segmento,free);
-                t_paquete* g=crear_paquete_op(OK);
-                enviar_paquete(g,cliente_KS);
-                eliminar_paquete(g);
+               
                     break;
             case DES_SUSPENCION_DE_PROCESO:
                 int pid_desuspencion_proceso =recibir_entero(cliente_KS);
                 des_suspencion_de_proceso(swapito,pid_desuspencion_proceso);
-                 t_paquete* h=crear_paquete_op(OK);
-                enviar_paquete(h,cliente_KS);
-                eliminar_paquete(h);
+               
                     break;
             case SUSPECION_DE_PROCESO:
                 int pid_suspencion_proceso =recibir_entero(cliente_KS);
                 suspencion_de_procesos(swapito,pid_suspencion_proceso);
-                 t_paquete* i=crear_paquete_op(OK);
-                enviar_paquete(i,cliente_KS);
-                eliminar_paquete(i);
-                    break;
+               
+                break;
 
 
                 

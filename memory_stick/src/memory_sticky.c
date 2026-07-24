@@ -104,10 +104,12 @@ void* esperar_conexiones_cpu(void* arg_socket_servidor) {
 
 void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
     printf("recibir instrucciones de cpu\n");
-    t_list* lista;
+  
     while (1) {
-        printf("quien quiere keke\n");
+        t_list* lista;
+        
 		int codigo_operacion = recibir_operacion(conexion);
+        printf("quien quiere keke Operacion %d  de CPU \n",codigo_operacion);
         int posicion;
         int tamanio;
 		switch (codigo_operacion) {
@@ -119,12 +121,12 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
             case ESCRITURA_DE_DATOS:
                 printf("caso escritura_de_datos");
                 lista = recibir_paquete(conexion);
-                posicion = *(int*) list_get(lista, 0);
-                tamanio = *(int*) list_get(lista, 1);
+                posicion = (int) list_get(lista, 0);
+                tamanio = (int) list_get(lista, 1);
                 void* dato = list_get(lista, 2);
 
-                log_info(logger, "Me llegaron los siguientes valores:\n");
-                list_iterate(lista, (void*) iterator);
+                log_info(logger, "Me llegaron los siguientes valores: \n");
+                //list_iterate(lista, (void*) iterator);
 
                 escribir_datos(posicion, tamanio, dato);
                 printf("el tamaño es: %d", atoi(tamanio_stk));
@@ -135,9 +137,9 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
 
             case LECTURA_DE_DATOS:
                 printf("caso lectura_de_datos");
-                lista = recibir_paquete(conexion);
-                posicion = *(int*) list_get(lista, 0);
-                tamanio = *(int*) list_get(lista, 1);
+                lista = recibir_2enteros(conexion);
+                posicion =(int) list_get(lista, 0);
+                tamanio = (int) list_get(lista, 1);
 
                 log_info(logger, "Me llegaron los siguientes valores:\n");
                 list_iterate(lista, (void*) iterator);
@@ -172,11 +174,14 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
     int codigo_operacion =0;
     t_list* lista;
     int n=0;
+     int posicion;
     while (1) {
          printf("MUERO 1iteracion : %d \n",n);
          n++;
+         t_list* lista;
 	    codigo_operacion = recibir_operacion(conexion);
-        int posicion;
+        printf("Muero con la operacion %d  de Memoria Jajaja\n",codigo_operacion);
+       
         printf("Operacion pinchada");
         int tamanio;
 		switch (codigo_operacion) {
@@ -191,8 +196,8 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
 
             case ESCRITURA_DE_DATOS:
                 lista = recibir_paquete(conexion);
-                posicion = *(int*) list_get(lista, 0);
-                tamanio = *(int*) list_get(lista, 1);
+                posicion = (int) list_get(lista, 0);
+                tamanio = (int) list_get(lista, 1);
                 void* dato = list_get(lista, 2);
 
                 log_info(logger, "Me llegaron los siguientes valores:\n");
@@ -208,9 +213,9 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
                 break;
 
             case LECTURA_DE_DATOS:
-                lista = recibir_paquete(conexion);
-                posicion = *(int*) list_get(lista, 0);
-                tamanio = *(int*) list_get(lista, 1);
+                lista = recibir_2enteros(conexion);
+                posicion = (int*) list_get(lista, 0);
+                tamanio = (int*) list_get(lista, 1);
 
                 log_info(logger, "Me llegaron los siguientes valores:\n");
                 list_iterate(lista, (void*) iterator);
@@ -241,9 +246,14 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
 //el indice (cual memory stick), la posicion inicial donde se guardaria , el dato y el tamaño del dato
 void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
 
+    printf("Jajaja Pobre mutex\n");
     pthread_mutex_lock(&mutex_memoria);
+     printf("Jajaja in mutex\n");
     printf("escribiendo en memoria sticky\n");
-    memcpy(buffer_de_la_memoria + posicion, dato, tamanio_del_dato);
+    buffer_de_la_memoria+=posicion;
+    printf("La culpa la tiene jajhang\n");
+    memcpy(buffer_de_la_memoria,dato, tamanio_del_dato);
+    printf("Jajaja buffer_de_la_meme");
     printf("escrito en memoria sticky\n");
     usleep(atoi(memory_stk.memory_delay));
     printf("desbloqueando mutex memoria sticky\n");
