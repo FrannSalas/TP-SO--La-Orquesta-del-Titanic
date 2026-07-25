@@ -308,9 +308,9 @@ void recibir_KS(){
                 break;
             case LECTURA_DE_DATOS:
                     t_list*  pid_dr_fis_tam_leer = recibir_3enteros(cliente_KS);
-                    int pid_lectura_datos=list_get(pid_dr_fis_tam_leer,0); //no lo usa para que lo tiene?
-                    int drFis=list_get(pid_dr_fis_tam_leer,1);
-                    int tamanio=list_get(pid_dr_fis_tam_leer,2);
+                    int pid_lectura_datos=(int)(uintptr_t)list_get(pid_dr_fis_tam_leer,0); //no lo usa para que lo tiene?
+                    int drFis=(int)(uintptr_t)list_get(pid_dr_fis_tam_leer,1);
+                    int tamanio=(int)(uintptr_t)list_get(pid_dr_fis_tam_leer,2);
                     
                     
                     void* buf = leer_datos(drFis,tamanio);
@@ -322,15 +322,15 @@ void recibir_KS(){
                     enviar_paquete(p_lectura,cliente_KS);
                     eliminar_paquete(p_lectura);
                     
-                        
+                    free(buf);    
                     list_destroy_and_destroy_elements(pid_dr_fis_tam_leer,free);
                     
-                        break;
+                    break;
             case ESCRITURA_DE_DATOS:
                     t_list* elementos_a_escribir = recibir_string_entero(cliente_KS);
-                    int pid_escritura_datos =list_get(elementos_a_escribir,0);
-                    int dir_fisic = list_get(elementos_a_escribir,1);
-                    int tam = list_get(elementos_a_escribir, 2);
+                    int pid_escritura_datos =(int)(uintptr_t)list_get(elementos_a_escribir,0);
+                    int dir_fisic = (int)(uintptr_t)list_get(elementos_a_escribir,1);
+                    int tam = (int)(uintptr_t) list_get(elementos_a_escribir, 2);
                     void* contenido = list_get(elementos_a_escribir, 3);
 
                     escritura_datos(dir_fisic, tam, contenido);
@@ -527,7 +527,7 @@ void* monitorear_stick_conectado(void* arg) {
     stk_estructura* el_stick = (stk_estructura*) arg;
     int trash;
     
-    int status = recv(el_stick->socket, &trash, sizeof(int), MSG_WAITALL);
+    int status = recv(el_stick->socket_vivo, &trash, sizeof(int), MSG_WAITALL);
     
     if (status <= 0) {
         log_error(logger, "El Memory Stick en socket %d se desconectó!\n", el_stick->socket);
@@ -537,6 +537,7 @@ void* monitorear_stick_conectado(void* arg) {
         eliminar_paquete(paquete_corrupcion);
         
         close(el_stick->socket);
+        close(el_stick->socket_vivo);
     }
     
     return NULL;
@@ -769,7 +770,7 @@ void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSeg
     printf("espacio encontrado\n");
     agregar_procesos_a_lista(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, espacio_disponible -> direccion_memoria_disp);
     printf("proceso agregado a la lista\n");
-    
+    printf("direccion a escribir %d y tamanio a escribir %d\n", espacio_disponible->direccion_memoria_disp, tamanioDelNuevoSegmento);
     escribir_segmento_en_memoria(tamanioDelNuevoSegmento, bytes_a_escribir, espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
     printf("post de escribir segmento en memoria\n");
 
@@ -813,10 +814,12 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
         el_estick = list_iterator_next(iterador);
         suma_sticks += el_estick->tama_stk;
         if(suma_sticks > direccion_espacio){
+            int base_del_stick = suma_sticks - el_estick->tama_stk;
+            int offset_interno = direccion_espacio - base_del_stick;
             printf("suma de sticks mayor que la direccion espacio\n");
             if(suma_sticks >= direccion_espacio + tamanioDelNuevoSegmento){
                 printf("antes de escribir dato\n");
-                escribir_dato(direccion_espacio - (suma_sticks - tamanio_espacio), tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
+                escribir_dato(offset_interno, tamanioDelNuevoSegmento, el_estick->socket, bytes_a_escribir);
                 log_info(logger, "enviando data desde primera mano :)\n");
                 break;
             }
@@ -826,24 +829,29 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
                     //tamaño del espacio de LA memoria stick 
                     printf("dentro del while de bytes enviados menor al tamanio del nuevo segmento\n");
                     int tamanio_a_enviar =  fmin(suma_sticks - (direccion_espacio + bytes_enviados), tamanioDelNuevoSegmento - bytes_enviados);
+                    printf("declarando nuevo offset\n");
+                    int nuevo_offset = (direccion_espacio + bytes_enviados) - base_del_stick;
                     printf("antes de escribir dato v2\n");
-                    escribir_dato(direccion_espacio + bytes_enviados - (suma_sticks - tamanio_espacio), tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
+                    escribir_dato(nuevo_offset, tamanio_a_enviar, el_estick->socket, bytes_a_escribir + bytes_enviados);
                     log_info(logger, "enviando data desde el deep loop :D\n");
                     bytes_enviados += tamanio_a_enviar;
                     printf("bytes a escribir sumado ya\n");
-                    if(bytes_enviados < tamanioDelNuevoSegmento && suma_sticks == direccion_espacio + bytes_enviados){
+                    //if(bytes_enviados < tamanioDelNuevoSegmento && suma_sticks == direccion_espacio + bytes_enviados){
+                    if(bytes_enviados < tamanioDelNuevoSegmento ){
                         if(list_iterator_has_next(iterador)){
                             printf("patata v1\n");
                             el_estick = list_iterator_next(iterador);
                             printf("patata v2\n");
                             suma_sticks += el_estick->tama_stk;
                             log_info(logger, "se agregó stick :3\n");
+                            base_del_stick = suma_sticks - el_estick -> tama_stk;
                         } else {
                             log_error(logger, "NO TENGO MAS STICKS PARA ESCRIBIR WEY \n");
                             break; 
                         }
                     }
                 }
+                break;
             }
         }
 
@@ -856,10 +864,10 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
 void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes){
     printf("enviandole escritura de datos\n");
     t_paquete* un_nombre = crear_paquete_op(ESCRITURA_DE_DATOS);
-    printf("preparando wea 1\n");
+    log_info(logger,"se escribirá en la siguiente direccion: %d\n",direccion);
     agregar_entero_a_paquete(un_nombre, direccion);
     //agregar_a_paquete(un_nombre, direccion, sizeof(int));
-    printf("preparando wea 2\n");
+   log_info(logger,"se escribirá con el siguiente tamanio de segment: %d\n",tamanio_segmento);
     agregar_entero_a_paquete(un_nombre, tamanio_segmento);
     //agregar_a_paquete(un_nombre, tamanio_segmento, sizeof(int));
     printf("preparando wea 3\n");
@@ -869,6 +877,14 @@ void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* falt
     log_info(logger, "paquete de segmento a memory stick :b \n");
     eliminar_paquete(un_nombre);
     printf("preparando wea 5\n");
+
+    int respuesta = recibir_operacion(conexion);
+    log_info(logger, "OPERACION RESPUESTA DE STICK %d \n", respuesta);
+    if(respuesta == OK){
+        int size_basura;
+        recv(conexion, &size_basura, sizeof(int), MSG_WAITALL);
+        log_info(logger, "Escritura confirmada por el Memory Stick %d\n", respuesta);
+    }
 }
 
 void escritura_datos(int direccion_fisica, int tamanio, void* contenido) {
@@ -1169,13 +1185,21 @@ void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
     log_info(logger, "paquete de datos que queremos leer a memory stick :b \n");
     eliminar_paquete(datos_a_leer);
 
-    t_list* elementos_paquete = recibir_paquete(conexion);
-    void* bytes_recibidos = list_get(elementos_paquete, 0);
-    void* bytes = malloc(tamanio);
-    memcpy(bytes, bytes_recibidos, tamanio);
-    list_clean_and_destroy_elements(elementos_paquete, free);
-    list_destroy(elementos_paquete);
+    void* bytes = NULL;
 
+    int respuesta = recibir_operacion(conexion);
+    if(respuesta == OK){
+        log_info(logger, "Lectura confirmada por el Memory Stick %d \n", respuesta);
+        t_list* elementos_paquete = recibir_paquete(conexion);
+        void* bytes_recibidos = list_get(elementos_paquete, 0);
+        bytes = malloc(tamanio);
+        memcpy(bytes, bytes_recibidos, tamanio);
+        list_clean_and_destroy_elements(elementos_paquete, free);
+        list_destroy(elementos_paquete);
+    }else{
+        log_error(logger, "Error: Respuesta inesperada del Memory Stick: %d \n", respuesta);
+    }
+    
     return bytes;
 }
 

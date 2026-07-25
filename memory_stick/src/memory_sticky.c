@@ -121,8 +121,8 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
             case ESCRITURA_DE_DATOS:
                 printf("caso escritura_de_datos");
                 lista = recibir_paquete(conexion);
-                posicion = (int) list_get(lista, 0);
-                tamanio = (int) list_get(lista, 1);
+                posicion = *(int*)list_get(lista, 0);
+                tamanio = *(int*)list_get(lista, 1);
                 void* dato = list_get(lista, 2);
 
                 log_info(logger, "Me llegaron los siguientes valores: \n");
@@ -131,18 +131,24 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
                 escribir_datos(posicion, tamanio, dato);
                 printf("el tamaño es: %d", atoi(tamanio_stk));
                 //list_remove(lista, 2);
+                printf("preparando paquete de OK a CPU\n");
+                t_paquete* p_ok = crear_paquete_op(OK);
+                enviar_paquete(p_ok, conexion);
+                eliminar_paquete(p_ok);
+                printf("paquete OK a CPU enviado\n");
                 list_destroy_and_destroy_elements(lista, free);
 
                 break;
 
             case LECTURA_DE_DATOS:
                 printf("caso lectura_de_datos");
-                lista = recibir_2enteros(conexion);
-                posicion =(int) list_get(lista, 0);
-                tamanio = (int) list_get(lista, 1);
+                lista = recibir_paquete(conexion);
+                int pid_lectura_datos = (int)(uintptr_t)list_get(lista,0);
+                posicion =*(int*)list_get(lista, 2);
+                tamanio = *(int*)list_get(lista, 3);
 
                 log_info(logger, "Me llegaron los siguientes valores:\n");
-                list_iterate(lista, (void*) iterator);
+                //list_iterate(lista, (void*) iterator);
 
                 void* dato_leido = leer_dato(posicion, tamanio);
 
@@ -196,17 +202,22 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
 
             case ESCRITURA_DE_DATOS:
                 lista = recibir_paquete(conexion);
-                posicion = (int) list_get(lista, 0);
-                tamanio = (int) list_get(lista, 1);
+                posicion = *(int*) list_get(lista, 0);
+                tamanio = *(int*) list_get(lista, 1);
                 void* dato = list_get(lista, 2);
 
-                log_info(logger, "Me llegaron los siguientes valores:\n");
-                list_iterate(lista, (void*) iterator);
+                log_info(logger, "Me llegaron los siguientes valores: %d y %d\n", posicion, tamanio);
+                //list_iterate(lista, (void*) iterator);
 
                 escribir_datos(posicion, tamanio, dato);
                 printf("tamanio stick?: %d\n", atoi(tamanio_stk));
 
                 //list_remove(lista, 2);
+                printf("preparando paquete de OK a KM\n");
+                t_paquete* p_ok = crear_paquete_op(OK);
+                enviar_paquete(p_ok, conexion);
+                eliminar_paquete(p_ok);
+                printf("paquete OK a KM enviado\n");
 
                 list_destroy_and_destroy_elements(lista, free);
                 
@@ -214,15 +225,15 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
 
             case LECTURA_DE_DATOS:
                 lista = recibir_2enteros(conexion);
-                posicion = (int*) list_get(lista, 0);
-                tamanio = (int*) list_get(lista, 1);
+                posicion = *(int*) list_get(lista, 0);
+                tamanio = *(int*) list_get(lista, 1);
 
                 log_info(logger, "Me llegaron los siguientes valores:\n");
-                list_iterate(lista, (void*) iterator);
+                //list_iterate(lista, (void*) iterator);
 
                 void* dato_leido = leer_dato(posicion, tamanio);
 
-                t_paquete* el_paquete = crear_paquete_op(RESPUESTA_LECTURA_DATOS);
+                t_paquete* el_paquete = crear_paquete_op(OK);
                 agregar_a_paquete(el_paquete, dato_leido, tamanio);
                 enviar_paquete(el_paquete, conexion);
 
@@ -249,11 +260,11 @@ void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
     printf("Jajaja Pobre mutex\n");
     pthread_mutex_lock(&mutex_memoria);
      printf("Jajaja in mutex\n");
-    printf("escribiendo en memoria sticky\n");
-    buffer_de_la_memoria+=posicion;
-    printf("La culpa la tiene jajhang\n");
-    memcpy(buffer_de_la_memoria,dato, tamanio_del_dato);
-    printf("Jajaja buffer_de_la_meme");
+    log_info(logger,"se escribirá en la siguiente direccion: %d\n",posicion);
+    //buffer_de_la_memoria+=posicion;
+    
+    memcpy((char*)buffer_de_la_memoria + posicion, dato, tamanio_del_dato);
+    log_info(logger,"se escribió con tanto tamnio de dato: %d\n",tamanio_del_dato);
     printf("escrito en memoria sticky\n");
     usleep(atoi(memory_stk.memory_delay));
     printf("desbloqueando mutex memoria sticky\n");
@@ -268,9 +279,9 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     void* dato = malloc(tamanio_de_lectura);
 
     pthread_mutex_lock(&mutex_memoria);
-    printf("leyendo de memoria sticky\n");
-    memcpy(dato, buffer_de_la_memoria + posicion, tamanio_de_lectura);
-    printf("leido de memoria sticky\n");
+    log_info(logger,"se leerá en la siguiente direccion: %d\n",posicion);
+    memcpy(dato, (char*)buffer_de_la_memoria + posicion, tamanio_de_lectura);
+    log_info(logger,"se leyó tanto tamanio de lectura: %d\n",tamanio_de_lectura);
     usleep(atoi(memory_stk.memory_delay));
     printf("desbloqueando mutex memoria sticky\n");
     pthread_mutex_unlock(&mutex_memoria);
