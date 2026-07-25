@@ -734,7 +734,14 @@ void ejecutar_MUTEX_UNLOCK(char* nombre){
 void ejecutar_MEM_ALLOC(char* id_segmento, char* tamanio){
     int id = atoi(id_segmento);
     int tam = atoi(tamanio);
+    printf("id segmento: %d\n", id);
+    printf("tamanio %d\n", tam);
 
+    t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
+    agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
+    agregar_contexto(paquete_memoria, contexto_ejecutando);
+    enviar_paquete(paquete_memoria, conexion_kernel_memory);
+    eliminar_paquete(paquete_memoria);
 
     // 2. Enviamos los dos enteros limpios al Scheduler
     t_paquete* paquete_kernel = crear_paquete_op(MEM_ALLOC);
@@ -750,6 +757,18 @@ void ejecutar_MEM_ALLOC(char* id_segmento, char* tamanio){
     //enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
    // enviar_syscall_a_kernel(MEM_ALLOC, buffer->buffer->stream, buffer->buffer->size);
     //eliminar_paquete(buffer);
+    /*int operacion_de_KS = recibir_operacion(conexion_kernel_scheduler_dispatch);
+    log_info(logger, "operacion de KS recibida por el mem alloc: %d \n", operacion_de_KS);
+    if(operacion_de_KS == OK){
+        // LEER LOS 4 BYTES DE TAMAÑO PARA VACIAR EL SOCKET
+        int size_basura;
+        recv(conexion_kernel_scheduler_dispatch, &size_basura, sizeof(int), MSG_WAITALL); 
+        log_info(logger, "MEM ALLOC COMPLETADO MUCHACHOS \n");
+    }else{
+        log_info(logger, "SE PUDRIO TODO EN EL MEM ALLOC GENTE \n");
+    }
+    */
+
     seguir_ejecutando = 0;
 
 }

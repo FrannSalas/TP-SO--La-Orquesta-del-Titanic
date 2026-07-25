@@ -770,15 +770,14 @@ void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSeg
     printf("espacio encontrado\n");
     agregar_procesos_a_lista(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, espacio_disponible -> direccion_memoria_disp);
     printf("proceso agregado a la lista\n");
-    printf("direccion a escribir %d y tamanio a escribir %d\n", espacio_disponible->direccion_memoria_disp, tamanioDelNuevoSegmento);
+    printf("id del segmento %d direccion a escribir %d y tamanio a escribir %d\n",idDelSegmento, espacio_disponible->direccion_memoria_disp, tamanioDelNuevoSegmento);
     escribir_segmento_en_memoria(tamanioDelNuevoSegmento, bytes_a_escribir, espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
     printf("post de escribir segmento en memoria\n");
-
 
     espacio_disponible->direccion_memoria_disp += tamanioDelNuevoSegmento;
     
     espacio_disponible->tamanio_espacio_disp -= tamanioDelNuevoSegmento; 
-
+    printf("direccion del espacio disponible %d y el tamanio de espacio disponible %d\n", espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
     log_info(logger,"## PID: %d - Segmento Creado %d - Tamaño: %d \n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);
 }
 
@@ -865,11 +864,11 @@ void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* falt
     printf("enviandole escritura de datos\n");
     t_paquete* un_nombre = crear_paquete_op(ESCRITURA_DE_DATOS);
     log_info(logger,"se escribirá en la siguiente direccion: %d\n",direccion);
-    agregar_entero_a_paquete(un_nombre, direccion);
-    //agregar_a_paquete(un_nombre, direccion, sizeof(int));
+    //agregar_entero_a_paquete(un_nombre, direccion);
+    agregar_a_paquete(un_nombre, &direccion, sizeof(int));
    log_info(logger,"se escribirá con el siguiente tamanio de segment: %d\n",tamanio_segmento);
-    agregar_entero_a_paquete(un_nombre, tamanio_segmento);
-    //agregar_a_paquete(un_nombre, tamanio_segmento, sizeof(int));
+    //agregar_entero_a_paquete(un_nombre, tamanio_segmento);
+    agregar_a_paquete(un_nombre, &tamanio_segmento, sizeof(int));
     printf("preparando wea 3\n");
     agregar_a_paquete(un_nombre, faltan_los_bytes, tamanio_segmento);
     printf("preparando wea 4\n");
@@ -1179,8 +1178,10 @@ void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion){
 
 void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
     t_paquete* datos_a_leer = crear_paquete_op(LECTURA_DE_DATOS);
-    agregar_entero_a_paquete(datos_a_leer, direccion);
-    agregar_entero_a_paquete(datos_a_leer, tamanio);
+    //agregar_entero_a_paquete(datos_a_leer, direccion);
+    //agregar_entero_a_paquete(datos_a_leer, tamanio);
+    agregar_a_paquete(datos_a_leer, &direccion, sizeof(int));
+    agregar_a_paquete(datos_a_leer, &tamanio, sizeof(int));
     enviar_paquete(datos_a_leer, conexion);
     log_info(logger, "paquete de datos que queremos leer a memory stick :b \n");
     eliminar_paquete(datos_a_leer);

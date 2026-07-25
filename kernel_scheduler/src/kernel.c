@@ -15,7 +15,7 @@ t_pcb*proceso_primero_compactado;
 sem_t sem_respuesta_memoria;
 int respuesta_memoria_global;
 pthread_mutex_t mutex_comunicacion_memoria;
-
+void* payload_memoria_global;
 
 
 int main(int argc, char* argv[]) {
@@ -34,7 +34,7 @@ int main(int argc, char* argv[]) {
     conexion_memoria = realizar_handshake(kernel_scheduler.ip_kernel_memory,kernel_scheduler.puerto_memoria,"Kernel","Memoria");
     log_info(logger_obligatorio,"## Conectado a Kernel Memory \n");
     iniciar_planificacion();
-   
+    payload_memoria_global = NULL;
 
     crear_proceso_init(argv[2],0);
     
@@ -427,7 +427,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 pthread_mutex_unlock(&mutex_lista_mutex);
 
                 free(recurso_);
-            bool es_actual_(t_pcb* p_m_lock) { return p_m_lock->pid == cpu->pid_actual;}
+                bool es_actual_(t_pcb* p_m_lock) { return p_m_lock->pid == cpu->pid_actual;}
 
                 pthread_mutex_lock(&mutex_cola_exec);
 
@@ -667,12 +667,16 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         
 
 
-            
+                    //printf("entrando al elif del MEM ALLOC desde aca en KS\n");
                     else if (solicitud_de_Compactacion_OK==OK){
-                    agregar_proceso_a_ready(proceso_actual__); 
-                    log_info(logger_obligatorio,"## (%d) Pasa del estado EXECT al estado READY \n",cpu->pid_actual);
-                    
-                    }
+                        agregar_proceso_a_ready(proceso_actual__); 
+                        log_info(logger_obligatorio,"## (%d) Pasa del estado EXECT al estado READY \n",cpu->pid_actual);
+                        /*t_paquete* paquete_para_cpu = crear_paquete_op(OK);
+                        enviar_paquete(paquete_para_cpu,conexion);
+                        printf("paquete OK enviado a CPU para continuar con las instrucciones :3 \n");
+                        eliminar_paquete(paquete_para_cpu);*/
+                        
+                        }
                     else{
                         pthread_mutex_lock(&mutex_cola_exit);
                         list_add(cola_exit,proceso_actual__);
@@ -850,25 +854,19 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",proceso_a_bloquear__->pid);
                 
-                
-                //
-
                 t_paquete* paquete_mem=crear_paquete_op(LECTURA_DE_DATOS);
                 agregar_entero_a_paquete( paquete_mem,proceso_a_bloquear__->pid);
                 agregar_enterou32_a_paquete(paquete_mem,dr_fis_);
                 agregar_enterou32_a_paquete(paquete_mem,tam_leer_);
-
                 pthread_mutex_lock(&mutex_comunicacion_memoria);
-
                 enviar_paquete(paquete_mem,conexion_memoria);
                 eliminar_paquete(paquete_mem);
-
                 sem_wait(&sem_respuesta_memoria);
                 int r =respuesta_memoria_global;
-                
+                printf("en stdout esperando OK de KM\n");
                 if(r==OK){
-                    int tam_x=0;
-                    void* dir_f=recibir_buffer(&tam_x,conexion_memoria);
+                    //int tam_x=0;
+                    void* dir_f = payload_memoria_global;
                     pthread_mutex_unlock(&mutex_comunicacion_memoria);
                 //GESTION IO
                 
@@ -916,7 +914,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     pthread_mutex_unlock(&mutex_cola_exit);
                     sem_post(&sem_listos_para_exit);
                     liberar_cpu(cpu);
-                }
+                    }
                 }
 
                 break;
@@ -1439,6 +1437,16 @@ void* operaciones_de_memoria(){
     while(1){
 
         int r = recibir_operacion(conexion_memoria);
+        printf("LA OPERACION DE MEMORIA ES %d \n",r);
+
+        int size_payload = 0;
+        recv(conexion_memoria, &size_payload, sizeof(int), MSG_WAITALL);
+        
+        void* buffer = NULL;
+        if(size_payload > 0){
+            buffer = malloc(size_payload);
+            recv(conexion_memoria, buffer, size_payload, MSG_WAITALL);
+        }
         if(r==MEMORIA_CORRUPTA){
             //PASAR TODOS LOS READY,EXECT;BLOCK;SUSPBLOC;SUSPREADY => COLA DE EXIT
             
@@ -1518,6 +1526,7 @@ void* operaciones_de_memoria(){
         }
         else{
             respuesta_memoria_global = r;
+            payload_memoria_global = buffer; 
             sem_post(&sem_respuesta_memoria);
         }
     }

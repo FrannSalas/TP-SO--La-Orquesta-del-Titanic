@@ -188,12 +188,9 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
 	    codigo_operacion = recibir_operacion(conexion);
         printf("Muero con la operacion %d  de Memoria Jajaja\n",codigo_operacion);
        
-        printf("Operacion pinchada");
+        //printf("Operacion pinchada");
         int tamanio;
 		switch (codigo_operacion) {
-            case OK:
-                printf("Codigo recibido de KM OK \n");
-                break;
 
             case MENSAJE:
                 printf("Codigo recibido de KM MENSAJE \n");
@@ -264,11 +261,12 @@ void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
     //buffer_de_la_memoria+=posicion;
     
     memcpy((char*)buffer_de_la_memoria + posicion, dato, tamanio_del_dato);
+    pthread_mutex_unlock(&mutex_memoria);
     log_info(logger,"se escribió con tanto tamnio de dato: %d\n",tamanio_del_dato);
     printf("escrito en memoria sticky\n");
     usleep(atoi(memory_stk.memory_delay));
-    printf("desbloqueando mutex memoria sticky\n");
-    pthread_mutex_unlock(&mutex_memoria);
+    printf("Sali del SLEEP sticky\n");
+    
     
     log_info(logger,"##Escritura de %d bytes\n", tamanio_del_dato);
     
