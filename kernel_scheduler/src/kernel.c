@@ -1290,18 +1290,24 @@ void* ejecutar_entrada_salida(void* arg){
             
                agregar_entero_a_paquete(p_meme,pid_fios);
 
-               agregar_entero_a_paquete(p_meme,proceso_a_quitar_->registros.si);
+               agregar_entero_a_paquete(p_meme,proceso_a_quitar_->max_stdin);
 
                agregar_entero_a_paquete(p_meme,strlen(caracter_leer)+1);
 
                agregar_a_paquete(p_meme,caracter_leer, strlen(caracter_leer)+1);
+                    
+               pthread_mutex_lock(&mutex_comunicacion_memoria);
 
                enviar_paquete(p_meme,conexion_memoria);
 
                eliminar_paquete(p_meme);
 
                free(caracter_leer);
-               
+               sem_wait(&sem_respuesta_memoria);
+               int r_keke=respuesta_memoria_global;
+               printf("ESPERO EL OK DE MEM")
+               pthread_mutex_unlock(&mutex_comunicacion_memoria);
+
             }
             else if(proceso_a_quitar_==NULL){
                 

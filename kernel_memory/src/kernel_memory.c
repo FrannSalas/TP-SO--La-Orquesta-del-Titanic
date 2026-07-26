@@ -324,7 +324,7 @@ void recibir_KS(){
                     
                     break;
             case ESCRITURA_DE_DATOS:
-                    t_list* elementos_a_escribir = recibir_string_entero(cliente_KS);
+                    t_list* elementos_a_escribir = recibir_paquete(cliente_KS);
                     int pid_escritura_datos =(int)(uintptr_t)list_get(elementos_a_escribir,0);
                     int dir_fisic = (int)(uintptr_t)list_get(elementos_a_escribir,1);
                     int tam = (int)(uintptr_t) list_get(elementos_a_escribir, 2);
@@ -332,7 +332,12 @@ void recibir_KS(){
 
                     escritura_datos(dir_fisic, tam, contenido);
 
+
                     log_info(logger, "##PID: %d - Escritura - Dir. Física: %d - Tamaño: %d \n,", pid_escritura_datos, dir_fisic, tam);
+
+                    t_paquete* p_okito=crear_paquete_op(OK);
+                    enviar_paquete(p_okito,cliente_KS);
+                    eliminar_paquete(p_okito);
 
                     list_destroy_and_destroy_elements(elementos_a_escribir,free);
                    

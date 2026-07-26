@@ -843,19 +843,28 @@ void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
     int socket_mem_stick;
     uint32_t bytes_disp = 0;
     uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick, &bytes_disp);
+    if(dir_fisica==UINT32_MAX){return ;}
+    
+    t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
+    agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
+    agregar_contexto(paquete_memoria, contexto_ejecutando);
+    enviar_paquete(paquete_memoria, conexion_kernel_memory);
+    eliminar_paquete(paquete_memoria);
+
     printf("ENVIANDO EL KEKE DE STDIN \n");
+
     t_paquete* buffer = crear_paquete_op(STDIN);
     agregar_enterou32_a_paquete(buffer, tamanio);
     agregar_enterou32_a_paquete(buffer, dir_fisica);
     agregar_entero_a_paquete(buffer, pid_ejecutando);
-    seguir_ejecutando = 0;
+   
     enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
     eliminar_paquete(buffer);
     //agregar_a_paquete(buffer, dir_logica, strlen(dir_logica)+1);
     //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
     printf("Envie a KS EL stdin");
     //enviar_syscall_a_kernel(STDIN, buffer->buffer->stream, buffer->buffer->size);
-   
+    seguir_ejecutando = 0;
    
 }
 
