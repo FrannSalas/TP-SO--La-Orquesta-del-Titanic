@@ -1267,34 +1267,40 @@ void* ejecutar_entrada_salida(void* arg){
             
             break;
         case FIN_IO_STDIN:
+
+            t_pcb*proceso_a_quitar_=NULL;
             t_list* entero_string=recibir_string_entero(conexion_io);
-            
+            printf("tam del FIN_IO_STDIN %d \n",list_size(entero_string));
             char* caracter_leer= list_get(entero_string,0);
-            
+             printf("Se asigno el %s \n",caracter_leer);
             int pid_fios = list_get(entero_string,1);
-            t_pcb* proceso_a_quitar_;
-            
+            printf("Se asigno el %d al pID \n",pid_fios);
             bool es_estePid__(t_pcb* p){
 
                 return pid_fios==p->pid;
             }
-
+             
+            printf("Pre mutex \n");
             pthread_mutex_lock(&mutex_cola_block);
-
+            printf("Evaluando proceso a q \n");
             proceso_a_quitar_ = list_remove_by_condition(cola_block,es_estePid__);
-            
+             
             pthread_mutex_unlock(&mutex_cola_block);
-            
+            printf("post mutex \n");
+
 
 
           
-
+            printf("Pre If !NULL\n");
             if(proceso_a_quitar_!=NULL){
-             
-               log_info(logger_obligatorio,"## (%d ) Proceso pasa de BLOCK al estado  READY \n",proceso_a_quitar->pid);
-               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar->pid);
+               
                agregar_proceso_a_ready(proceso_a_quitar_);
+               printf("pid %d desde el FIN_STDIN  \n",proceso_a_quitar_->pid);
+               log_info(logger_obligatorio,"## (%d) Proceso pasa de BLOCK al estado  READY \n",proceso_a_quitar->pid);
+               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar->pid);
+              
 
+               printf("ENVIANDO EL OPCODE %d \n",ESCRITURA_DE_DATOS);
                t_paquete * p_meme=crear_paquete_op(ESCRITURA_DE_DATOS);
             
                agregar_entero_a_paquete(p_meme,pid_fios);
@@ -1314,7 +1320,7 @@ void* ejecutar_entrada_salida(void* arg){
                free(caracter_leer);
                sem_wait(&sem_respuesta_memoria);
                int r_keke=respuesta_memoria_global;
-               printf("ESPERO EL OK DE MEM");
+               printf("ESPERO EL OK DE MEM\n");
                pthread_mutex_unlock(&mutex_comunicacion_memoria);
 
             }
@@ -1322,7 +1328,7 @@ void* ejecutar_entrada_salida(void* arg){
                 
                 pthread_mutex_lock(&mutex_cola_susp_block);
 
-                proceso_a_quitar_=list_remove_by_condition(cola_susp_block,es_estePid);
+                proceso_a_quitar_=list_remove_by_condition(cola_susp_block,es_estePid__);
 
                 pthread_mutex_unlock(&mutex_cola_susp_block);
 
