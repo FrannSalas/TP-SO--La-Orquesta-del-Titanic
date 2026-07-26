@@ -843,7 +843,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 
                 agregar_enterou32_a_paquete(paquete_io,tam_leer);
                 
-                enviar_paquete(paquete_io,io->conexion_io_k);
+                enviar_paquete(paquete_io,io_->conexion_io_k);
                 
                 eliminar_paquete(paquete_io);
 
@@ -916,7 +916,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     t_paquete* paquete_io = crear_paquete_op(STDOUT);
                     agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
                     agregar_a_paquete(paquete_io,dir_f,tam_leer);
-                    enviar_paquete(paquete_io,io->conexion_io_k);           
+                    enviar_paquete(paquete_io,io___->conexion_io_k);           
                     eliminar_paquete(paquete_io);   
                     
                     free(dir_f);
