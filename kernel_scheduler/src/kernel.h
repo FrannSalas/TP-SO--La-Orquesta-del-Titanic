@@ -43,6 +43,7 @@ typedef struct {
     char*archivo;
     uint prioridad_base;
     uint prioridad_actual;
+    uint32_t dir_fisica;
     int max_stdin;
     t_temporal *tiempo_block;
     uint64_t timestamp_susp;

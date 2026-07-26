@@ -780,13 +780,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
 
                 t_list*  tam_leer_y_dr_fis= recibir_3enteros(conexion);
-                printf(" size del cpu es %d",list_size(tam_leer_y_dr_fis));
+                printf(" size del cpu es %d\n",list_size(tam_leer_y_dr_fis));
                 uint32_t tam_leer= list_get(tam_leer_y_dr_fis,0);
                 
                 uint32_t dr_fis= list_get(tam_leer_y_dr_fis,1);
 
                 uint32_t pid__ = list_get(tam_leer_y_dr_fis,2);
-                printf("los valorees son: tam a leer %d, dir fis: %d, pid: %d", tam_leer, dr_fis, pid__);
+                printf("los valorees son: tam a leer %d, dir fis: %d, pid: %d \n", tam_leer, dr_fis, pid__);
                 list_destroy(tam_leer_y_dr_fis);
 
 
@@ -814,8 +814,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     liberar_cpu(cpu);
                     break;
                 }
-                proceso_a_bloquear_->max_stdin=dr_fis;
-                printf("max stdin asignado: %d\n", proceso_a_bloquear_->max_stdin );
+                proceso_a_bloquear_->dir_fisica=dr_fis;
+                proceso_a_bloquear_->max_stdin=tam_leer;
+                printf("DIR fiscisa: %d, MAX_STDIN %d \n", proceso_a_bloquear_->dir_fisica,tam_leer );
                 
                 
 
@@ -1296,18 +1297,19 @@ void* ejecutar_entrada_salida(void* arg){
                
                agregar_proceso_a_ready(proceso_a_quitar_);
                printf("pid %d desde el FIN_STDIN  \n",proceso_a_quitar_->pid);
-               log_info(logger_obligatorio,"## (%d) Proceso pasa de BLOCK al estado  READY \n",proceso_a_quitar->pid);
-               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar->pid);
+               log_info(logger_obligatorio,"## (%d) Proceso pasa de BLOCK al estado  READY \n",proceso_a_quitar_->pid);
+               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar_->pid);
               
 
                printf("ENVIANDO EL OPCODE %d \n",ESCRITURA_DE_DATOS);
+                
                t_paquete * p_meme=crear_paquete_op(ESCRITURA_DE_DATOS);
             
                agregar_entero_a_paquete(p_meme,pid_fios);
 
-               agregar_entero_a_paquete(p_meme,proceso_a_quitar_->max_stdin);
+               agregar_enterou32_a_paquete(p_meme,proceso_a_quitar_->dir_fisica);
 
-               agregar_entero_a_paquete(p_meme,strlen(caracter_leer)+1);
+               agregar_enterou32_a_paquete(p_meme,proceso_a_quitar_->max_stdin);
 
                agregar_a_paquete(p_meme,caracter_leer, strlen(caracter_leer)+1);
                     
@@ -1316,12 +1318,13 @@ void* ejecutar_entrada_salida(void* arg){
                enviar_paquete(p_meme,conexion_memoria);
 
                eliminar_paquete(p_meme);
-
+                printf("ESPERO EL OK DE MEM\n");
                free(caracter_leer);
                sem_wait(&sem_respuesta_memoria);
                int r_keke=respuesta_memoria_global;
-               printf("ESPERO EL OK DE MEM\n");
-               pthread_mutex_unlock(&mutex_comunicacion_memoria);
+                pthread_mutex_unlock(&mutex_comunicacion_memoria);
+              
+              
 
             }
             else if(proceso_a_quitar_==NULL){
@@ -1347,6 +1350,7 @@ void* ejecutar_entrada_salida(void* arg){
                 pthread_mutex_unlock(&mutex_cola_susp_ready);
 
                 sem_post(&sem_hay_block_a_suspReady);
+                free(caracter_leer);
             }
                         
 
@@ -1354,7 +1358,7 @@ void* ejecutar_entrada_salida(void* arg){
 
            
 
-            free(caracter_leer);
+            //
            list_destroy(entero_string);
 
 

@@ -325,11 +325,15 @@ void recibir_KS(){
                     break;
             case ESCRITURA_DE_DATOS:
                     t_list* elementos_a_escribir = recibir_paquete(cliente_KS);
-                    int pid_escritura_datos =(int)(uintptr_t)list_get(elementos_a_escribir,0);
-                    int dir_fisic = (int)(uintptr_t)list_get(elementos_a_escribir,1);
-                    int tam = (int)(uintptr_t) list_get(elementos_a_escribir, 2);
+                    printf("LIST SIZE DE ELEMENTO pid %d \n",list_size(elementos_a_escribir));
+                    int pid_escritura_datos =list_get(elementos_a_escribir,0);
+                    printf("pid %d \n",pid_escritura_datos);
+                    int32_t dir_fisic = list_get(elementos_a_escribir,1);
+                    printf("DIR FISI %d \n",dir_fisic);
+                    int32_t tam =  list_get(elementos_a_escribir, 2);
+                    printf("TAM %d \n",tam);
                     void* contenido = list_get(elementos_a_escribir, 3);
-
+                    printf("Solicitu escritura pid %d, la dir fisica que me mandaron es %d \n",pid_escritura_datos,dir_fisic);
                     escritura_datos(dir_fisic, tam, contenido);
 
 
