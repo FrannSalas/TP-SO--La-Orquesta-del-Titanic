@@ -324,15 +324,15 @@ void recibir_KS(){
                     
                     break;
             case ESCRITURA_DE_DATOS:
-                    t_list* elementos_a_escribir = recibir_paquete(cliente_KS);
+                    t_list* elementos_a_escribir = recibir_string_3enteros(cliente_KS);
                     printf("LIST SIZE DE ELEMENTO pid %d \n",list_size(elementos_a_escribir));
-                    int pid_escritura_datos =list_get(elementos_a_escribir,0);
+                    int pid_escritura_datos =list_get(elementos_a_escribir,1);
                     printf("pid %d \n",pid_escritura_datos);
-                    int32_t dir_fisic = list_get(elementos_a_escribir,1);
+                    int dir_fisic = list_get(elementos_a_escribir,2);
                     printf("DIR FISI %d \n",dir_fisic);
-                    int32_t tam =  list_get(elementos_a_escribir, 2);
+                    int tam =  list_get(elementos_a_escribir, 3);
                     printf("TAM %d \n",tam);
-                    void* contenido = list_get(elementos_a_escribir, 3);
+                    void* contenido = list_get(elementos_a_escribir, 0);
                     printf("Solicitu escritura pid %d, la dir fisica que me mandaron es %d \n",pid_escritura_datos,dir_fisic);
                     escritura_datos(dir_fisic, tam, contenido);
 
@@ -342,8 +342,8 @@ void recibir_KS(){
                     t_paquete* p_okito=crear_paquete_op(OK);
                     enviar_paquete(p_okito,cliente_KS);
                     eliminar_paquete(p_okito);
-
-                    list_destroy_and_destroy_elements(elementos_a_escribir,free);
+                    free(contenido);
+                    list_destroy(elementos_a_escribir);
                    
                         break;
             case ELIMINACION_DE_SEGMENTO:

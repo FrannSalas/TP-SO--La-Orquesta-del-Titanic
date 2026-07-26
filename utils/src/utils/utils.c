@@ -332,13 +332,13 @@ t_list *recibir_string_3enteros(int socket)
     entero1 = leer_entero(buffer, &desp);
     entero2 = leer_entero(buffer, &desp);
 	entero3 = leer_entero(buffer, &desp);
-	entero4 = leer_entero(buffer, &desp);
+	//entero4 = leer_entero(buffer, &desp);
 
     list_add(lista, string);
 	list_add(lista, (void *)(uintptr_t)entero1);
 	list_add(lista, (void *)(uintptr_t)entero2);
 	list_add(lista, (void *)(uintptr_t)entero3);
-	list_add(lista, (void *)(uintptr_t)entero4);
+	//list_add(lista, (void *)(uintptr_t)entero4);
 
     free(buffer);
     return lista;
