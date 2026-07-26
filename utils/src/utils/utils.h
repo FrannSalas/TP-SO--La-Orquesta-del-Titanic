@@ -157,7 +157,7 @@ void liberar_conexion(int socket_cliente);
 t_instruccion* recibir_instruccion(int socket);
 void enviar_entero(int entero, int socket_cliente);
 int recibir_tamanio_stk(int socket);
-
+t_list* recibir_5enteros(int socket);
 int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta);
 int realizar_handshake_persistente(char* ip, char* puerto, char* nombre_emisor, char* nombre_receptor);
 #endif

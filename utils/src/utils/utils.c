@@ -567,6 +567,36 @@ t_list* recibir_4enteros(int socket){
 	return lista;
 }
 
+t_list* recibir_5enteros(int socket){
+	uint32_t entero1;
+	int entero2;
+	int entero3;
+	int entero4;
+	int entero5;
+
+	int size = 0;
+    char *buffer;
+    int desp = 0;
+	t_list* lista = list_create();
+
+    buffer = recibir_buffer(&size, socket);
+
+	entero1 = leer_entero_uint32(buffer,&desp);
+	entero2 = leer_entero(buffer,&desp);
+	entero3 = leer_entero(buffer,&desp);
+	entero4 = leer_entero(buffer,&desp);
+	entero5 = leer_entero(buffer,&desp);
+	list_add(lista, (void *)(uintptr_t)entero1);
+	list_add(lista, (void *)(uintptr_t)entero2);
+	list_add(lista, (void *)(uintptr_t)entero3);
+	list_add(lista, (void *)(uintptr_t)entero4);
+	list_add(lista, (void *)(uintptr_t)entero5);
+
+	free(buffer);
+	return lista;
+}
+
+
 t_log* iniciar_logger(int quien){
 	t_log* nuevo_logger;
 

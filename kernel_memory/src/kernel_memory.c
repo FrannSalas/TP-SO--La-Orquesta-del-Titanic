@@ -233,14 +233,11 @@ void recibir_KS(){
 
                 printf("Antes de crear el segmento\n");
                 crear_segmento(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, bytes_a_escribir, espacio_disponible);
-                printf("FREEEEEEEEEEE\n");
                 free(bytes_a_escribir);
-                printf("antes de crear el paquete OK a KS\n");
                 t_paquete* p=crear_paquete_op(OK);
                 enviar_paquete(p,cliente_KS);
                 eliminar_paquete(p);
-                printf("paquete enviado y eliminado\n");
-                
+                printf("paquete enviado  A KS y eliminado\n");
                 printf("limpiando elementos del paquete original\n");
                 list_destroy(elementos_paquete);
                 printf("fin de creacion de segmento\n");
@@ -657,17 +654,25 @@ void recibir_peticiones_de_cpu(void* arg){
                     break;
 
             case CONSULTAR_SEGMENTO:
-                    t_list* paquetito = recibir_paquete(conexion);
+                    t_list* paquetito = recibir_2enteros(conexion);
                     int pid_en_ejecucion = list_get(paquetito,0);
                     int numero_de_segmento = list_get(paquetito,1);
+                    printf("pid de ejecutar segmento %d \n",pid_en_ejecucion);
+                    printf("el Numero de segmento %d \n",numero_de_segmento);
                     estructura_del_proceso* process = buscar_proceso(pid_en_ejecucion);
                     estructura_del_segmento* el_seg = buscar_segmento(numero_de_segmento, process);
                     stk_estructura* el_stick = stick_buscado(pid_en_ejecucion);
                     int pos_ini_stick = posicion_inicial_del_stick(el_seg);
                     int direccion_base = el_seg->base_direccion;
                     int tamanio_del_seg = el_seg->tamanio_segmento;
+                    printf("el puerto es %d \n",&el_stick->id);printf("el Tam del stick es %d \n",&el_stick->tama_stk);
+                    printf("el Tam del segm es %d \n",tamanio_del_seg);printf("el Dir Base es %d \n",direccion_base);
+                    printf("pos del stick es %d \n",pos_ini_stick);
+
+                    printf("Pre paquete de r de segmento al stick \n");
                     t_paquete* paquete_con_identificador = crear_paquete_op(RESPUESTA_SEGMENTO);
                     agregar_entero_a_paquete(paquete_con_identificador, &el_stick->id);
+                    
                     agregar_entero_a_paquete(paquete_con_identificador, direccion_base);
                     agregar_entero_a_paquete(paquete_con_identificador, tamanio_del_seg);
                     agregar_entero_a_paquete(paquete_con_identificador, pos_ini_stick);
@@ -716,9 +721,13 @@ stk_estructura* stick_buscado(int id_buscado) {
         stk_estructura* stick = (stk_estructura*) elemento_lista;
         return stick->id == id_buscado;
     };
-
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     stk_estructura* stick_encontrado = list_find(sticks, el_stick_buscado);
-    
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
+    if(stick_encontrado!=NULL){
+        printf("Encontre el stick \n");
+
+    }
     return stick_encontrado;
 }
 
@@ -726,7 +735,7 @@ int posicion_inicial_del_stick(estructura_del_segmento* el_segmento){
 
     int direccion_base = el_segmento->base_direccion;
     int suma_sticks = 0;
-
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     t_list_iterator* iterador = list_iterator_create(sticks);
     stk_estructura* el_stick;
     while(list_iterator_has_next(iterador)){
@@ -736,10 +745,11 @@ int posicion_inicial_del_stick(estructura_del_segmento* el_segmento){
         if(suma_sticks > direccion_base){
             suma_sticks -= el_stick->tama_stk;
             list_iterator_destroy(iterador);
+            pthread_mutex_unlock(&mutex_estructuras_memoria);
             return suma_sticks;
         }
     }
-    
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
     list_iterator_destroy(iterador);
     return suma_sticks;
 }

@@ -525,13 +525,16 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     printf("armando paquete de creacion de segmento \n");
                     t_paquete* paque=crear_paquete_op(CREACION_DE_SEGMENTO);
 
-                    agregar_entero_a_paquete(paque,cpu->pid_actual);
+                    agregar_entero_a_paquete(paque,proceso_actual__->pid);
                     
                     agregar_entero_a_paquete(paque,id);
 
                     agregar_entero_a_paquete(paque,tam);
                    
                     printf("Blindamos para que nadie mas hable con memo ochoa \n");
+
+                    printf("operacion que recibe antes del logger de mem_alloc %d \n",respuesta_memoria_global);
+                   
                     pthread_mutex_lock(&mutex_comunicacion_memoria);
 
                     enviar_paquete(paque,conexion_memoria);
@@ -545,7 +548,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     int solicitud_de_Compactacion_OK = respuesta_memoria_global;
                     pthread_mutex_unlock(&mutex_comunicacion_memoria);
 
-                    printf("solicitud de compactacion OK: %d\n", solicitud_de_Compactacion_OK);
+                    printf("solicitud de compactacion OK el numero deberia ser 46 para compactar : %d\n", solicitud_de_Compactacion_OK);
                     if (solicitud_de_Compactacion_OK==COMPACTAR){
                         
                         log_info(logger_obligatorio,"## Inicio de compactación \n");
@@ -662,11 +665,6 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         proceso_primero_compactado=NULL;
                     }
                         }
-                        
-                        // RE ORGANIZAR todo
-                        
-
-
                     //printf("entrando al elif del MEM ALLOC desde aca en KS\n");
                     else if (solicitud_de_Compactacion_OK==OK){
                         agregar_proceso_a_ready(proceso_actual__); 
@@ -675,7 +673,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         enviar_paquete(paquete_para_cpu,conexion);
                         printf("paquete OK enviado a CPU para continuar con las instrucciones :3 \n");
                         eliminar_paquete(paquete_para_cpu);*/
-                        
+                        liberar_cpu(cpu);
                         }
                     else{
                         pthread_mutex_lock(&mutex_cola_exit);
@@ -686,8 +684,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         log_info(logger_obligatorio,"## (%d) Finalizo su ejecucción con motivo de SEGFAULT \n",cpu->pid_actual);
 
                         sem_post(&sem_listos_para_exit);
+                         liberar_cpu(cpu);
                     }
-                    liberar_cpu(cpu);
+                   
                 }
                 break;     
             case MEM_FREE:
@@ -751,7 +750,26 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 eliminar_paquete(paquete_sleep);
                 
                 break;
-            
+            case SEG_FAULT:
+                printf("CPU ME ENVIO SEG_FAULT \n");
+                int pepito_pid=recibir_entero(conexion);
+                bool pid_de_pepito(t_pcb*pr_executand){
+                    return pr_executand->pid==pepito_pid;
+                }
+                
+                pthread_mutex_lock(&mutex_cola_exec);
+                t_pcb* proceso_seg=list_remove_by_condition(cola_exec,pid_de_pepito);
+                pthread_mutex_unlock(&mutex_cola_exec);
+
+                
+                //log_error(logger_obligatorio,"Error al leer memoria para STDOUT, Finalizando Proceso %d \n",proceso_seg->pid);
+                log_info(logger_obligatorio,"## (%d) Finalizo su ejecucion con movito de SEGFAULT \n",pepito_pid);
+                pthread_mutex_lock(&mutex_cola_exit);
+                list_add(cola_exit,proceso_seg);
+                pthread_mutex_unlock(&mutex_cola_exit);
+                sem_post(&sem_listos_para_exit);
+                liberar_cpu(cpu);
+            break;
             case STDIN:
 
                 t_list*  tam_leer_y_dr_fis= recibir_3enteros(conexion);
@@ -766,7 +784,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 ///PROCESO DE EXECT TO BOLOCK
                 bool buscar_pcb_x_pid__(t_pcb* p1){
-                    return p1->pid==cpu->pid_actual;
+                    return p1->pid==pid__;
                 }
                 
                 pthread_mutex_lock(&mutex_cola_exec);
@@ -775,7 +793,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 
                 pthread_mutex_unlock(&mutex_cola_exec);
 
-                proceso_a_bloquear_->registros.si=dr_fis;
+                proceso_a_bloquear_->max_stdin=dr_fis;
 
                 
                 
@@ -1246,7 +1264,7 @@ void* ejecutar_entrada_salida(void* arg){
             
             int pid_fios = list_get(entero_string,1);
             t_pcb* proceso_a_quitar_;
-            list_destroy(entero_string);
+            
             bool es_estePid__(t_pcb* p){
 
                 return pid_fios==p->pid;
@@ -1283,6 +1301,7 @@ void* ejecutar_entrada_salida(void* arg){
                eliminar_paquete(p_meme);
 
                free(caracter_leer);
+               
             }
             else if(proceso_a_quitar_==NULL){
                 
@@ -1308,7 +1327,6 @@ void* ejecutar_entrada_salida(void* arg){
 
                 sem_post(&sem_hay_block_a_suspReady);
             }
-           
                         
 
             //logger_obligatorio
@@ -1316,6 +1334,7 @@ void* ejecutar_entrada_salida(void* arg){
            
 
             free(caracter_leer);
+           list_destroy(entero_string);
 
 
             break;
@@ -1518,14 +1537,17 @@ void* operaciones_de_memoria(){
         }
         else if(r==MEMORIA_DISPONIBLE){
             sem_post(&sem_hay_block_a_suspReady);
-            return NULL;
+    
+            printf("Operacion de memoria recibida y guardada en r global MEMORIA DISPONIBLE %d \n",respuesta_memoria_global);
+            
         }
         else if (r==-1){
             sem_post(&sem_termina_kernel);
-            return NULL;
+    
         }
         else{
             respuesta_memoria_global = r;
+            printf("OPeracion de memoria recibida y guardada en r global %d \n",respuesta_memoria_global);
             payload_memoria_global = buffer; 
             sem_post(&sem_respuesta_memoria);
         }

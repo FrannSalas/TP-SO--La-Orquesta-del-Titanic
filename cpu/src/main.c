@@ -702,7 +702,7 @@ void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
     
 
     t_paquete* paquete_kernel = crear_paquete_op(codigo);
-    if(buffer== NULL) {printf("NO LLEGO ACA\n");}
+  
     if(buffer != NULL && size > 0){
         agregar_a_paquete(paquete_kernel, buffer, (uint32_t*)size); // Este if hace que funcione para cualquiera de las funciones, si tiene otro parametro lo agrega y sino sale y envía el paquete solo con el pid
     }
@@ -831,6 +831,8 @@ void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){
     //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
 
 //    enviar_syscall_a_kernel(STDOUT, buffer->buffer->stream, buffer->buffer->size);
+    printf("TE ENVIE ALGO A KERNEL S con el codigo desde STDOUT casero %d \n",STDOUT);
+    seguir_ejecutando = 0;
     eliminar_paquete(buffer);
 }
 
@@ -841,20 +843,20 @@ void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
     int socket_mem_stick;
     uint32_t bytes_disp = 0;
     uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick, &bytes_disp);
-    if (dir_fisica == UINT32_MAX) {
-        return;
-    }
-
+    printf("ENVIANDO EL KEKE DE STDIN \n");
     t_paquete* buffer = crear_paquete_op(STDIN);
     agregar_enterou32_a_paquete(buffer, tamanio);
     agregar_enterou32_a_paquete(buffer, dir_fisica);
     agregar_entero_a_paquete(buffer, pid_ejecutando);
+    seguir_ejecutando = 0;
     enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
+    eliminar_paquete(buffer);
     //agregar_a_paquete(buffer, dir_logica, strlen(dir_logica)+1);
     //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
-
+    printf("Envie a KS EL stdin");
     //enviar_syscall_a_kernel(STDIN, buffer->buffer->stream, buffer->buffer->size);
-    eliminar_paquete(buffer);
+   
+   
 }
 
 void ejecutar_INIT_PROC(char* archivo, char* prioridad){
@@ -905,13 +907,17 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
         log_error(logger, "Error: No se pudo recibir respuesta de segmento \n");
         return UINT32_MAX;
     }
-    int puerto_id_stick = recibir_entero(conexion_kernel_memory); 
-    int base_direccion = recibir_entero(conexion_kernel_memory);
-    int tamanio_segmento = recibir_entero(conexion_kernel_memory);
-    int base_stick_actual = recibir_entero(conexion_kernel_memory); // KM debe enviar base de stick y tamanio para calcular el limite
-    int tamanio_stick_actual = recibir_entero(conexion_kernel_memory);
+    t_list* kekito=recibir_5enteros(conexion_kernel_memory);
+    printf("el tamaño de la lista %d \n",list_size(kekito));
+    int puerto_id_stick = list_get(kekito,0); 
+    int base_direccion = list_get(kekito,1);
+    int tamanio_segmento = list_get(kekito,2);
+    int base_stick_actual = list_get(kekito,3); // KM debe enviar base de stick y tamanio para calcular el limite
+    int tamanio_stick_actual = list_get(kekito,4);
 
-
+    printf("Puerto del stick %d y Base del stick es %d",puerto_id_stick,base_stick_actual);
+    printf("Base de dir %d y tamanio es %d \n",base_direccion,tamanio_stick_actual);
+    printf("Tam del segmento %d \n",tamanio_segmento);
     int limite_stick_actual = base_stick_actual + tamanio_stick_actual; // Se calcula max limite para el stick
 
     if(desplazamiento + tamanio_operacion > tamanio_segmento){
