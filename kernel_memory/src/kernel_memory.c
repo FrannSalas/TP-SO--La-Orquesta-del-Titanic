@@ -88,7 +88,7 @@ void manejo_de_stick(){
         int r2=recibir_operacion(socket_datos);
         
         printf("operacion recibida parte 2: %d\n", r2);  
-        char* el_puerto_en_string = recibir_string(socket_datos,logger);
+        char* el_puerto_en_string = recibir_string(socket_datos);
         int puerto_escucha_cpu = atoi(el_puerto_en_string);
         //puerto_escucha_cpu = recibir_entero(socket_datos);
         printf("puerto eschucha de CPU: %d\n", puerto_escucha_cpu);
@@ -666,25 +666,26 @@ void recibir_peticiones_de_cpu(void* arg){
                     printf("el Numero de segmento %d \n",numero_de_segmento);
                     estructura_del_proceso* process = buscar_proceso(pid_en_ejecucion);
                     estructura_del_segmento* el_seg = buscar_segmento(numero_de_segmento, process);
-                    stk_estructura* el_stick = stick_buscado(pid_en_ejecucion);
                     int pos_ini_stick = posicion_inicial_del_stick(el_seg);
+                    stk_estructura* el_stick = buscar_stick_por_direccion(el_seg->base_direccion);
                     int direccion_base = el_seg->base_direccion;
                     int tamanio_del_seg = el_seg->tamanio_segmento;
-                    printf("el puerto es %d \n",&el_stick->id);printf("el Tam del stick es %d \n",&el_stick->tama_stk);
+                    printf("el puerto es %d \n",el_stick->id);
+                    printf("el Tam del stick es %d \n",el_stick->tama_stk);
                     printf("el Tam del segm es %d \n",tamanio_del_seg);printf("el Dir Base es %d \n",direccion_base);
                     printf("pos del stick es %d \n",pos_ini_stick);
 
                     printf("Pre paquete de r de segmento al stick \n");
                     t_paquete* paquete_con_identificador = crear_paquete_op(RESPUESTA_SEGMENTO);
-                    agregar_entero_a_paquete(paquete_con_identificador, &el_stick->id);
+                    agregar_entero_a_paquete(paquete_con_identificador, el_stick->id);
                     
                     agregar_entero_a_paquete(paquete_con_identificador, direccion_base);
                     agregar_entero_a_paquete(paquete_con_identificador, tamanio_del_seg);
                     agregar_entero_a_paquete(paquete_con_identificador, pos_ini_stick);
-                    agregar_entero_a_paquete(paquete_con_identificador, &el_stick->tama_stk);
+                    agregar_entero_a_paquete(paquete_con_identificador, el_stick->tama_stk);
                     enviar_paquete(paquete_con_identificador, conexion);
                     eliminar_paquete(paquete_con_identificador);
-                    
+                    list_destroy(paquetito);
                 break;
 
             case PEDIR_TABLA_STICKS:
@@ -698,6 +699,7 @@ void recibir_peticiones_de_cpu(void* arg){
                         stk_estructura* el_sticky = list_iterator_next(iterador_de_sticks);
                         // agregar_entero_a_paquete(paquete_de_sticks, el_sticky->id);
                         send(conexion,&el_sticky->id,sizeof(int),0);
+                        printf( "%d \n",el_sticky->id);
                     }
                     list_iterator_destroy(iterador_de_sticks);
                     //enviar_paquete(paquete_de_sticks, conexion);
@@ -719,20 +721,46 @@ void recibir_peticiones_de_cpu(void* arg){
     }
     
 }
-
+/*
 stk_estructura* stick_buscado(int id_buscado) {
-    
+    printf("dentro de stick buscado\n");
     bool el_stick_buscado(void* elemento_lista) {
         stk_estructura* stick = (stk_estructura*) elemento_lista;
         return stick->id == id_buscado;
     };
     pthread_mutex_lock(&mutex_estructuras_memoria);
+
     stk_estructura* stick_encontrado = list_find(sticks, el_stick_buscado);
     pthread_mutex_unlock(&mutex_estructuras_memoria);
     if(stick_encontrado!=NULL){
         printf("Encontre el stick \n");
 
     }
+    return stick_encontrado;
+}*/
+
+stk_estructura* buscar_stick_por_direccion(int direccion_base) {
+    int suma_sticks = 0;
+    stk_estructura* stick_encontrado = NULL;
+
+    pthread_mutex_lock(&mutex_estructuras_memoria);
+    t_list_iterator* iterador = list_iterator_create(sticks);
+
+    while(list_iterator_has_next(iterador)){
+        stk_estructura* el_stick = list_iterator_next(iterador);
+        suma_sticks += el_stick->tama_stk;
+
+        // Si la suma acumulada supera la dirección base, significa que 
+        // el segmento comienza dentro de este stick.
+        if(suma_sticks > direccion_base){
+            stick_encontrado = el_stick;
+            break;
+        }
+    }
+    
+    list_iterator_destroy(iterador);
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
+
     return stick_encontrado;
 }
 
@@ -1265,12 +1293,12 @@ void actualizar_contexto(int pid, t_contexto_ejecucion* contexto){
 }
 
 estructura_del_proceso* buscar_proceso(int pid){
-
+    printf("dentro de buscar proceso\n");
     bool pid_del_proceso(void* ptr){
         estructura_del_proceso* proceso_ = (estructura_del_proceso*) ptr;
         return proceso_->pid_proceso == pid;
     };
-
+    printf("antes del mutex de buscar proceso\n");
     pthread_mutex_lock(&mutex_estructuras_memoria);
     estructura_del_proceso* proceso = list_find(lista_de_procesos, (void*) pid_del_proceso);
     pthread_mutex_unlock(&mutex_estructuras_memoria);

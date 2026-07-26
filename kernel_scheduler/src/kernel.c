@@ -94,7 +94,7 @@ void* aceptar_io(int socket_io){
         printf("Conexion IO aceptada \n");
         int r =recibir_operacion(conexion_io_n);
         printf("Operacion IO recibida %d \n",r);
-        io_a_conectada->tipo_io =recibir_string(conexion_io_n,logger);
+        io_a_conectada->tipo_io =recibir_string(conexion_io_n);
         printf("TIPO IO %s \n",io_a_conectada->tipo_io);
         io_a_conectada->conexion_io_k=conexion_io_n;
         printf("conexion IO guardada \n");
@@ -339,7 +339,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 break;
             case MUTEX_CREATE:
                 
-                char* recurso_create = recibir_string(conexion,logger);
+                char* recurso_create = recibir_string(conexion);
 
                 t_mutex_k * n_mutex=malloc(sizeof(t_mutex_k));
                 n_mutex->nombre=strdup(recurso_create);
@@ -362,7 +362,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
         
             case MUTEX_LOCK:
 
-                char* recurso=recibir_string(conexion,logger);
+                char* recurso=recibir_string(conexion);
 
                 bool es_actual(t_pcb* p_de_list){return p_de_list->pid==cpu->pid_actual;} 
 
@@ -418,7 +418,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 break;
             case MUTEX_UNLOCK:
 
-                char* recurso_ = recibir_string(conexion,logger);
+                char* recurso_ = recibir_string(conexion);
 
                 pthread_mutex_lock(&mutex_lista_mutex);
 
@@ -771,50 +771,37 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 liberar_cpu(cpu);
             break;
             case STDIN:
+                printf("BUSCO SI EXISTE STDIN SINO F\n");
+                t_io_k* io_ = buscar_io("STDIN");
+
+                
+            
+                printf("entraré a STDIN\n");
+
 
                 t_list*  tam_leer_y_dr_fis= recibir_3enteros(conexion);
+                printf(" size del cpu es %d",list_size(tam_leer_y_dr_fis));
+                uint32_t tam_leer= list_get(tam_leer_y_dr_fis,0);
                 
-                uint32_t tam_leer= *(uint32_t*)list_get(tam_leer_y_dr_fis,0);
-                
-                uint32_t dr_fis= *(uint32_t*)list_get(tam_leer_y_dr_fis,1);
+                uint32_t dr_fis= list_get(tam_leer_y_dr_fis,1);
 
-                uint32_t pid__ = *(uint32_t*)list_get(tam_leer_y_dr_fis,2);
-                
+                uint32_t pid__ = list_get(tam_leer_y_dr_fis,2);
+                printf("los valorees son: tam a leer %d, dir fis: %d, pid: %d", tam_leer, dr_fis, pid__);
                 list_destroy(tam_leer_y_dr_fis);
+
+
 
                 ///PROCESO DE EXECT TO BOLOCK
                 bool buscar_pcb_x_pid__(t_pcb* p1){
+                    printf("dentro del bool de stdin \n");
                     return p1->pid==pid__;
                 }
                 
                 pthread_mutex_lock(&mutex_cola_exec);
-                
+                printf("dentro del mutex de stdin\n");
                 t_pcb* proceso_a_bloquear_ = list_remove_by_condition(cola_exec,buscar_pcb_x_pid__);
-                
+                printf("obtenido el proceso a bloquear\n");
                 pthread_mutex_unlock(&mutex_cola_exec);
-
-                proceso_a_bloquear_->max_stdin=dr_fis;
-
-                
-                
-
-
-                log_info(logger_obligatorio,"## (%d) - Solicitó syscall: STDIN \n",cpu->pid_actual);
-
-                proceso_a_bloquear_->tiempo_block=temporal_create();
-                
-                pthread_mutex_lock(&mutex_cola_block);
-                
-                list_add(cola_block,proceso_a_bloquear_);
-                
-                pthread_mutex_unlock(&mutex_cola_block);
-                
-                log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
-
-                
-            
-                //GESTION IO
-                t_io_k* io_ = buscar_io("STDIN");
 
                 //Verificar que el IO está conectado
                 if(io_ ==NULL){
@@ -827,6 +814,28 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     liberar_cpu(cpu);
                     break;
                 }
+                proceso_a_bloquear_->max_stdin=dr_fis;
+                printf("max stdin asignado: %d\n", proceso_a_bloquear_->max_stdin );
+                
+                
+
+
+                log_info(logger_obligatorio,"## (%d) - Solicitó syscall: STDIN \n",cpu->pid_actual);
+
+                proceso_a_bloquear_->tiempo_block=temporal_create();
+                printf("el temporal create de stdin\n");
+                pthread_mutex_lock(&mutex_cola_block);
+                
+                list_add(cola_block,proceso_a_bloquear_);
+                printf("proceso a bloquear agregado a cola de block\n");
+                pthread_mutex_unlock(&mutex_cola_block);
+                
+                log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
+
+                
+            
+                //GESTION IO
+                
 
                 t_paquete* paquete_io = crear_paquete_op(STDIN);
     
@@ -1305,7 +1314,7 @@ void* ejecutar_entrada_salida(void* arg){
                free(caracter_leer);
                sem_wait(&sem_respuesta_memoria);
                int r_keke=respuesta_memoria_global;
-               printf("ESPERO EL OK DE MEM")
+               printf("ESPERO EL OK DE MEM");
                pthread_mutex_unlock(&mutex_comunicacion_memoria);
 
             }

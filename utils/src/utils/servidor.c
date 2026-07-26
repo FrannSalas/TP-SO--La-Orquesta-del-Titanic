@@ -166,7 +166,7 @@ void agregar_entero_a_paquete(t_paquete *paquete, int numero)
     paquete->buffer->size += sizeof(int);
 }
 
-char* recibir_string(int socket,t_log* logger){
+char* recibir_string_(int socket,t_log* logger){
     
     int size = 0;
     char* buffer;

@@ -276,7 +276,17 @@ int recibir_entero_crudo(int socket) {
     if (bytes <= 0) return -1;
     return valor_recibido;
 }
+char* recibir_string(int socket){
+	char* string;
+	int size = 0;
+	char *buffer;
+    int desp = 0;
+	buffer = recibir_buffer(&size, socket);
 
+	string = leer_string(buffer, &desp);
+	free(buffer);
+	return string;
+}
 t_list *recibir_string_2enteros(int socket)
 {
 
@@ -513,7 +523,7 @@ uint8_t leer_entero_uint8(char *buffer, int *desplazamiento)
 
 t_list* recibir_3enteros(int socket){
 	uint32_t entero1;
-	int entero2;
+	uint32_t entero2;
 	int entero3;
 	
 
@@ -525,7 +535,7 @@ t_list* recibir_3enteros(int socket){
     buffer = recibir_buffer(&size, socket);
 
 	entero1 = leer_entero_uint32(buffer,&desp);
-	entero2 = leer_entero(buffer,&desp);
+	entero2 = leer_entero_uint32(buffer,&desp);
 	entero3 = leer_entero(buffer,&desp);
 	
 

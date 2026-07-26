@@ -17,7 +17,7 @@ int iniciar_servidor(char* );
 int esperar_cliente(int);
 void recibir_mensaje(int);
 int recibir_operacion(int);
-char* recibir_string(int socket, t_log* logger);
+char* recibir_string_(int socket, t_log* logger);
 void enviar_string (int conexion, char* palabra, int codop);
 char* leer_string(char* buffer, int* desplazamiento);
 int leer_entero(char *buffer, int *desplazamiento);

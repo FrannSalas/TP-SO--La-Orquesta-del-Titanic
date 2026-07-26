@@ -171,7 +171,7 @@ void recibir_tabla_sticks_en_cpu(int conexion_kernel_memory) {
         // 1. Convertimos el puerto a string (para el handshake y como clave del diccionario)
         char puerto_str[10];
         snprintf(puerto_str, sizeof(puerto_str), "%d", puerto_stick_id);
-
+        log_info(logger, "agregando el puerto al diccionario %s \n", puerto_str);
         // 2. Realizamos el handshake con este stick inicial
         int socket_stick = realizar_handshake(cpu.ip_mem_stk, puerto_str, "CPU", "Memory_STK");
         log_info(logger, "Conexión establecida con STK inicial en puerto %s (Socket: %d)\n", puerto_str, socket_stick);
@@ -222,18 +222,25 @@ void* escuchar_cambios_KM(void* conexion_a_kernel) {
 }
 
 int obtener_socket_mem_stick(int puerto_id){
+    printf("dentro de obtener mem stick\n");
     char puerto_str[10];
     sprintf(puerto_str, "%d", puerto_id); // puerto_id -> int a char
+    printf("puerto str: %s\n", puerto_str);
     char key[50];
-    sprintf(key, "%s:%s", cpu.ip_mem_stk, puerto_str);
+    sprintf(key, "%s", puerto_str);
+    printf("la Key joven: %s\n", key);
     pthread_mutex_lock(&mutex_sticks);
     if (dictionary_has_key(conexiones_mem_sticks, key)) {
+        printf("dentro del if de dictionary has key\n");
         pthread_mutex_unlock(&mutex_sticks);
+        printf("post mutex de obtener mem stick\n");
         return (int)(intptr_t)dictionary_get(conexiones_mem_sticks, key);
     } 
 
     else {
+        printf("falló el if de obtener socket mem y entro al else\n");
         int nuevo_socket = realizar_handshake(cpu.ip_mem_stk, puerto_str, "CPU", "Memory_STK");
+        printf("handshake realizado al nuevo socket de stick por alguna razón\n");
         pthread_mutex_lock(&mutex_sticks);
         dictionary_put(conexiones_mem_sticks, key, (void*)(intptr_t)nuevo_socket);
         pthread_mutex_unlock(&mutex_sticks);
@@ -571,6 +578,7 @@ void execute(op_code instruccion_nombre, t_instruccion* instruccion){
     case STDIN:
         //LOGGER OBLIGATORIO
         log_info(logger, "## PID: %d - Ejecutando STDIN: %s - %s \n", pid_ejecutando, instruccion->parametros2, instruccion->parametros3);
+        printf("PRE ENTRAR A STDIN\n");
         ejecutar_STDIN(instruccion->parametros2, instruccion->parametros3);
 		break;
 
@@ -837,14 +845,19 @@ void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){
 }
 
 void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
+    printf("Dentro de STDIN \n");
+
     uint32_t dir_logica = obtener_valor_registro(dir_logica_reg);
     uint32_t tamanio = obtener_valor_registro(tamanio_reg);
+
 
     int socket_mem_stick;
     uint32_t bytes_disp = 0;
     uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick, &bytes_disp);
+     printf("Pre evaluacion de dir_fisica == UINT32_max %d \n", dir_fisica);
     if(dir_fisica==UINT32_MAX){return ;}
-    
+    printf("POST evaluacion de dir_fisica == UINT32_max \n");
+    printf("ENVIE A MEMORIA ACTUALIZAR CONTEXTO \n");
     t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
     agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
     agregar_contexto(paquete_memoria, contexto_ejecutando);
@@ -854,10 +867,10 @@ void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
     printf("ENVIANDO EL KEKE DE STDIN \n");
 
     t_paquete* buffer = crear_paquete_op(STDIN);
-    agregar_enterou32_a_paquete(buffer, tamanio);
-    agregar_enterou32_a_paquete(buffer, dir_fisica);
+    agregar_entero_a_paquete(buffer, tamanio);
+    agregar_entero_a_paquete(buffer, dir_fisica);
     agregar_entero_a_paquete(buffer, pid_ejecutando);
-   
+    printf("enviando paquete de STDIN a KS\n");
     enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
     eliminar_paquete(buffer);
     //agregar_a_paquete(buffer, dir_logica, strlen(dir_logica)+1);
@@ -902,20 +915,28 @@ void pedir_tam_max_segmento(){
 }
 
 uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion, int* socket_memory_stick, uint32_t* bytes_disp_stick){
-    uint32_t num_segmento = floor(dir_logica /tam_max_segmento);
+
+    printf("dentro de traducir direccion\n");
+    uint32_t num_segmento =(uint32_t) floor(dir_logica /tam_max_segmento);
+    printf("el numero de segmento %d \n", num_segmento);
     uint32_t desplazamiento = dir_logica % tam_max_segmento;
+    printf("el desplazamiento es: %d \n", desplazamiento);
     
     t_paquete* paquete = crear_paquete_op(CONSULTAR_SEGMENTO);
+    printf("paquete de consulta segmento hecho\n");
     agregar_entero_a_paquete(paquete, pid_ejecutando);
     agregar_entero_a_paquete(paquete, num_segmento);
     enviar_paquete(paquete, conexion_kernel_memory);
+    printf("paquete a KM enviado\n");
     eliminar_paquete(paquete);
 
     int cod_op = recibir_operacion(conexion_kernel_memory);
+    printf("el codigo operacion raro que hacen acá %d \n",cod_op);
     if (cod_op != RESPUESTA_SEGMENTO) {
         log_error(logger, "Error: No se pudo recibir respuesta de segmento \n");
         return UINT32_MAX;
     }
+    printf("post if raro\n");
     t_list* kekito=recibir_5enteros(conexion_kernel_memory);
     printf("el tamaño de la lista %d \n",list_size(kekito));
     int puerto_id_stick = list_get(kekito,0); 
@@ -928,12 +949,14 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
     printf("Base de dir %d y tamanio es %d \n",base_direccion,tamanio_stick_actual);
     printf("Tam del segmento %d \n",tamanio_segmento);
     int limite_stick_actual = base_stick_actual + tamanio_stick_actual; // Se calcula max limite para el stick
-
+    printf("el limite stcik actual calculado en cpu %d \n", limite_stick_actual);
     if(desplazamiento + tamanio_operacion > tamanio_segmento){
+        printf("para hacer la syscall de segmentation fault\n");
         enviar_syscall_a_kernel(SEG_FAULT, NULL, 0);
+        printf("syscall de segmentation fault enviada\n");
         return UINT32_MAX;
     }
-
+    printf("previo a asignar \n");
     *socket_memory_stick = obtener_socket_mem_stick(puerto_id_stick);
 
 
