@@ -373,6 +373,7 @@ void ejecutar_ciclo_instruccion(){
 
         execute(instruccion_nombre, instruccion);
 
+        printf("TERMINO LA INSTRUCCION  %d  y el estado de Seguir_ejecutando es %d \n",instruccion_nombre,seguir_ejecutando);
         if(seguir_ejecutando){
             checkInturrupt();
         }
@@ -541,13 +542,13 @@ void execute(op_code instruccion_nombre, t_instruccion* instruccion){
 
     case MOV_IN:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MOVE_IN: %s \n", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando MOV_IN: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MOV_IN(instruccion->parametros2);
 		break;
 
     case MOV_OUT:
         //LOGGER OBLIGATORIO
-        log_info(logger, "## PID: %d - Ejecutando MOVE_OUT: %s \n", pid_ejecutando, instruccion->parametros2);
+        log_info(logger, "## PID: %d - Ejecutando MOV_OUT: %s \n", pid_ejecutando, instruccion->parametros2);
 		ejecutar_MOV_OUT(instruccion->parametros2);
 		break;
 
@@ -1056,6 +1057,7 @@ void ejecutar_MOV_OUT(char* registro_datos){
         eliminar_paquete(paquete);
 
         recibir_operacion(socket_mem_stick);
+        printf("RECIBI EL OK DE STICKY y SALIENDO DE MOV_OUT \n");
         bytes_escritos += escribir_ahora;
     }
 

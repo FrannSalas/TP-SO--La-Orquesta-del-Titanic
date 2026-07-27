@@ -119,7 +119,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
                 break;
 
             case ESCRITURA_DE_DATOS:
-                printf("caso escritura_de_datos");
+                printf("caso escritura_de_datos CPU \n");
                 lista = recibir_paquete(conexion);
                 posicion = *(int*)list_get(lista, 0);
                 tamanio = *(int*)list_get(lista, 1);
@@ -129,7 +129,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
                 //list_iterate(lista, (void*) iterator);
 
                 escribir_datos(posicion, tamanio, dato);
-                printf("el tamaño es: %d", atoi(tamanio_stk));
+                printf("el tamaño es: %d \n", atoi(tamanio_stk));
                 //list_remove(lista, 2);
                 printf("preparando paquete de OK a CPU\n");
                 t_paquete* p_ok = crear_paquete_op(OK);
