@@ -121,11 +121,12 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
             case ESCRITURA_DE_DATOS:
                 printf("caso escritura_de_datos CPU \n");
                 lista = recibir_paquete(conexion);
+                printf("el tamaño del paquete recibido es de: %d\n", list_size(lista));
                 posicion = *(int*)list_get(lista, 0);
                 tamanio = *(int*)list_get(lista, 1);
                 void* dato = list_get(lista, 2);
 
-                log_info(logger, "Me llegaron los siguientes valores: \n");
+                log_info(logger, "Me llegaron los siguientes valores: Posicion %d y Tamanio %d\n",posicion, tamanio);
                 //list_iterate(lista, (void*) iterator);
 
                 escribir_datos(posicion, tamanio, dato);
@@ -143,11 +144,11 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
             case LECTURA_DE_DATOS:
                 printf("caso lectura_de_datos");
                 lista = recibir_paquete(conexion);
-                int pid_lectura_datos = (int)(uintptr_t)list_get(lista,0);
+                //int pid_lectura_datos = (int)(uintptr_t)list_get(lista,0);
                 posicion =*(int*)list_get(lista, 2);
                 tamanio = *(int*)list_get(lista, 3);
 
-                log_info(logger, "Me llegaron los siguientes valores:\n");
+                log_info(logger, "Me llegaron los siguientes valores: posicion: %d y Tamanio: %d\n", posicion, tamanio);
                 //list_iterate(lista, (void*) iterator);
 
                 void* dato_leido = leer_dato(posicion, tamanio);

@@ -695,13 +695,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
 
                 t_paquete* paquete_mem=crear_paquete_op(ELIMINACION_DE_SEGMENTO);
-
+                printf("se creo el paquete de eliminacion de segmento a KM\n");
                 agregar_entero_a_paquete(paquete_mem,cpu->pid_actual);
-                
+                printf("proceso: %d\n",cpu->pid_actual );
                 agregar_entero_a_paquete(paquete_mem,segmento);
-
+                printf("id del segmento a borrar es: %d\n", segmento);
                 enviar_paquete(paquete_mem,conexion_memoria);
-
+                printf("paquete eliminado :3\n");
                 eliminar_paquete(paquete_mem);
                 
             

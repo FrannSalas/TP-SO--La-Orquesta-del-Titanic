@@ -36,7 +36,8 @@ int main(int argc, char* argv[]) {
 
     eliminar_paquete(paquete);
 
-    printf("antes de abrir el archivo\n");
+    printf("antes de abrir el archivo con el directorio %s \n",swapy.swap_file_path);
+
     int file = open_file(swapy.swap_file_path,tamanio_archivo__);
     printf("antes del while\n");
     while(1){
@@ -58,9 +59,9 @@ int main(int argc, char* argv[]) {
             list_destroy_and_destroy_elements(paquetito_de_KM, free);
             
             void* buffer = malloc(tamanio_bloque__);
-
+            printf("despues de crear el buffer de read block\n");
             pread(file, buffer, tamanio_bloque__, numero_del_bloque * tamanio_bloque__);
-
+            printf("ya leido la wea\n");
             t_paquete* p = crear_paquete_op(FIN_READ_BLOCK);
 
             agregar_a_paquete(p,buffer,tamanio_bloque__); 
@@ -86,9 +87,9 @@ int main(int argc, char* argv[]) {
             log_info(logger,"## Escritura del Bloque: %d \n",numero_del_bloque);
 
             void* data = list_get(paquetito_de_KM, 1);
-            
+            printf("despues de crear el data de write block\n");
             pwrite(file, data, tamanio_bloque__, numero_del_bloque * tamanio_bloque__);
-
+            printf("ya escrito la wea\n");
             t_paquete* p_ = crear_paquete_op(OK);
             
             enviar_paquete( p_, conexion_kernel_memory);
@@ -111,20 +112,22 @@ int main(int argc, char* argv[]) {
 
 
 int crear_dirs_recursivo(char* path){
-
+    printf("dentro de crear dirs recursivo \n");
     char* path_copia = strdup(path);
     char*dir_solo=dirname(path_copia);
 
     struct stat st;
-    
+    printf("antes del if de dirs recursivo \n");
     if (stat(dir_solo, &st) == -1) {
         // Caso base: si es "." o "/", paramos la recursión
         if (strcmp(dir_solo, ".") != 0 && strcmp(dir_solo, "/") != 0) {
+            printf("antes de lo recursivinio \n");
             crear_dirs_recursivo(dir_solo); 
         }
         
         // Intentamos crear este nivel
         if (mkdir(dir_solo, 0755) == -1 && errno != EEXIST) {
+            printf("NO SE QUE PASA ACAAAAAA \n");
             free(path_copia);
             return -1;
         }
@@ -142,6 +145,7 @@ int crear_dirs_recursivo(char* path){
         }
     }*/
     //free(dir_solo);
+    printf("just a freee \n");
     free(path_copia);
     return 0;
 }
@@ -164,16 +168,19 @@ int open_file(char* rt_completa,int tamanio){
 }*/
 int open_file(char* rt_completa, int tamanio) {
     // Creamos la estructura de directorios usando la función corregida
+    printf("dentro del open file \n");
     if (crear_dirs_recursivo(rt_completa) == -1) {
-        printf("Fallo al crear directorios para SWAP");
+        printf("Fallo al crear directorios para SWAP\n");
         return -1;
     }
 
     // rt_completa está intacto porque la función recursiva usó copias.
     // open() recibirá una ruta válida, no basura de memoria.
+    printf("abriendo el file(? \n");
     int file = open(rt_completa, O_RDWR | O_CREAT, 0666);
     
     if (file != -1) {
+        printf("algo paso gente, a revisar \n");
         ftruncate(file, tamanio);
     }
     

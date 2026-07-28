@@ -206,21 +206,23 @@ void recibir_KS(){
                 int pidDelProceso = (int)(uintptr_t) list_get(elementos_paquete, 0);
                 int idDelSegmento = (int)(uintptr_t) list_get(elementos_paquete, 1);
                 int tamanioDelNuevoSegmento = (int)(uintptr_t) list_get(elementos_paquete, 2);
-                printf("pid del proceso %d, id del segmento %d, tamaño del nuevo segmento %d\n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);
-                
+                //printf("pid del proceso %d, id del segmento %d, tamaño del nuevo segmento %d\n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);
+                log_info(logger, "pid del proceso %d, id del segmento %d, tamaño del nuevo segmento %d\n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);
                 estructura_tamanios* espacio_disponible = buscar_espacio(tamanioDelNuevoSegmento);
                 if(espacio_disponible == NULL){
                     printf("no encontramos el espacio disponible\n");
                     int memoria_libre_total = calcular_memoria_libre_total();
                     printf("memoria libre total: %d \n", memoria_libre_total);
                     if(memoria_libre_total >= tamanioDelNuevoSegmento){
+                        printf("envie a KS COMPACTAR\n");
                         t_paquete* paquete = crear_paquete_op(COMPACTAR);
-                        enviar_paquete(paquete, conexion_KS);
+                        enviar_paquete(paquete, cliente_KS);
                         eliminar_paquete(paquete);
                         break;
                     } else {
+                        printf("no hay espacio suficiente para crear el proceso, que hacemo?\n");
                         t_paquete* paquete = crear_paquete_op(MENSAJE);//acá es enviarle cualquier cosa, solo para que lo mande al chancho
-                        enviar_paquete(paquete, conexion_KS);
+                        enviar_paquete(paquete, cliente_KS);
                         eliminar_paquete(paquete);
                         break;
                     }
@@ -254,6 +256,7 @@ void recibir_KS(){
                 printf("paquete de respuesta enviado\n");
                 break;
             case OK_DESALOJO:
+                printf("nos mandaron a compactar muchachos\n");
                 compactacion();
                 usleep((atoi(kernel_memory.compactacion_delay))*1000);
 
@@ -347,12 +350,16 @@ void recibir_KS(){
                    
                         break;
             case ELIMINACION_DE_SEGMENTO:
-                t_list* pid_id_segmento=recibir_2enteros(cliente_KS);
-                int pid_eliminacion_segmento=list_get(pid_id_segmento,0),id_seg=list_get(pid_id_segmento,1);
-                 eliminar_segmento(pid_eliminacion_segmento,id_seg);
-                 list_destroy_and_destroy_elements(pid_id_segmento,free);
+                t_list* pid_id_segmento = recibir_2enteros(cliente_KS);
+                printf("el tamaño de la lista es de: %d\n",list_size(pid_id_segmento));
+                int pid_eliminacion_segmento = (int)list_get(pid_id_segmento,0);
+                printf("el PID a eliminar el segmento: %d\n",pid_eliminacion_segmento);
+                int id_seg = (int)list_get(pid_id_segmento,1);
+                printf("el segmento a eliminar tiene el siguiente ID: %d\n",id_seg);
+                eliminar_segmento(pid_eliminacion_segmento,id_seg);
+                list_destroy(pid_id_segmento);
                
-                    break;
+                break;
             case DES_SUSPENCION_DE_PROCESO:
                 int pid_desuspencion_proceso =recibir_entero(cliente_KS);
                 des_suspencion_de_proceso(swapito,pid_desuspencion_proceso);
@@ -663,21 +670,33 @@ void recibir_peticiones_de_cpu(void* arg){
                     break;
 
             case CONSULTAR_SEGMENTO:
+                    printf("dentro de consultar segmento\n");
                     t_list* paquetito = recibir_2enteros(conexion);
-                    int pid_en_ejecucion = list_get(paquetito,0);
-                    int numero_de_segmento = list_get(paquetito,1);
+                    printf("el tamaño de la cantidad de cosas recibidas: %d\n", list_size(paquetito));
+                    int pid_en_ejecucion = (int*)list_get(paquetito,0);
+                    int numero_de_segmento = (int*)list_get(paquetito,1);
                     printf("pid de ejecutar segmento %d \n",pid_en_ejecucion);
                     printf("el Numero de segmento %d \n",numero_de_segmento);
                     estructura_del_proceso* process = buscar_proceso(pid_en_ejecucion);
                     estructura_del_segmento* el_seg = buscar_segmento(numero_de_segmento, process);
+                    if (el_seg == NULL) {
+                        log_warning(logger, "El segmento %d no existe. Lanzando SEG_FAULT a CPU.", numero_de_segmento);
+                        t_paquete* p_error = crear_paquete_op(SEG_FAULT);
+                        enviar_paquete(p_error, conexion);
+                        eliminar_paquete(p_error);
+                        list_destroy(paquetito);
+                        break;
+                    }
                     int pos_ini_stick = posicion_inicial_del_stick(el_seg);
+                    printf("pos del stick es %d \n",pos_ini_stick);
                     stk_estructura* el_stick = buscar_stick_por_direccion(el_seg->base_direccion);
+                    printf("el puerto es %d \n",el_stick->id);
                     int direccion_base = el_seg->base_direccion;
                     int tamanio_del_seg = el_seg->tamanio_segmento;
-                    printf("el puerto es %d \n",el_stick->id);
+                    
                     printf("el Tam del stick es %d \n",el_stick->tama_stk);
                     printf("el Tam del segm es %d \n",tamanio_del_seg);printf("el Dir Base es %d \n",direccion_base);
-                    printf("pos del stick es %d \n",pos_ini_stick);
+                    
 
                     printf("Pre paquete de r de segmento al stick \n");
                     t_paquete* paquete_con_identificador = crear_paquete_op(RESPUESTA_SEGMENTO);
@@ -769,9 +788,10 @@ stk_estructura* buscar_stick_por_direccion(int direccion_base) {
 }
 
 int posicion_inicial_del_stick(estructura_del_segmento* el_segmento){
-
+    printf("dentro de posicion inicial del stick jaje\n");
     int direccion_base = el_segmento->base_direccion;
     int suma_sticks = 0;
+    printf("valor de direccion base %d\n", direccion_base);
     pthread_mutex_lock(&mutex_estructuras_memoria);
     t_list_iterator* iterador = list_iterator_create(sticks);
     stk_estructura* el_stick;
@@ -783,11 +803,14 @@ int posicion_inicial_del_stick(estructura_del_segmento* el_segmento){
             suma_sticks -= el_stick->tama_stk;
             list_iterator_destroy(iterador);
             pthread_mutex_unlock(&mutex_estructuras_memoria);
+            printf("el valor a retornar es: %d\n", suma_sticks);
             return suma_sticks;
         }
     }
     pthread_mutex_unlock(&mutex_estructuras_memoria);
+
     list_iterator_destroy(iterador);
+    printf("el valor a retornar v2 es: %d\n", suma_sticks);
     return suma_sticks;
 }
 
@@ -1027,43 +1050,55 @@ estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios){
 
 int calcular_memoria_libre_total() {
     int total = 0;
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     t_list_iterator* iterador = list_iterator_create(estructura_de_tamanios);
     while(list_iterator_has_next(iterador)) {
         estructura_tamanios* espacio = list_iterator_next(iterador);
         total += espacio->tamanio_espacio_disp;
     }
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
     list_iterator_destroy(iterador);
+    
     return total;
 }
 
 void eliminar_segmento(int pidDelProceso, int id_seg) {
-
+    printf("dentro de eliminar segmento\n");
     estructura_del_proceso* proceso = buscar_proceso(pidDelProceso);
-
+    printf("proceso encontrado\n");
     bool id_del_segmento(void* ptr){
         estructura_del_segmento* segmento0 = (estructura_del_segmento*) ptr;
         return segmento0->id_segmento == id_seg;
     };
-
+    printf("antes de encontrar el segmento \n");
     estructura_del_segmento* segmento = list_remove_by_condition(proceso->segmentosss, id_del_segmento);
-
+    if (segmento == NULL) {
+        log_warning(logger, "El segmento %d ya fue eliminado del proceso %d\n", id_seg, pidDelProceso);
+        return;
+    } 
+    printf("Por entrar a Gestion eliminar_segmento\n");
     gestion_eliminar_segmentos(segmento);
-
-    free(segmento);
+    printf("sin free\n");
+    //free(segmento);
 }
-
+/*
 void gestion_eliminar_segmentos(estructura_del_segmento* segmento){
-
+    printf("dentro de gestion eliminar segmento\n");
+    pthread_mutex_lock(&mutex_estructuras_memoria);
     t_list_iterator* iterador = list_iterator_create(estructura_de_tamanios);
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
+    printf("Fallo en sacar del iterador de estructuras de tamanios\n");
     estructura_tamanios* espacio_actual = list_iterator_next(iterador);
     estructura_tamanios* espacio_anterior = NULL;
     int i = 0;
 
     while (list_iterator_has_next(iterador)){
+         printf("Dentro del while y pre caso 2\n");
         if (segmento->base_direccion < espacio_actual-> direccion_memoria_disp){
+
             if (espacio_anterior == NULL){ //el segmento esta antes del primer espacio_vacio
                 //CASO 2
-                if(segmento->base_direccion + segmento->tamanio_segmento == espacio_actual->direccion_memoria_disp){ //esto significa que el segmento esta contiguo a espacio_actual
+                if((segmento->base_direccion + segmento->tamanio_segmento)== espacio_actual->direccion_memoria_disp){ //esto significa que el segmento esta contiguo a espacio_actual
                     espacio_actual->direccion_memoria_disp -= segmento->tamanio_segmento; //espacio_actual empieza donde estaba el segmento
                     espacio_actual->tamanio_espacio_disp += segmento->tamanio_segmento; //espacio_actual recupera espacio del segmento
                 }
@@ -1103,8 +1138,94 @@ void gestion_eliminar_segmentos(estructura_del_segmento* segmento){
     }
     list_iterator_destroy(iterador);
 }
+*/
+void gestion_eliminar_segmentos(estructura_del_segmento* segmento) {
+    printf("Dentro de gestion eliminar segmento (PID Libre)\n");
+    
+    int seg_base = segmento->base_direccion;
+    printf("el seg base %d\n", seg_base);
+    int seg_tam = segmento->tamanio_segmento;
+    printf("el seg tam %d\n", seg_tam);
+    bool consolidado_o_insertado = false;
+    printf("dentro de gestionar eliminar segmentos Free a segmento\n");
+    free(segmento);
+    // 1. Bloqueo total de la estructura de memoria
+    pthread_mutex_lock(&mutex_estructuras_memoria);
+    printf("dentro del mutex wey\n");
+    for (int i = 0; i < list_size(estructura_de_tamanios); i++) {
+        estructura_tamanios* hueco_derecho = list_get(estructura_de_tamanios, i);
+        
+        // Encontramos el primer hueco que está físicamente DESPUÉS del segmento
+        if (seg_base < hueco_derecho->direccion_memoria_disp) {
+            
+            estructura_tamanios* hueco_izquierdo = (i > 0) ? list_get(estructura_de_tamanios, i - 1) : NULL;
+
+            // Fórmulas de Contigüidad estricta
+            bool pega_izq = (hueco_izquierdo != NULL) && 
+                            (hueco_izquierdo->direccion_memoria_disp + hueco_izquierdo->tamanio_espacio_disp == seg_base);
+                            
+            bool pega_der = (seg_base + seg_tam == hueco_derecho->direccion_memoria_disp);
+
+            if (pega_izq && pega_der) {
+                // CASO 1: Atrapado entre dos huecos. Se fusionan los 3.
+                printf("CASO 1 de Gestionar memoria :3\n");
+                hueco_izquierdo->tamanio_espacio_disp += seg_tam + hueco_derecho->tamanio_espacio_disp;
+                list_remove_and_destroy_element(estructura_de_tamanios, i, free);
+                
+            } else if (pega_izq) {
+                // CASO 3: Solo toca al hueco de la izquierda
+                printf("CASO 3 de Gestionar memoria :3\n");
+                hueco_izquierdo->tamanio_espacio_disp += seg_tam;
+                
+            } else if (pega_der) {
+                // CASO 2: Solo toca al hueco de la derecha
+                printf("CASO 2 de Gestionar memoria :3\n");
+                hueco_derecho->direccion_memoria_disp = seg_base;
+                hueco_derecho->tamanio_espacio_disp += seg_tam;
+                
+            } else {
+                // CASO 4: Está aislado en el medio, se crea un hueco nuevo
+                printf("CASO 4 de Gestionar memoria :3\n");
+                estructura_tamanios* nuevo_espacio = malloc(sizeof(estructura_tamanios));
+                nuevo_espacio->direccion_memoria_disp = seg_base;
+                nuevo_espacio->tamanio_espacio_disp = seg_tam;
+                list_add_in_index(estructura_de_tamanios, i, nuevo_espacio);
+            }
+
+            consolidado_o_insertado = true;
+            break; // Salimos inmediatamente del for, la RAM ya está estructurada
+        }
+    }
+
+    // CONDICIÓN DE BORDE (CASO 5): El segmento está al final de toda la RAM física
+    if (!consolidado_o_insertado) {
+        printf("CASO 5 de Gestionar memoria :3\n");
+        int ultimo_index = list_size(estructura_de_tamanios) - 1;
+        estructura_tamanios* ultimo_hueco = (ultimo_index >= 0) ? list_get(estructura_de_tamanios, ultimo_index) : NULL;
+
+        bool pega_izq = (ultimo_hueco != NULL) && 
+                        (ultimo_hueco->direccion_memoria_disp + ultimo_hueco->tamanio_espacio_disp == seg_base);
+
+        if (pega_izq) {
+            // Se fusiona con el último hueco existente
+            printf("Fusion de espacio vacioooooo\n");
+            ultimo_hueco->tamanio_espacio_disp += seg_tam;
+        } else {
+            // RAM llena sin huecos, o segmento totalmente aislado al final
+            printf("creando un espacio vacio al final de todo muchachin\n");
+            estructura_tamanios* nuevo_espacio = malloc(sizeof(estructura_tamanios));
+            nuevo_espacio->direccion_memoria_disp = seg_base;
+            nuevo_espacio->tamanio_espacio_disp = seg_tam;
+            list_add(estructura_de_tamanios, nuevo_espacio);
+        }
+    }
+    printf("antes del unlock salinedo de gestionar memoria :3\n");
+    // Liberamos el mutex al final
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
+}
 
 void compactacion(){
+    printf("dentro de compactacion wey\n");
     t_list* segmentos_totales = list_create();
     pthread_mutex_lock(&mutex_estructuras_memoria);
     t_list_iterator* iterador = list_iterator_create(lista_de_procesos);
@@ -1317,21 +1438,63 @@ estructura_del_proceso* buscar_proceso(int pid){
     
 }
 
+bool id_del_segmento(void* ptr){
+        estructura_del_segmento* segmento0 = (estructura_del_segmento*) ptr;
+        return segmento0->id_segmento == id_seg;
+    };
 estructura_del_segmento* buscar_segmento(int numero_segmento, estructura_del_proceso* proceso){
+    printf("dentro de buscar segmento weon\n");
     estructura_del_segmento* segmento_encontrado = NULL;
-
+    if (proceso == NULL) {
+        printf("Error: Se intentó buscar un segmento en un proceso NULL\n");
+        return NULL;
+    }
+    if (proceso->segmentosss == NULL) {
+        printf("Error: La lista de segmentos del proceso %d es NULL\n", proceso->pid_proceso);
+        return NULL;
+    }
     pthread_mutex_lock(&mutex_estructuras_memoria);
     // Iteramos de forma segura dentro del mutex
+    printf("anntes del for jeje\n");
     for (int i = 0; i < list_size(proceso->segmentosss); i++) {
         estructura_del_segmento* seg = list_get(proceso->segmentosss, i);
-        if (seg->id_segmento == numero_segmento) {
+        
+        if (seg != NULL && seg->id_segmento == numero_segmento) {
             segmento_encontrado = seg;
-            break; // Lo encontramos, salimos del loop
+            printf("el ID del segmento encontrado es: %d\n", segmento_encontrado->id_segmento);
+            break; 
         }
     }
     pthread_mutex_unlock(&mutex_estructuras_memoria);
+    printf("no se encontr{o tal segmento, hubo fallo\n");
     return segmento_encontrado;
 }
+
+/*
+estructura_del_segmento* buscar_segmento(int numero_segmento, estructura_del_proceso* proceso){
+    printf("dentro de buscar segmento weon\n");
+    estructura_del_segmento* segmento_encontrado = NULL;
+    if (proceso == NULL) {
+        printf("Error: Se intentó buscar un segmento en un proceso NULL\n");
+        return NULL;
+    }
+    if (proceso->segmentosss == NULL) {
+        printf("Error: La lista de segmentos del proceso %d es NULL\n", proceso->pid_proceso);
+        return NULL;
+    }
+    pthread_mutex_lock(&mutex_estructuras_memoria);
+    // Iteramos de forma segura dentro del mutex
+    printf("antes del bul jeje\n");
+    bool id_del_segmento(void* ptr){
+        estructura_del_segmento* segmento0 = (estructura_del_segmento*) ptr;
+        return segmento0->id_segmento == numero_segmento;
+    };
+    segmento_encontrado = list_find(proceso->segmentosss, id_del_segmento);
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
+    printf("saliendo de buscar_segmento victorioso\n");
+    return segmento_encontrado;
+}*/
+
 
 t_instruccion instruccion_a_mandar(char* linea){
     char *buffer = strdup(linea);

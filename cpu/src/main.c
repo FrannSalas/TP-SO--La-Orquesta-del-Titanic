@@ -785,13 +785,13 @@ void ejecutar_MEM_ALLOC(char* id_segmento, char* tamanio){
 void ejecutar_MEM_FREE(char* id_segmento){
     //enviar_syscall_a_kernel(MEM_FREE, id_segmento, strlen(id_segmento)+1);
     int id = atoi(id_segmento);
-
+    printf("el id a enviar para mem Free es: %d\n", id);
     t_paquete* paquete_kernel = crear_paquete_op(MEM_FREE);
     agregar_entero_a_paquete(paquete_kernel, id);
     enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
     eliminar_paquete(paquete_kernel);
 
-    seguir_ejecutando = 0;
+    //seguir_ejecutando = 0;
 
 }
 
@@ -832,8 +832,8 @@ void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){
         return;
     }
     t_paquete* buffer = crear_paquete_op(STDOUT);
-    agregar_enterou32_a_paquete(buffer, tamanio);
-    agregar_enterou32_a_paquete(buffer, dir_fisica);
+    agregar_entero_a_paquete(buffer, (int)tamanio);
+    agregar_entero_a_paquete(buffer, (int)dir_fisica);
     agregar_entero_a_paquete(buffer, pid_ejecutando);
     enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
     //agregar_a_paquete(buffer, dir_fisica, strlen(dir_fisica)+1);
@@ -868,8 +868,8 @@ void ejecutar_STDIN(char* dir_logica_reg, char* tamanio_reg){
     printf("ENVIANDO EL KEKE DE STDIN \n");
 
     t_paquete* buffer = crear_paquete_op(STDIN);
-    agregar_entero_a_paquete(buffer, tamanio);
-    agregar_entero_a_paquete(buffer, dir_fisica);
+    agregar_entero_a_paquete(buffer, (int)tamanio);
+    agregar_entero_a_paquete(buffer, (int)dir_fisica);
     agregar_entero_a_paquete(buffer, pid_ejecutando);
     printf("enviando paquete de STDIN a KS\n");
     enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
@@ -926,7 +926,7 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
     t_paquete* paquete = crear_paquete_op(CONSULTAR_SEGMENTO);
     printf("paquete de consulta segmento hecho\n");
     agregar_entero_a_paquete(paquete, pid_ejecutando);
-    agregar_entero_a_paquete(paquete, num_segmento);
+    agregar_entero_a_paquete(paquete, (int)num_segmento);
     enviar_paquete(paquete, conexion_kernel_memory);
     printf("paquete a KM enviado\n");
     eliminar_paquete(paquete);
@@ -997,18 +997,29 @@ void ejecutar_MOV_IN(char* registro_datos){
 
         uint32_t leer_ahora = (tamanio_parcial > bytes_disp) ? bytes_disp : tamanio_parcial;
 
-        t_paquete* paquete = crear_paquete_op(LEER_MEMORIA);
-        agregar_entero_a_paquete(paquete, dir_fisica);
-        agregar_entero_a_paquete(paquete, leer_ahora);
+        t_paquete* paquete = crear_paquete_op(LECTURA_DE_DATOS);
+        agregar_entero_a_paquete(paquete, (int)dir_fisica);
+        agregar_entero_a_paquete(paquete, (int)leer_ahora);
         enviar_paquete(paquete, socket_mem_stick);
         eliminar_paquete(paquete);
 
         int op = recibir_operacion(socket_mem_stick);
+        printf("Operacion recibida post lectura de datos: %d\n", op);
+        uint32_t valor_parcial = 0;
+        if(op == RESPUESTA_LECTURA_DATOS || op == OK) {
+            t_list* lista_lectura = recibir_paquete(socket_mem_stick);
+            void* data_leida = list_get(lista_lectura, 0);
+            memcpy(&valor_parcial, data_leida, leer_ahora);
+            list_destroy_and_destroy_elements(lista_lectura, free);
+        }
+        /*
+        printf("Operacion recibida post lectura de datos: %d\n", op);
         uint32_t valor_parcial = 0;
         int size_recibido;
         void* stream_parcial = recibir_buffer(&size_recibido, socket_mem_stick);
         memcpy(&valor_parcial, stream_parcial, size_recibido);
         free(stream_parcial);
+        */
         log_info(logger, "## PID: %d - Acción: LEER - Dirección Física: %u - Valor: %u \n", pid_ejecutando, dir_fisica, valor_parcial);
 
         uint8_t* puntero_dest = (uint8_t*) &valor_final;
@@ -1049,14 +1060,23 @@ void ejecutar_MOV_OUT(char* registro_datos){
         memcpy(&valor_parcial, puntero_bytes + bytes_escritos, escribir_ahora);
         log_info(logger, "## PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u \n", pid_ejecutando, dir_fisica, valor_parcial);
 
-        t_paquete* paquete = crear_paquete_op(ESCRIBIR_MEMORIA);
-        agregar_entero_a_paquete(paquete, dir_fisica);
-        agregar_enterou32_a_paquete(paquete, escribir_ahora); // tamanio fragmento
+        t_paquete* paquete = crear_paquete_op(ESCRITURA_DE_DATOS);
+        //agregar_entero_a_paquete(paquete, (int) dir_fisica);
+        agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+        printf("la direccion física enviada a escribir: %d\n",dir_fisica);
+        agregar_a_paquete(paquete, &escribir_ahora, sizeof(uint32_t));
+        //agregar_entero_a_paquete(paquete, (int)escribir_ahora); // tamanio fragmento
+        printf("lo que tiene que escribir ahora: %d\n",escribir_ahora);
         agregar_a_paquete(paquete, &valor_parcial, escribir_ahora);
         enviar_paquete(paquete, socket_mem_stick);
         eliminar_paquete(paquete);
 
-        recibir_operacion(socket_mem_stick);
+        int respuesta = recibir_operacion(socket_mem_stick);
+        printf("RECIBI EL OK (%d) DE STICKY y SALIENDO DE MOV_OUT \n", respuesta);
+        if(respuesta == OK){
+            int size_basura;
+            recv(socket_mem_stick, &size_basura, sizeof(int), MSG_WAITALL);
+        }
         printf("RECIBI EL OK DE STICKY y SALIENDO DE MOV_OUT \n");
         bytes_escritos += escribir_ahora;
     }
@@ -1092,18 +1112,28 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
             return; // SEG_FAULT de mmu
         }
         uint32_t leer_ahora = (tamanio_parcial > bytes_disp_origen) ? bytes_disp_origen : tamanio_parcial;
-        t_paquete* lectura = crear_paquete_op(LEER_MEMORIA);
-        agregar_entero_a_paquete(lectura, dir_fisica_origen);
-        agregar_entero_a_paquete(lectura, leer_ahora);
+        printf("mandando lectura de datos a memory stick\n");
+        t_paquete* lectura = crear_paquete_op(LECTURA_DE_DATOS);
+        agregar_a_paquete(lectura, &dir_fisica_origen, sizeof(uint32_t));
+        agregar_a_paquete(lectura, &leer_ahora, sizeof(uint32_t));
+        //agregar_entero_a_paquete(lectura, (int)dir_fisica_origen);
+        //agregar_entero_a_paquete(lectura, (int)leer_ahora);
         enviar_paquete(lectura, socket_mem_stick_origen);
         eliminar_paquete(lectura);
 
         int op = recibir_operacion(socket_mem_stick_origen);
+        if(op == RESPUESTA_LECTURA_DATOS || op == OK) {
+            t_list* lista_lectura = recibir_paquete(socket_mem_stick_origen);
+            void* data_leida = list_get(lista_lectura, 0);
+            memcpy((uint8_t*)buffer_intermedio + bytes_leidos, data_leida, leer_ahora);
+            list_destroy_and_destroy_elements(lista_lectura, free);
+        }
+        /*
         int size_recibido;
         void* stream_parcial = recibir_buffer(&size_recibido, socket_mem_stick_origen);
         memcpy((uint8_t*)buffer_intermedio + bytes_leidos, stream_parcial, size_recibido);
         free(stream_parcial);
-
+        */
         log_info(logger, "## PID: %d - Acción: COPY_MEM(LEER) - Dirección Física: %u - Bytes: %u \n", pid_ejecutando, dir_fisica_origen, leer_ahora);
         bytes_leidos += leer_ahora;
     }
@@ -1122,16 +1152,21 @@ void ejecutar_COPY_MEM(char* registro_tamanio){
             return;
         }
         uint32_t escribir_ahora = (tamanio_parcial > bytes_disp_destino) ? bytes_disp_destino : tamanio_parcial;
-
-        t_paquete* escritura = crear_paquete_op(ESCRIBIR_MEMORIA);
-        agregar_entero_a_paquete(escritura, dir_fisica_destino);
-        agregar_enterou32_a_paquete(escritura, escribir_ahora);
+        printf("enviando escritura de datos a memory stick de copy_mem\n");
+        t_paquete* escritura = crear_paquete_op(ESCRITURA_DE_DATOS);
+        agregar_entero_a_paquete(escritura, (int)dir_fisica_destino);
+        agregar_entero_a_paquete(escritura, (int)escribir_ahora);
         agregar_a_paquete(escritura, (uint8_t*)buffer_intermedio + bytes_escritos, escribir_ahora);
         enviar_paquete(escritura, socket_mem_stick_destino);
         eliminar_paquete(escritura);
 
-        recibir_operacion(socket_mem_stick_destino);
-
+        int respuesta = recibir_operacion(socket_mem_stick_destino);
+        if(respuesta == OK){
+            int size_basura;
+            recv(socket_mem_stick_destino, &size_basura, sizeof(int), MSG_WAITALL);
+        }
+        //recibir_operacion(socket_mem_stick_destino);
+        
         log_info(logger, "## PID: %d - Acción: COPY_MEM(ESCRIBIR) - Dirección Física: %u - Bytes: %u \n", pid_ejecutando, dir_fisica_destino, escribir_ahora);
         bytes_escritos += escribir_ahora;
     }
