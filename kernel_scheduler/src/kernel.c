@@ -5,6 +5,7 @@ t_log* logger_obligatorio;
 t_config* config;
 t_kernel kernel_scheduler;
 bool se_compacto;
+pthread_cond_t cond_block=PTHREAD_COND_INITIALIZER;
 int conexion_memoria;   //La declaro globalmente para el resto de funciones
 //variables temporales para el manejo de compactacion
 pthread_mutex_t mutex_compactacion;
@@ -400,6 +401,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                     pthread_mutex_unlock(&mutex_cola_block);
 
+                    pthread_cond_signal(&cond_block);
+
                     proceso_actual->tiempo_block = temporal_create();
 
                     if(prop->prioridad_actual<proceso_actual->prioridad_actual){
@@ -542,16 +545,22 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     
                     eliminar_paquete(paque); 
                     log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MEM_ALLOC \n",cpu->pid_actual);
-
+                    
+                    printf("solicitud de compactacion OK el numero deberia ser 46 para compactar : %d\n", respuesta_memoria_global);
+                    
                     sem_wait(&sem_respuesta_memoria);
-                    //int solicitud_de_Compactacion_OK= recibir_operacion(conexion_memoria);
+
                     int solicitud_de_Compactacion_OK = respuesta_memoria_global;
+                    
                     pthread_mutex_unlock(&mutex_comunicacion_memoria);
 
                     printf("solicitud de compactacion OK el numero deberia ser 46 para compactar : %d\n", solicitud_de_Compactacion_OK);
+                    
                     if (solicitud_de_Compactacion_OK==COMPACTAR){
                         
                         log_info(logger_obligatorio,"## Inicio de compactación \n");
+
+                        printf("INICIA LA COMPACTACION \n");
 
                         pthread_mutex_lock(&mutex_compactacion);
                         se_compacto=true;
@@ -570,6 +579,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                             if(cpu_iterada->ocupada && cpu_iterada->id!=cpu->id){
                                 cpus_ocupadas++;
                                 cpu_iterada->pendiente_compactacion = true;
+                                printf(" MANDO A una INTERRUPCION A LAS CPUs \n ");
                                 enviar_interrupcion_rr(cpu_iterada,cpu_iterada->pid_actual);
                             }
                            // if(cpu->ocupada){
@@ -586,6 +596,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         for (int i = 0; i < cpus_ocupadas; i++) {
                             sem_wait(&sem_compactacion);
                         }
+
+                        printf(" Le mande OK DESALOJO  \n ");
 
                         t_paquete* ok_desa=crear_paquete_op(OK_DESALOJO);
                         enviar_paquete(ok_desa,conexion_memoria);
@@ -730,7 +742,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 pthread_mutex_lock(&mutex_cola_block);
                 list_add(cola_block,proceso_a_bloquear);
                 pthread_mutex_unlock(&mutex_cola_block);
-                
+                pthread_cond_signal(&cond_block);
                 
                 
                 
@@ -830,6 +842,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 list_add(cola_block,proceso_a_bloquear_);
                 printf("proceso a bloquear agregado a cola de block\n");
                 pthread_mutex_unlock(&mutex_cola_block);
+                pthread_cond_signal(&cond_block);
                 
                 log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
 
@@ -877,7 +890,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 pthread_mutex_lock(&mutex_cola_block);
                 list_add(cola_block,proceso_a_bloquear__);
                 pthread_mutex_unlock(&mutex_cola_block);
-                
+                pthread_cond_signal(&cond_block);
                 
 
                 log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",proceso_a_bloquear__->pid);
@@ -1567,7 +1580,7 @@ void* operaciones_de_memoria(){
             printf("Operacion de memoria recibida y guardada en r global MEMORIA DISPONIBLE %d \n",respuesta_memoria_global);
             
         }
-        else if (r==-1){
+         if (r==-1){
             sem_post(&sem_termina_kernel);
     
         }
@@ -1928,8 +1941,12 @@ bool ordenar_suspendidos(t_pcb* p1,t_pcb* p2){
 void *block_process(){
    
     while(1){
-
-       pthread_mutex_lock(&mutex_cola_block);
+        pthread_mutex_lock(&mutex_cola_block);
+        if(list_is_empty(cola_block)){
+            pthread_cond_wait(&cond_block,&mutex_cola_block);
+            pthread_mutex_unlock(&mutex_cola_block);
+            continue;
+        }
        t_list_iterator* cola_block_iterador=list_iterator_create(cola_block);
      
         while(list_iterator_has_next(cola_block_iterador))
@@ -1939,7 +1956,9 @@ void *block_process(){
 
             temporal_stop(proceso->tiempo_block);
 
-            if( temporal_gettime(proceso->tiempo_block)>kernel_scheduler.suspension_timeout)
+            int64_t tiempo_parado=temporal_gettime(proceso->tiempo_block);
+
+            if( tiempo_parado>=kernel_scheduler.suspension_timeout)
             {
               list_iterator_remove(cola_block_iterador);
 
@@ -1956,16 +1975,28 @@ void *block_process(){
               t_paquete* pasar_sus = crear_paquete_op(SUSPECION_DE_PROCESO);
               agregar_entero_a_paquete(pasar_sus, proceso->pid);
               enviar_paquete(pasar_sus, conexion_memoria);
-              eliminar_paquete(pasar_sus);         
+              eliminar_paquete(pasar_sus);   
+              continue;      
                 }
-            else{
-                temporal_resume(proceso->tiempo_block);
-                usleep(1000);
-            }
-
+            uint64_t min_remaining_us=UINT64_MAX;
+            double t_remanente=kernel_scheduler.suspension_timeout - tiempo_parado;
+            uint64_t rem_us=(uint64_t)(t_remanente*1e6);
+            if(rem_us<min_remaining_us)min_remaining_us=rem_us;
+            temporal_resume(proceso->tiempo_block);
         }
         list_iterator_destroy(cola_block_iterador);
-        pthread_mutex_unlock(&mutex_cola_block);
+        if(list_is_empty(cola_block)){
+                pthread_cond_wait(&cond_block,&mutex_cola_block);
+                pthread_mutex_unlock(&mutex_cola_block);
+        }else{
+            struct timespec ts;
+            clock_gettime(CLOCK_REALTIME,&ts);
+            ts.tv_sec+= min_remaining_us/1000000;
+            ts.tv_nsec +=(min_remaining_us%1000000)*1000;
+            pthread_cond_timedwait(&cond_block,&mutex_cola_block,&ts);
+            pthread_mutex_unlock(&mutex_cola_block);
+        }
+        
 
     }
     return NULL;
@@ -2061,6 +2092,7 @@ void* suspReady(){
                 pthread_mutex_lock(&mutex_cola_block);
                 list_add(cola_block,proceso);
                 pthread_mutex_unlock(&mutex_cola_block);
+                pthread_cond_signal(&cond_block);
                 log_info(logger_obligatorio,"## %d Finalizo suspension y pasa a Block \n",proceso->pid);
                 log_info(logger_obligatorio,"## (%d) Pasa del estado SUSP_BLOCK al Estado BLOCK \n",proceso->pid);
                 

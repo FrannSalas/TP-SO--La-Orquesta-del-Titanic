@@ -361,14 +361,24 @@ void recibir_KS(){
                
                 break;
             case DES_SUSPENCION_DE_PROCESO:
-                int pid_desuspencion_proceso =recibir_entero(cliente_KS);
-                des_suspencion_de_proceso(swapito,pid_desuspencion_proceso);
-               
+                t_list* pid_desuspencion_proceso =recibir_paquete(cliente_KS);
+                int pid_des_suspension=list_get(pid_desuspencion_proceso,0);
+
+                des_suspencion_de_proceso(swapito,pid_des_suspension);
+                list_destroy(pid_desuspencion_proceso);
+                
+                t_paquete * paquete_okito=crear_paquete_op(OK);
+                enviar_paquete(paquete_okito,cliente_KS);
+                eliminar_paquete(paquete_okito);
+
+
+
                     break;
             case SUSPECION_DE_PROCESO:
-                int pid_suspencion_proceso =recibir_entero(cliente_KS);
-                suspencion_de_procesos(swapito,pid_suspencion_proceso);
-               
+                t_list* pid_dessuspencion_proceso =recibir_paquete(cliente_KS);
+                int pid__suspension=list_get(pid_dessuspencion_proceso,0);
+                suspencion_de_procesos(swapito,pid__suspension);
+                list_destroy(pid_dessuspencion_proceso);
                 break;
 
 
@@ -1438,10 +1448,10 @@ estructura_del_proceso* buscar_proceso(int pid){
     
 }
 
-bool id_del_segmento(void* ptr){
-        estructura_del_segmento* segmento0 = (estructura_del_segmento*) ptr;
-        return segmento0->id_segmento == id_seg;
-    };
+// bool id_del_segmento(void* ptr){
+//         estructura_del_segmento* segmento0 = (estructura_del_segmento*) ptr;
+//         return segmento0->id_segmento == id_seg;
+//     };
 estructura_del_segmento* buscar_segmento(int numero_segmento, estructura_del_proceso* proceso){
     printf("dentro de buscar segmento weon\n");
     estructura_del_segmento* segmento_encontrado = NULL;
