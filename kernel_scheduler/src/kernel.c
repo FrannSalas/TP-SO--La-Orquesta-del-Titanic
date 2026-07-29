@@ -715,14 +715,16 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         pthread_mutex_unlock(&mutex_comunicacion_memoria);
                         if (f_ok==OK)
                         {
-                            if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0){
-                            int prioridad = proceso_primero_compactado->prioridad_actual;
-                            if (prioridad < niveles_cola) {
-                                pthread_mutex_lock(&colas_cmn[prioridad]->mutex_cola);
-                            list_add_in_index(colas_cmn[prioridad]->cola_procesos, 0, proceso_primero_compactado);
-                            pthread_mutex_unlock(&colas_cmn[prioridad]->mutex_cola);
-                            }
-                            } else {
+                            if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0 && colas_cmn!=NULL){
+                                int prioridad = proceso_primero_compactado->prioridad_actual;
+                                if (prioridad < niveles_cola) {
+                                    pthread_mutex_lock(&colas_cmn[prioridad]->mutex_cola);
+                                    list_add_in_index(colas_cmn[prioridad]->cola_procesos, 0, proceso_primero_compactado);
+                                    pthread_mutex_unlock(&colas_cmn[prioridad]->mutex_cola);
+                                    log_info(logger, "Compactación: reinsertado PID %d en cola CMN prioridad %d (frente)", proceso_primero_compactado->pid, prioridad);
+                                }
+                            } 
+                            else {
                                 pthread_mutex_lock(&mutex_cola_ready);
                                 list_add_in_index(cola_ready, 0, proceso_primero_compactado);
                                 pthread_mutex_unlock(&mutex_cola_ready);
@@ -731,29 +733,31 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                             sem_post(&sem_esperando_en_ready);
                             sem_post(&sem_listos_para_exec);
                             }
-                            pthread_mutex_lock(&mutex_compactacion);
-                        t_list_iterator* it2 = list_iterator_create(procesos_desaoljados);
-                        while (list_iterator_has_next(it2)) {
-                            t_pcb* p = list_iterator_next(it2);
-                        // Insertar al principio según algoritmo
-                            if (strcmp(kernel_scheduler.algoritmo_planificador, "CMN") == 0) {
-                            // Insertar en la cola de su prioridad (índice 0)
-                                int prioridad = p->prioridad_actual;
-                                if (prioridad < niveles_cola) {
-                            pthread_mutex_lock(&colas_cmn[prioridad]->mutex_cola);
-                            list_add_in_index(colas_cmn[prioridad]->cola_procesos, 0, p);
-                            pthread_mutex_unlock(&colas_cmn[prioridad]->mutex_cola);
-                            }
-                        } else 
-                        {
-                        // FIFO o RR los paso a ready 
-                            pthread_mutex_lock(&mutex_cola_ready);
-                            list_add_in_index(cola_ready, 0, p);
-                            pthread_mutex_unlock(&mutex_cola_ready);
-                            }
-                            sem_post(&sem_esperando_en_ready);
-                            sem_post(&sem_listos_para_exec);
 
+                        pthread_mutex_lock(&mutex_compactacion);
+                        t_list_iterator* it2 = list_iterator_create(procesos_desaoljados);
+                        printf("Por entrar al reinsertado de elementos a la lista \n");
+                        while (list_iterator_has_next(it2)) {
+                                        t_pcb* p = list_iterator_next(it2);
+                                        // Insertar al principio según algoritmo
+                                        if (strcmp(kernel_scheduler.algoritmo_planificador, "CMN") == 0 && colas_cmn!=NULL) {
+                                        // Insertar en la cola de su prioridad (índice 0)
+                                        int prioridad = p->prioridad_actual;
+                                        if (prioridad < niveles_cola) {
+                                        pthread_mutex_lock(&colas_cmn[prioridad]->mutex_cola);
+                                        list_add_in_index(colas_cmn[prioridad]->cola_procesos, 0, p);
+                                        pthread_mutex_unlock(&colas_cmn[prioridad]->mutex_cola);
+                                        }
+                                        } else 
+                                        {
+                                        // FIFO o RR los paso a ready 
+                                        pthread_mutex_lock(&mutex_cola_ready);
+                                        list_add_in_index(cola_ready, 0, p);
+                                        pthread_mutex_unlock(&mutex_cola_ready);
+                                        }
+                                        sem_post(&sem_esperando_en_ready);
+                                        sem_post(&sem_listos_para_exec);
+                            }
                         list_iterator_destroy(it2);
                         list_clean(procesos_desaoljados); 
                         se_compacto = false;
@@ -762,7 +766,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         proceso_primero_compactado=NULL;
                         log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado READY \n", cpu->pid_actual);
                         liberar_cpu(cpu);
-                    }
+                   
                         }
                     //printf("entrando al elif del MEM ALLOC desde aca en KS\n");
                     else if (solicitud_de_Compactacion_OK==OK){
