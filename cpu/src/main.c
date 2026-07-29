@@ -333,7 +333,7 @@ void* recibir_kernel_interrupt(void* args) {
             case FIN_QUANTUM:
                 pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = 1;
-                log_info(logger,"## Interrupción recibida \n");//LOGGER OBLIGATORIO
+                log_info(logger,"## Interrupción recibida %d\n",pid_ejecutando);//LOGGER OBLIGATORIO
                 pid_interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
                 pthread_mutex_unlock(&mutex_interrupcion);
 			    break;

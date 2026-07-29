@@ -1,5 +1,11 @@
 #include <utils/hello.h>
 #include <swap.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <libgen.h>
+#include <string.h>
+#include <fcntl.h>   // Para open() y O_CREAT
+#include <unistd.h>  // Para ftruncate(), pread(), pwrite()
 
 t_log* logger;
 t_config* config;
@@ -111,6 +117,50 @@ int main(int argc, char* argv[]) {
 }
 
 
+void crear_directorios_para_archivo(const char* ruta_completa) {
+    // 1. Aislamos solo la ruta de directorios
+    char* ruta_copia = strdup(ruta_completa);
+    char* directorio_padre = dirname(ruta_copia); // Ej: extrae "/tmp/tp_swap"
+    
+    char tmp[256];
+    char* p = NULL;
+    snprintf(tmp, sizeof(tmp), "%s", directorio_padre);
+    
+    // 2. Iteramos sobre cada delimitador '/' creando el árbol
+    for (p = tmp + 1; *p; p++) {
+        if (*p == '/') {
+            *p = 0; // Truncamos temporalmente el string
+            mkdir(tmp, 0777); // Syscall para crear el directorio base
+            *p = '/'; // Restauramos el delimitador
+        }
+    }
+    // 3. Creamos el último nivel del directorio
+    mkdir(tmp, 0777);
+    
+    free(ruta_copia);
+}
+
+int open_file(char* rt_completa, int tamanio) {
+    printf("antes de abrir el archivo con el directorio %s\n", rt_completa);
+    
+    // 1. Creamos la estructura de directorios de forma segura
+    crear_directorios_para_archivo(rt_completa);
+    
+    // 2. Usamos open() para obtener un File Descriptor (int)
+    printf("abriendo el file...\n");
+    int file = open(rt_completa, O_RDWR | O_CREAT, 0666);
+    
+    if (file != -1) {
+        printf("Archivo abierto/creado. Truncando a %d bytes\n", tamanio);
+        ftruncate(file, tamanio);
+    } else {
+        log_error(logger, "Fallo critico al abrir o crear el archivo en: %s", rt_completa);
+    }
+    
+    return file;
+}
+
+/*
 int crear_dirs_recursivo(char* path){
     printf("dentro de crear dirs recursivo \n");
     char* path_copia = strdup(path);
@@ -143,7 +193,7 @@ int crear_dirs_recursivo(char* path){
             //free(dir_solo);
             return -1;
         }
-    }*/
+    }
     //free(dir_solo);
     printf("just a freee \n");
     free(path_copia);
@@ -165,7 +215,7 @@ int open_file(char* rt_completa,int tamanio){
 
     return file;
 
-}*/
+}
 int open_file(char* rt_completa, int tamanio) {
     // Creamos la estructura de directorios usando la función corregida
     printf("dentro del open file \n");
@@ -185,7 +235,7 @@ int open_file(char* rt_completa, int tamanio) {
     }
     
     return file;
-}
+}*/
 
 
 
