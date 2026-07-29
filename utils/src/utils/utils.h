@@ -86,7 +86,8 @@ typedef enum
 	MEMORIA_DISPONIBLE,
 	STDIN,
 	STDOUT,
-	SLEEP
+	SLEEP,
+	MEMORIA_INSUFICIENTE
 }op_code;
 
 typedef enum 

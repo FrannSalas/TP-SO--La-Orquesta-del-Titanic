@@ -222,7 +222,7 @@ void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
                 break;
 
             case LECTURA_DE_DATOS:
-                lista = recibir_2enteros(conexion);
+                lista = recibir_paquete(conexion);
                 posicion = *(int*) list_get(lista, 0);
                 tamanio = *(int*) list_get(lista, 1);
 

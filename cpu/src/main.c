@@ -453,7 +453,7 @@ op_code decode(char* nombre_instruccion) {
     } 
     return -1;
 }
-
+/*
 void checkInturrupt() {
     pthread_mutex_lock(&mutex_interrupcion);
     if(hay_interrupcion){
@@ -481,6 +481,29 @@ void checkInturrupt() {
     }
      pthread_mutex_unlock(&mutex_interrupcion);
    
+}*/
+void checkInturrupt() {
+    // 1. Leemos y limpiamos atómicamente
+    pthread_mutex_lock(&mutex_interrupcion);
+    int local_interrupcion = hay_interrupcion;
+    int local_pid = pid_interrupcion;
+    hay_interrupcion = 0; // Limpiamos la bandera inmediatamente
+    pthread_mutex_unlock(&mutex_interrupcion);
+
+    if (local_interrupcion && pid_ejecutando == local_pid) {
+        seguir_ejecutando = 0;
+
+        t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
+        agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
+        agregar_contexto(paquete_memoria, contexto_ejecutando);
+        enviar_paquete(paquete_memoria, conexion_kernel_memory);
+        eliminar_paquete(paquete_memoria);
+
+        t_paquete* paquete_kernel = crear_paquete_op(INTERRUPCION);
+        agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
+        enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
+        eliminar_paquete(paquete_kernel);
+    }
 }
 
 void execute(op_code instruccion_nombre, t_instruccion* instruccion){
@@ -698,7 +721,7 @@ void ejecutar_JNZ (char* registro, char* instruccion) {
 void ejecutar_NOOP () {
     // no hace nada
 }
-
+/*
 void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
     if(codigo!=EXIT && codigo!=INIT_PROC){
     t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
@@ -726,7 +749,35 @@ void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
     pthread_mutex_lock(&mutex_interrupcion);
     hay_interrupcion=codigo==EXIT?1:0;
     pthread_mutex_unlock(&mutex_interrupcion);
+}*/
+
+void enviar_syscall_a_kernel(op_code codigo, void* buffer, int size) {
+    if(codigo != EXIT && codigo != INIT_PROC){
+        t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
+        agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
+        agregar_contexto(paquete_memoria, contexto_ejecutando);
+        enviar_paquete(paquete_memoria, conexion_kernel_memory);
+        eliminar_paquete(paquete_memoria);
+        printf("Envie a memoria y estoy por enviar el codigo %d \n",codigo);
     }
+    
+    t_paquete* paquete_kernel = crear_paquete_op(codigo);
+  
+    if(buffer != NULL && size > 0){
+        agregar_a_paquete(paquete_kernel, buffer, (uint32_t*)size); 
+    }
+    agregar_entero_a_paquete(paquete_kernel, pid_ejecutando);
+
+    printf("Llego a enviar el paquete \n");
+    enviar_paquete(paquete_kernel, conexion_kernel_scheduler_dispatch);
+    eliminar_paquete(paquete_kernel);
+    
+    printf("TE ENVIE ALGO A KERNEL S con el codigo %d \n",codigo);
+    
+    // Frenamos el ciclo. La interrupción (si la hubo) morirá sola 
+    // cuando el Kernel mande un nuevo EXEC con hay_interrupcion = 0.
+    seguir_ejecutando = 0; 
+}
 
 void ejecutar_MUTEX_CREATE(char* nombre){
     enviar_syscall_a_kernel(MUTEX_CREATE, nombre, strlen(nombre)+1); //+1 por el \0

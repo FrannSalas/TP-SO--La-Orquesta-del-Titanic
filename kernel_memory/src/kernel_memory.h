@@ -128,6 +128,7 @@ estructura_del_segmento* buscar_segmento(int numero_segmento, estructura_del_pro
 stk_estructura* buscar_stick_por_direccion(int direccion);
 int posicion_inicial_del_stick(estructura_del_segmento* el_segmento);
 int calcular_memoria_libre_total();
+int memoria_necesaria_para_desuspender(int pid_a_verificar);
 
 void agregar_void_a_paquete(t_paquete* p,void* contenido,int tamanio);
 void agregar_instruccion_a_paquete(t_paquete *paquete, t_instruccion *instruccion_nueva);

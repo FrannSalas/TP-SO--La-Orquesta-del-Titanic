@@ -221,7 +221,7 @@ void recibir_KS(){
                         break;
                     } else {
                         printf("no hay espacio suficiente para crear el proceso, que hacemo?\n");
-                        t_paquete* paquete = crear_paquete_op(MENSAJE);//acá es enviarle cualquier cosa, solo para que lo mande al chancho
+                        t_paquete* paquete = crear_paquete_op(MEMORIA_INSUFICIENTE);//acá es enviarle cualquier cosa, solo para que lo mande al chancho
                         enviar_paquete(paquete, cliente_KS);
                         eliminar_paquete(paquete);
                         break;
@@ -378,14 +378,69 @@ void recibir_KS(){
                 t_list* pid_dessuspencion_proceso =recibir_paquete(cliente_KS);
                 int pid__suspension=list_get(pid_dessuspencion_proceso,0);
                 suspencion_de_procesos(swapito,pid__suspension);
+                printf("proceso suspendido con exito\n");
                 list_destroy(pid_dessuspencion_proceso);
                 break;
 
-
+            case HAY_ESPACIO:
+            
+                int pid_a_verificar = recibir_entero(cliente_KS);
                 
+                int memoria_necesaria = memoria_necesaria_para_desuspender(pid_a_verificar);
+                // 2. Obtenemos cuánta memoria libre queda en la RAM
+                int memoria_libre = calcular_memoria_libre_total();
+                
+                // 3. Comparamos y le respondemos al Scheduler
+                t_paquete* p_respuesta;
+                if (memoria_libre >= memoria_necesaria) {
+                    p_respuesta = crear_paquete_op(OK);
+                    log_info(logger, "Sí hay espacio para des-suspender al PID %d (Necesita %d, Libre %d)\n", pid_a_verificar, memoria_necesaria, memoria_libre);
+                } else {
+                    p_respuesta = crear_paquete_op(-1); // Código de error genérico para que KS lo ignore
+                    log_info(logger, "No hay espacio para des-suspender al PID %d (Necesita %d, Libre %d)\n", pid_a_verificar, memoria_necesaria, memoria_libre);
+                }
+                
+                enviar_paquete(p_respuesta, cliente_KS);
+                eliminar_paquete(p_respuesta);
+                
+                break;
+            
         }
     }
 
+}
+
+int memoria_necesaria_para_desuspender(int pid_a_verificar){
+    int memoria_necesaria = 0;
+    t_list* segmentos_ya_sumados = list_create();
+    // 1. Calcular cuánta memoria total necesita el proceso rescatando sus datos de SWAP
+    pthread_mutex_lock(&mutex_estructuras_memoria);
+    for(int i = 0; i < cantidad_de_bloques; i++){
+        if(array_de_bloques[i].pid_process == pid_a_verificar){
+            int id_seg = array_de_bloques[i].id_segmento;
+                
+            // Verificamos si ya sumamos el tamaño de este segmento
+            bool ya_sumado = false;
+            for(int j = 0; j < list_size(segmentos_ya_sumados); j++){
+                int* id_guardado = list_get(segmentos_ya_sumados, j);
+                if(*id_guardado == id_seg){
+                    ya_sumado = true;
+                    break;
+                }
+            }
+            // Si es un segmento que aún no contabilizamos, lo sumamos
+                if(!ya_sumado){
+                    memoria_necesaria += array_de_bloques[i].tamanio_del_segmento;
+                    int* nuevo_id = malloc(sizeof(int));
+                    *nuevo_id = id_seg;
+                    list_add(segmentos_ya_sumados, nuevo_id);
+                }
+            }
+        }
+        pthread_mutex_unlock(&mutex_estructuras_memoria);
+        free(segmentos_ya_sumados);
+        list_destroy(segmentos_ya_sumados);
+    return memoria_necesaria;
 }
 /*
 t_instruccion* buscar_instruccion(uint32_t pc_insturccion,int pid_instruccion){
@@ -553,14 +608,21 @@ void* monitorear_stick_conectado(void* arg) {
     int status = recv(el_stick->socket_vivo, &trash, sizeof(int), MSG_WAITALL);
     
     if (status <= 0) {
-        log_error(logger, "El Memory Stick en socket %d se desconectó!\n", el_stick->socket);
+        log_info(logger, "El Memory Stick en socket %d se desconectó!\n", el_stick->socket);
         
         t_paquete* paquete_corrupcion = crear_paquete_op(MEMORIA_CORRUPTA); 
-        enviar_paquete(paquete_corrupcion, conexion_KS); 
+        enviar_paquete(paquete_corrupcion, cliente_KS); 
         eliminar_paquete(paquete_corrupcion);
-        
+        printf("se envió el paquete de muerte a KS\n");
         close(el_stick->socket);
         close(el_stick->socket_vivo);
+        pthread_mutex_lock(&mutex_estructuras_memoria);
+        list_destroy_and_destroy_elements(estructura_de_tamanios, free);
+        list_destroy_and_destroy_elements(lista_de_procesos, free);
+        list_destroy_and_destroy_elements(conexiones_cpu, free);
+        free(array_de_bloques);
+        pthread_mutex_unlock(&mutex_estructuras_memoria);
+        exit(0);
     }
     
     return NULL;
@@ -851,13 +913,14 @@ void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSeg
     agregar_procesos_a_lista(pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento, espacio_disponible -> direccion_memoria_disp);
     printf("proceso agregado a la lista\n");
     printf("id del segmento %d direccion a escribir %d y tamanio a escribir %d\n",idDelSegmento, espacio_disponible->direccion_memoria_disp, tamanioDelNuevoSegmento);
+    printf("(ANTES)direccion del espacio disponible %d y el tamanio de espacio disponible %d\n", espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
     escribir_segmento_en_memoria(tamanioDelNuevoSegmento, bytes_a_escribir, espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
     printf("post de escribir segmento en memoria\n");
 
     espacio_disponible->direccion_memoria_disp += tamanioDelNuevoSegmento;
     
     espacio_disponible->tamanio_espacio_disp -= tamanioDelNuevoSegmento; 
-    printf("direccion del espacio disponible %d y el tamanio de espacio disponible %d\n", espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
+    printf("(DESPUES)direccion del espacio disponible %d y el tamanio de espacio disponible %d\n", espacio_disponible->direccion_memoria_disp, espacio_disponible->tamanio_espacio_disp);
     log_info(logger,"## PID: %d - Segmento Creado %d - Tamaño: %d \n", pidDelProceso, idDelSegmento, tamanioDelNuevoSegmento);
 }
 
@@ -938,6 +1001,7 @@ void escribir_segmento_en_memoria(int tamanioDelNuevoSegmento, void* bytes_a_esc
     }
     printf("patata v5\n");
     list_iterator_destroy(iterador);
+    printf("post iterator destroy de escribir segmento en memoria\n");
 }
 
 void escribir_dato(int direccion, int tamanio_segmento, int conexion, void* faltan_los_bytes){
@@ -1297,11 +1361,14 @@ void* leer_segmento(estructura_del_segmento* segmento){
 }
 
 void* leer_datos(int direccion_fisica, int tamanio) {
+    printf("dentro de leer datos\n");
     t_list_iterator* iterador = list_iterator_create(sticks);
+    printf("iterador de sticks creado\n");
     void* en_la_bolsa_de_doraemon = malloc(tamanio);
     int suma_sticks = 0;
     int bytes_leidos = 0;
     stk_estructura* el_estick = NULL;
+    printf("todo declarado sargento\n");
 
     while(list_iterator_has_next(iterador)) {
         el_estick = list_iterator_next(iterador);
@@ -1355,11 +1422,14 @@ void envio_paquete_a_cpu(int direccion_segmento, int tamanio, int conexion){
 }
 
 void* auxiliar_leer_datos(int direccion, int tamanio, int conexion){
+    printf("dentro de auxiliar leer datos\n");
     t_paquete* datos_a_leer = crear_paquete_op(LECTURA_DE_DATOS);
     //agregar_entero_a_paquete(datos_a_leer, direccion);
     //agregar_entero_a_paquete(datos_a_leer, tamanio);
     agregar_a_paquete(datos_a_leer, &direccion, sizeof(int));
+    printf("se esta enviando la siguiente direccion: %d\n", direccion);
     agregar_a_paquete(datos_a_leer, &tamanio, sizeof(int));
+    printf("se esta enviando el siguiente tamanio: %d\n", tamanio);
     enviar_paquete(datos_a_leer, conexion);
     log_info(logger, "paquete de datos que queremos leer a memory stick :b \n");
     eliminar_paquete(datos_a_leer);

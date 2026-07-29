@@ -17,8 +17,8 @@ sem_t sem_respuesta_memoria;
 int respuesta_memoria_global;
 pthread_mutex_t mutex_comunicacion_memoria;
 void* payload_memoria_global;
-int id_segmento_KM_MA;
-int tamanio_segmento_KM_MA;
+//int id_segmento_KM_MA;
+//int tamanio_segmento_KM_MA;
 
 
 
@@ -288,17 +288,17 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 enviar_paquete(paquete_fin_proceso, conexion_memoria);
                 printf("ACABO DE ENVIAR %d \n", conexion_memoria);
                     
-                    eliminar_paquete(paquete_fin_proceso);
+                eliminar_paquete(paquete_fin_proceso);
                     
-                    sem_post(&sem_listos_para_exit);
+                sem_post(&sem_listos_para_exit);
                     
-                    liberar_cpu(cpu);
+                liberar_cpu(cpu);
                     /* else {
                         log_error(logger, "El proceso PID %d no fue encontrado en EXEC al hacer EXIT", numero_pid);
                     }
 
                     liberar_cpu(cpu);*/
-
+            
                 break;
             case INTERRUPCION:
                 int pid_devuelto = recibir_entero(conexion);
@@ -506,7 +506,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 pthread_mutex_unlock(&mutex_lista_mutex);
                 
                 break;
-            case MEM_ALLOC:
+            /*case MEM_ALLOC:
                 printf("entro al caso MEM_ALLOC \n");
                 t_list* id_seg_tam=recibir_2enteros(conexion);
                 printf("recibi los enteros \n");
@@ -565,7 +565,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         /*t_paquete* paquete_para_cpu = crear_paquete_op(OK);
                         enviar_paquete(paquete_para_cpu,conexion);
                         printf("paquete OK enviado a CPU para continuar con las instrucciones :3 \n");
-                        eliminar_paquete(paquete_para_cpu);*/
+                        eliminar_paquete(paquete_para_cpu);*
                         liberar_cpu(cpu);
                        break;
                         }
@@ -582,7 +582,214 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     }
                    
                 }
-                break;     
+                break;*/
+            case MEM_ALLOC:
+                printf("entro al caso MEM_ALLOC \n");
+                t_list* id_seg_tam=recibir_2enteros(conexion);
+                printf("recibi los enteros \n");
+                int pid_pre_compactacion=cpu->pid_actual;
+                printf("pid_pre_compactacion \n");
+                int id = (int)(uintptr_t)list_get(id_seg_tam,0);
+
+                int tam = (int)(uintptr_t)list_get(id_seg_tam,1);
+                printf("id %d tam %d \n",id,tam);
+                bool es_estePID(t_pcb* p){return p->pid== cpu->pid_actual;}
+                printf("antes del mutex \n");   
+                pthread_mutex_lock(&mutex_cola_exec);
+                t_pcb * proceso_actual__ =list_remove_by_condition(cola_exec,es_estePID);
+                printf("proceso_actual");
+                pthread_mutex_unlock(&mutex_cola_exec);
+                printf("despues del mutex \n");
+                if(proceso_actual__){
+                    printf("hay proceso actual \n");
+                    list_destroy(id_seg_tam);
+
+                    proceso_primero_compactado=proceso_actual__;
+                    printf("armando paquete de creacion de segmento \n");
+                    t_paquete* paque=crear_paquete_op(CREACION_DE_SEGMENTO);
+
+                    agregar_entero_a_paquete(paque,proceso_actual__->pid);
+
+                    agregar_entero_a_paquete(paque,id);
+
+                    agregar_entero_a_paquete(paque,tam);
+
+                    printf("Blindamos para que nadie mas hable con memo ochoa \n");
+                    while(sem_trywait(&sem_respuesta_memoria) == 0);
+                    printf("operacion que recibe antes del logger de mem_alloc %d \n",respuesta_memoria_global);
+
+                    pthread_mutex_lock(&mutex_comunicacion_memoria);
+
+                    enviar_paquete(paque,conexion_memoria);
+                    printf("enviando paquetito\n");
+
+                    eliminar_paquete(paque); 
+                    log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MEM_ALLOC \n",cpu->pid_actual);
+
+                    
+                    printf("solicitud de compactacion OK el numero deberia ser 46 para compactar : %d\n", respuesta_memoria_global);
+                    
+                    sem_wait(&sem_respuesta_memoria);
+                    //int solicitud_de_Compactacion_OK= recibir_operacion(conexion_memoria);
+
+                    int solicitud_de_Compactacion_OK = respuesta_memoria_global;
+                    
+                    pthread_mutex_unlock(&mutex_comunicacion_memoria);
+
+                    printf("solicitud de : %d\n", solicitud_de_Compactacion_OK);
+                    
+                    if (solicitud_de_Compactacion_OK==COMPACTAR){
+
+                        log_info(logger_obligatorio,"## Inicio de compactación \n");
+
+                        printf("INICIA LA COMPACTACION \n");
+
+                        pthread_mutex_lock(&mutex_compactacion);
+                        se_compacto=true;
+                        pthread_mutex_unlock(&mutex_compactacion);
+
+                        int  cpus_ocupadas=0;
+
+                        //Saco las cps que estan en exec por medio de una interrupcion
+                        pthread_mutex_lock(&mutex_cpu);
+                        t_list_iterator* it_cpu=list_iterator_create(lista_de_cpu);
+
+                        while(list_iterator_has_next(it_cpu)){
+                            t_cpu_k* cpu_iterada=list_iterator_next(it_cpu);
+
+
+                            if(cpu_iterada->ocupada && cpu_iterada->id!=cpu->id){
+                                cpus_ocupadas++;
+                                cpu_iterada->pendiente_compactacion = true;
+                                printf(" MANDO A una INTERRUPCION A LAS CPUs \n ");
+                                enviar_interrupcion_rr(cpu_iterada,cpu_iterada->pid_actual);
+                            }
+                           // if(cpu->ocupada){
+                            //    cpus_ocupadas++;
+                             //   cpu->pendiente_compactacion=true;
+                              //  enviar_interrupcion_rr(cpu,cpu->pid_actual);
+                            //}
+                        }
+                        list_iterator_destroy(it_cpu);
+
+
+                        pthread_mutex_unlock(&mutex_cpu);
+
+                        for (int i = 0; i < cpus_ocupadas; i++) {
+                            sem_wait(&sem_compactacion);
+                        }
+
+                        printf(" Le mande OK DESALOJO  \n ");
+
+                        t_paquete* ok_desa=crear_paquete_op(OK_DESALOJO);
+                        enviar_paquete(ok_desa,conexion_memoria);
+                        eliminar_paquete(ok_desa);
+
+                        sem_wait(&sem_respuesta_memoria);
+                        int fin = respuesta_memoria_global;
+                        pthread_mutex_unlock(&mutex_comunicacion_memoria);
+
+                        // int fin=recibir_operacion(conexion_memoria);
+
+                        if (fin==FIN_COMPACTACION)
+                        {
+                            log_info(logger,"## Fin de compactación \n");
+                            sem_post(&sem_hay_block_a_suspReady);
+                        }
+
+                        //
+                        t_paquete* crear_seg2=crear_paquete_op(CREACION_DE_SEGMENTO);
+                        agregar_entero_a_paquete(crear_seg2,proceso_primero_compactado->pid);
+
+                        agregar_entero_a_paquete(crear_seg2,id);
+
+                        agregar_entero_a_paquete(crear_seg2,tam);
+                        pthread_mutex_lock(&mutex_comunicacion_memoria);
+                        enviar_paquete(crear_seg2,conexion_memoria);
+
+                        eliminar_paquete(crear_seg2);
+
+                        sem_wait(&sem_respuesta_memoria);
+                        int f_ok=respuesta_memoria_global;
+                        printf("holisssss %d\n",f_ok);
+                        pthread_mutex_unlock(&mutex_comunicacion_memoria);
+                        if (f_ok==OK)
+                        {
+                            if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0){
+                            int prioridad = proceso_primero_compactado->prioridad_actual;
+                            if (prioridad < niveles_cola) {
+                                pthread_mutex_lock(&colas_cmn[prioridad]->mutex_cola);
+                            list_add_in_index(colas_cmn[prioridad]->cola_procesos, 0, proceso_primero_compactado);
+                            pthread_mutex_unlock(&colas_cmn[prioridad]->mutex_cola);
+                            }
+                            } else {
+                                pthread_mutex_lock(&mutex_cola_ready);
+                                list_add_in_index(cola_ready, 0, proceso_primero_compactado);
+                                pthread_mutex_unlock(&mutex_cola_ready);
+                            } 
+
+                            sem_post(&sem_esperando_en_ready);
+                            sem_post(&sem_listos_para_exec);
+                            }
+                            pthread_mutex_lock(&mutex_compactacion);
+                        t_list_iterator* it2 = list_iterator_create(procesos_desaoljados);
+                        while (list_iterator_has_next(it2)) {
+                            t_pcb* p = list_iterator_next(it2);
+                        // Insertar al principio según algoritmo
+                            if (strcmp(kernel_scheduler.algoritmo_planificador, "CMN") == 0) {
+                            // Insertar en la cola de su prioridad (índice 0)
+                                int prioridad = p->prioridad_actual;
+                                if (prioridad < niveles_cola) {
+                            pthread_mutex_lock(&colas_cmn[prioridad]->mutex_cola);
+                            list_add_in_index(colas_cmn[prioridad]->cola_procesos, 0, p);
+                            pthread_mutex_unlock(&colas_cmn[prioridad]->mutex_cola);
+                            }
+                        } else 
+                        {
+                        // FIFO o RR los paso a ready 
+                            pthread_mutex_lock(&mutex_cola_ready);
+                            list_add_in_index(cola_ready, 0, p);
+                            pthread_mutex_unlock(&mutex_cola_ready);
+                            }
+                            sem_post(&sem_esperando_en_ready);
+                            sem_post(&sem_listos_para_exec);
+
+                        list_iterator_destroy(it2);
+                        list_clean(procesos_desaoljados); 
+                        se_compacto = false;
+                        pthread_mutex_unlock(&mutex_compactacion);
+
+                        proceso_primero_compactado=NULL;
+                        log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado READY \n", cpu->pid_actual);
+                        liberar_cpu(cpu);
+                    }
+                        }
+                    //printf("entrando al elif del MEM ALLOC desde aca en KS\n");
+                    else if (solicitud_de_Compactacion_OK==OK){
+                        pthread_mutex_unlock(&mutex_comunicacion_memoria);
+                        agregar_proceso_a_ready(proceso_actual__); 
+                        log_info(logger_obligatorio,"## (%d) Pasa del estado EXECT al estado READY \n",cpu->pid_actual);
+                        /*t_paquete* paquete_para_cpu = crear_paquete_op(OK);
+                        enviar_paquete(paquete_para_cpu,conexion);
+                        printf("paquete OK enviado a CPU para continuar con las instrucciones :3 \n");
+                        eliminar_paquete(paquete_para_cpu);*/
+                        liberar_cpu(cpu);
+                        }
+                    else{
+                        pthread_mutex_unlock(&mutex_comunicacion_memoria);
+                        pthread_mutex_lock(&mutex_cola_exit);
+                        list_add(cola_exit,proceso_actual__);
+                        pthread_mutex_unlock(&mutex_cola_exit);
+
+                        log_info(logger_obligatorio,"## (%d) Pasa del estado EXECT al estado EXIT \n",cpu->pid_actual);
+                        log_info(logger_obligatorio,"## (%d) Finalizo su ejecucción con motivo de SEGFAULT \n",cpu->pid_actual);
+
+                        sem_post(&sem_listos_para_exit);
+                         liberar_cpu(cpu);
+                    }
+
+                }
+                break;
             case MEM_FREE:
                 int segmento= recibir_entero(conexion);
                 log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MEM_FREE \n",cpu->pid_actual);
@@ -597,8 +804,6 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 enviar_paquete(paquete_mem,conexion_memoria);
                 printf("paquete eliminado :3\n");
                 eliminar_paquete(paquete_mem);
-                
-            
 
                 break;    
             case SLEEP:
@@ -964,17 +1169,19 @@ t_pcb* crear_pcb(char* archivo, int prioridad){
     agregar_a_paquete(pid_arc,archivo,strlen(archivo)+1);
 
     agregar_entero_a_paquete(pid_arc,pcb->pid);
-
+    pthread_mutex_lock(&mutex_comunicacion_memoria);
     enviar_paquete(pid_arc,conexion_memoria);
 
     eliminar_paquete(pid_arc);
+    sem_wait(&sem_respuesta_memoria);
+    pthread_mutex_unlock(&mutex_comunicacion_memoria);
 
     pcb->prioridad_base=prioridad;
     pcb->prioridad_actual=prioridad;
     pcb->tiempo_block=NULL;
     pcb->timestamp_susp = 0;
     log_info(logger_obligatorio,"## (%d) Se crea el proceso - Estado : NEW \n",pcb->pid);
-
+    
     return pcb;
 
 }
@@ -1470,32 +1677,32 @@ void* operaciones_de_memoria(){
             sem_post(&sem_termina_kernel);
     
             break;
-        case COMPACTAR:
+        /*case COMPACTAR:
             
-                        
-                        log_info(logger_obligatorio,"## Inicio de compactación \n");
+                    log_info(logger_obligatorio,"## Inicio de compactación \n");
 
-                        printf("INICIA LA COMPACTACION \n");
+                    printf("INICIA LA COMPACTACION \n");
 
-                        pthread_mutex_lock(&mutex_compactacion);
-                        se_compacto=true;
-                        pthread_mutex_unlock(&mutex_compactacion);
+                    pthread_mutex_lock(&mutex_compactacion);
+                    se_compacto=true;
+                    pthread_mutex_unlock(&mutex_compactacion);
 
-                        int  cpus_ocupadas=0;
+                    int  cpus_ocupadas=0;
 
                         //Saco las cps que estan en exec por medio de una interrupcion
-                        pthread_mutex_lock(&mutex_cpu);
-                        t_list_iterator* it_cpu=list_iterator_create(lista_de_cpu);
+                    pthread_mutex_lock(&mutex_cpu);
+                    t_list_iterator* it_cpu=list_iterator_create(lista_de_cpu);
                     
-                        while(list_iterator_has_next(it_cpu)){
+                    while(list_iterator_has_next(it_cpu)){
                             t_cpu_k* cpu_iterada=list_iterator_next(it_cpu);
 
 
-                            if(cpu_iterada->ocupada ){
+                        if(cpu_iterada->ocupada ){
                                 cpus_ocupadas++;
                                 cpu_iterada->pendiente_compactacion = true;
                                 printf(" MANDO A una INTERRUPCION A LAS CPUs \n ");
                                 enviar_interrupcion_rr(cpu_iterada,cpu_iterada->pid_actual);
+                                printf("post mandar interrupcion a las cpus\n");
                             }
                            // if(cpu->ocupada){
                             //    cpus_ocupadas++;
@@ -1503,10 +1710,10 @@ void* operaciones_de_memoria(){
                               //  enviar_interrupcion_rr(cpu,cpu->pid_actual);
                             //}
                         }
-                        list_iterator_destroy(it_cpu);
+                    list_iterator_destroy(it_cpu);
+                    printf("llegue despues del destroy de una vez mandado a las cpus interrupcion\n");
 
-
-                        pthread_mutex_unlock(&mutex_cpu);
+                    pthread_mutex_unlock(&mutex_cpu);
 
                         for (int i = 0; i < cpus_ocupadas; i++) {
                             sem_wait(&sem_compactacion);
@@ -1601,9 +1808,12 @@ void* operaciones_de_memoria(){
                         
                         proceso_primero_compactado=NULL;
     
-                break;    
+                break;    */
         
+        case MEMORIA_INSUFICIENTE:
+            log_error(logger, "MEMORIA INSUFICIENTE PARA ALOJAR NUEVO SEGMENTO !!!! \n");
 
+            break;
         default:
             respuesta_memoria_global = r;
             printf("OPeracion de memoria recibida y guardada en r global %d \n",respuesta_memoria_global);
