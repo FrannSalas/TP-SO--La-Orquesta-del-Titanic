@@ -900,23 +900,57 @@ int posicion_inicial_del_stick(estructura_del_segmento* el_segmento){
 }
 
 
-void agregar_espacio_libre(int tamanio_del_stick){
-    estructura_tamanios* mas_espacio = malloc(sizeof(estructura_tamanios));
-    if(list_is_empty(estructura_de_tamanios)){
-        mas_espacio->direccion_memoria_disp = 0;
-        mas_espacio->tamanio_espacio_disp = tamanio_del_stick;
+// void agregar_espacio_libre(int tamanio_del_stick){
+//     estructura_tamanios* mas_espacio = malloc(sizeof(estructura_tamanios));
+//     if(list_is_empty(estructura_de_tamanios)){
+//         mas_espacio->direccion_memoria_disp = 0;
+//         mas_espacio->tamanio_espacio_disp = tamanio_del_stick;
 
-        list_add(estructura_de_tamanios, mas_espacio);
-    }
-    else{
-        int indice_del_ultimo_elemento = list_size(estructura_de_tamanios)-1;
-        estructura_tamanios* ultimo_elemento_de_la_lista = list_get(estructura_de_tamanios, indice_del_ultimo_elemento);
-        mas_espacio->direccion_memoria_disp = ultimo_elemento_de_la_lista -> direccion_memoria_disp + ultimo_elemento_de_la_lista->tamanio_espacio_disp;
-        mas_espacio->tamanio_espacio_disp = tamanio_del_stick;
-        list_add(estructura_de_tamanios, mas_espacio);
-    }
+//         list_add(estructura_de_tamanios, mas_espacio);
+//     }
+//     else{
+//         int indice_del_ultimo_elemento = list_size(estructura_de_tamanios)-1;
+//         estructura_tamanios* ultimo_elemento_de_la_lista = list_get(estructura_de_tamanios, indice_del_ultimo_elemento);
+//         mas_espacio->direccion_memoria_disp = ultimo_elemento_de_la_lista -> direccion_memoria_disp + ultimo_elemento_de_la_lista->tamanio_espacio_disp;
+//         mas_espacio->tamanio_espacio_disp = tamanio_del_stick;
+//         list_add(estructura_de_tamanios, mas_espacio);
+//     }
     
+// }
+void agregar_espacio_libre(int tamanio_del_stick) {
+ // 1. Calculamos la dirección física real donde arranca este stick
+ // (Como memoria_Total ya se incrementó antes de entrar acá, restamos el tamaño)
+ int direccion_base_nuevo_stick = memoria_Total - tamanio_del_stick;
+ // 2. Si no hay huecos libres registrados, creamos el nodo directamente
+ if (list_is_empty(estructura_de_tamanios)) {
+  estructura_tamanios* mas_espacio = malloc(sizeof(estructura_tamanios));
+  mas_espacio->direccion_memoria_disp = direccion_base_nuevo_stick;
+  mas_espacio->tamanio_espacio_disp = tamanio_del_stick;
+  list_add(estructura_de_tamanios, mas_espacio);
+  return;
+ }
+// 3. Buscamos si algún hueco libre existente termina exactamente donde empieza el nuevo stick
+bool fusionado = false;
+int cantidad_huecos = list_size(estructura_de_tamanios);
+for (int i = 0; i < cantidad_huecos; i++) {
+estructura_tamanios* hueco = list_get(estructura_de_tamanios, i);
+int fin_del_hueco = hueco->direccion_memoria_disp + hueco->tamanio_espacio_disp;
+if (fin_del_hueco == direccion_base_nuevo_stick) {
+// CONSOLIDACIÓN (Coalescing): El nuevo stick es adyacente a un hueco libre.
+// Simplemente expandimos el tamaño del hueco existente.
+hueco->tamanio_espacio_disp += tamanio_del_stick;
+fusionado = true;
+break;
 }
+}
+ if (!fusionado) {
+estructura_tamanios* mas_espacio = malloc(sizeof(estructura_tamanios));
+mas_espacio->direccion_memoria_disp = direccion_base_nuevo_stick;
+mas_espacio->tamanio_espacio_disp = tamanio_del_stick;
+list_add(estructura_de_tamanios, mas_espacio);
+}
+}
+
 
 //Segmentos
 void crear_segmento(int pidDelProceso, int idDelSegmento, int tamanioDelNuevoSegmento, void* bytes_a_escribir, estructura_tamanios* espacio_disponible){
@@ -2052,18 +2086,31 @@ int buscar_indice_del_proceso(int pid_buscado){
     return index_a_remover;
 }
 
-void borrar_proceso(void* elemento) {
-    estructura_del_proceso* proceso = (estructura_del_proceso*) elemento;
-    
-    // Primero destruimos el t_list de segmentos
-    if(proceso->segmentosss != NULL) {
-        list_destroy(proceso->segmentosss);
+void destruir_instruccion(t_instruccion* instr) {
+    if (instr != NULL) {
+        if (instr->parametros1 != NULL) free(instr->parametros1);
+        if (instr->parametros2 != NULL) free(instr->parametros2);
+        if (instr->parametros3 != NULL) free(instr->parametros3);
+        free(instr);
     }
-    free(proceso->registros);
-    //liberamos el proceso
-    free(proceso);
 }
 
+void borrar_proceso(void* elemento) {    
+    estructura_del_proceso* proceso = (estructura_del_proceso*) elemento;        
+    // 1. Destruir cabecera de segmentos (los elementos t_segmento ya se borraron en el while)    
+    if (proceso->segmentosss != NULL) {        
+        list_destroy(proceso->segmentosss);    }    
+        // aca se borraría directamente lo que es de t_list instrucciones    
+    if (proceso->instrucciones != NULL) {       
+    list_destroy_and_destroy_elements(proceso->instrucciones, destruir_instruccion);  
+    }
+        // 3. Liberar registros    
+    if (proceso->registros != NULL) {       
+    free(proceso->registros);    
+    }    
+    // 4. Liberar estructura del proceso   
+    free(proceso);
+}
 bool ete_va_ante(estructura_bloques* bloque1, estructura_bloques* bloque2){
     if(bloque1->id_segmento < bloque2->id_segmento){
         return true;

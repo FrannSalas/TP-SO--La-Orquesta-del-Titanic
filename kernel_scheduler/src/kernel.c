@@ -342,13 +342,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 }
                 break;
             case MUTEX_CREATE:
-                
-                char* recurso_create = recibir_string(conexion);
-
+                t_list*pr_m_created= recibir_string_entero(conexion);
+                char* recurso_create = list_get(pr_m_created,0);
+                int pid_qpidio_syscall=list_get(pr_m_created,1);
                 t_mutex_k * n_mutex=malloc(sizeof(t_mutex_k));
                 n_mutex->nombre=strdup(recurso_create);
                 free(recurso_create);
-            
+                list_destroy((pr_m_created));
                 n_mutex->estado=1;
                 n_mutex->p_blocked=list_create();
                 
@@ -359,39 +359,56 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 pthread_mutex_unlock(&mutex_lista_mutex);
 
                 log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MUTEX_CREATE \n",cpu->pid_actual);
-
-
-
+                
+                bool pid_busqueda(t_pcb* p_mc){
+                    return p_mc->pid == cpu->pid_actual;
+                }
+                pthread_mutex_lock(&mutex_cola_exec);
+                t_pcb* p_ejecutand=list_remove_by_condition(cola_exec,pid_busqueda);
+                pthread_mutex_unlock(&mutex_cola_exec);
+                if(p_ejecutand!=NULL){
+                    agregar_proceso_a_ready(p_ejecutand);
+                    log_info(logger_obligatorio,"## (%d) Pasa del Estado EXEC al estado READY \n",p_ejecutand->pid);
+                    liberar_cpu(cpu);
+                }
                 break;
         
             case MUTEX_LOCK:
-
-                char* recurso=recibir_string(conexion);
-
+                t_list* recurso__pid=recibir_string_entero(conexion);
+                char* recurso=list_get(recurso__pid,0);
+                int pid=list_get(recurso__pid,1);
                 bool es_actual(t_pcb* p_de_list){return p_de_list->pid==cpu->pid_actual;} 
 
                 pthread_mutex_lock(&mutex_cola_exec);
                 t_pcb* proceso_actual=list_find(cola_exec,es_actual);
                 pthread_mutex_unlock(&mutex_cola_exec);
-
-                pthread_mutex_lock(&mutex_lista_mutex);
+                
+                
                 
                 log_info(logger_obligatorio,"## (%d) - Solicitó syscall: MUTEX_LOCK \n",cpu->pid_actual);
-                
+                pthread_mutex_lock(&mutex_lista_mutex);
                 t_mutex_k*mutex = buscar_mutex_n(recurso);
+                pthread_mutex_unlock(&mutex_lista_mutex);
                 free(recurso);
                 if(mutex->estado){
                     mutex->estado=0;
                     mutex->proceso_propietario=proceso_actual;
                     log_info(logger_obligatorio,"## (%d)  Toma el Mutex %s \n",proceso_actual->pid,mutex->nombre);
-                    pthread_mutex_unlock(&mutex_lista_mutex);
+                    
+
+                    pthread_mutex_lock(&mutex_cola_exec);
+                    proceso_actual=list_remove_by_condition(cola_exec,es_actual);
+                    pthread_mutex_unlock(&mutex_cola_exec);
+                    agregar_proceso_a_ready(proceso_actual);
+                    log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado READY \n",proceso_actual->pid);
+                    liberar_cpu(cpu);
                 }
             
                 else {
                 t_pcb* prop=mutex->proceso_propietario;
                 
                 pthread_mutex_lock(&mutex_cola_exec);
-                t_pcb* proceso_actual=list_remove_by_condition(cola_exec,es_actual);
+                proceso_actual=list_remove_by_condition(cola_exec,es_actual);
                 pthread_mutex_unlock(&mutex_cola_exec);
                 
                 if(proceso_actual!=NULL){
@@ -410,9 +427,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                     if(prop->prioridad_actual<proceso_actual->prioridad_actual){
                         cambiar_prioridad_proceso(prop,proceso_actual->prioridad_actual);
-                    // reubicar_proceso_en_ready(prop);
+                        reubicar_proceso_en_ready(prop);
                     }
-                    pthread_mutex_unlock(&mutex_lista_mutex);
+                  
                     liberar_cpu(cpu);
                     log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
                 
@@ -424,8 +441,10 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 break;
             case MUTEX_UNLOCK:
 
-                char* recurso_ = recibir_string(conexion);
+                t_list* recurso_con_pid_desbloqueado=recibir_string_entero(conexion);
 
+                char* recurso_ = list_get(recurso_con_pid_desbloqueado,0);
+                int pipito=list_get(recurso_con_pid_desbloqueado,1);
                 pthread_mutex_lock(&mutex_lista_mutex);
 
                 t_mutex_k* mutex_paraLiberar = buscar_mutex_n(recurso_);
@@ -433,6 +452,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 pthread_mutex_unlock(&mutex_lista_mutex);
 
                 free(recurso_);
+                list_destroy(recurso_con_pid_desbloqueado);
                 bool es_actual_(t_pcb* p_m_lock) { return p_m_lock->pid == cpu->pid_actual;}
 
                 pthread_mutex_lock(&mutex_cola_exec);
@@ -453,7 +473,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 if (!list_is_empty(mutex_paraLiberar->p_blocked)) {
         
                     t_pcb* despertado = list_remove(mutex_paraLiberar->p_blocked, 0);
-                        bool es_despertado(t_pcb* p_de_lista_mlock) { return p_de_lista_mlock->pid == despertado->pid; }
+                    bool es_despertado(t_pcb* p_de_lista_mlock) { return p_de_lista_mlock->pid == despertado->pid; }
             
                     pthread_mutex_lock(&mutex_cola_block);
                     t_pcb* p_va_despertarse = list_remove_by_condition(cola_block, es_despertado);
@@ -463,8 +483,6 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 uint32_t nueva_prioridad=recalcular_prioridad_propietario(p_va_despertarse);
                 if(p_va_despertarse->prioridad_actual!=nueva_prioridad){
                     cambiar_prioridad_proceso(p_va_despertarse,nueva_prioridad);
-                
-                
                 }
                 mutex_paraLiberar->proceso_propietario = p_va_despertarse;
                 mutex_paraLiberar->estado = 0; 
@@ -502,8 +520,16 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 }
             }
             
+            }else if(list_is_empty(mutex_paraLiberar->p_blocked)){
+                mutex_paraLiberar->estado=1;
+                mutex_paraLiberar->proceso_propietario=NULL;
             }
                 pthread_mutex_unlock(&mutex_lista_mutex);
+                if(proceso_liberador!=NULL){
+                    agregar_proceso_a_ready(proceso_liberador);
+                    log_info(logger_obligatorio,"## (%d) Pasa Del estado EXEC al estado Ready \n",proceso_liberador->pid);
+                    liberar_cpu(cpu);
+                }
                 
                 break;
             /*case MEM_ALLOC:
