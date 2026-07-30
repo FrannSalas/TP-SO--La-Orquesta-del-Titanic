@@ -84,7 +84,7 @@ int recibir_instrucciones_de_la_stick(int conexion_memory_sticky);
 int recibir_instrucciones_del_planificador(int conexion_scheduler);
 
 pthread_mutex_t mutex_estructuras_memoria;
-
+pthread_mutex_t mutex_conexion_swapito;
 void manejo_de_stick();
 void recibir_swap();
 void recibir_KS();
@@ -116,8 +116,8 @@ t_instruccion instruccion_a_manda(char* linea);
 void recibir_swap();
 void inicializar_array_de_bloques();
 int buscar_hueco_en_array();
-void suspencion_de_procesos(int conexion_swap, int pidDelProceso);
-void des_suspencion_de_proceso(int conexion_swap, int pid);
+void suspencion_de_procesos(int pidDelProceso);
+void des_suspencion_de_proceso(int pid);
 void finalizacion_de_proceso(int pid);
 void* monitorear_stick_conectado(void* arg);
 int buscar_indice_del_proceso(int pid_buscado);

@@ -12,7 +12,7 @@ pthread_mutex_t mutex_compactacion;
 sem_t sem_compactacion;
 t_list* procesos_desaoljados;
 t_pcb*proceso_primero_compactado;
-
+bool memoria_reservada_para_alloc_en_curso =false;
 sem_t sem_respuesta_memoria;
 int respuesta_memoria_global;
 pthread_mutex_t mutex_comunicacion_memoria;
@@ -585,6 +585,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 break;*/
             case MEM_ALLOC:
                 printf("entro al caso MEM_ALLOC \n");
+                memoria_reservada_para_alloc_en_curso=true;
                 t_list* id_seg_tam=recibir_2enteros(conexion);
                 printf("recibi los enteros \n");
                 int pid_pre_compactacion=cpu->pid_actual;
@@ -694,7 +695,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         if (fin==FIN_COMPACTACION)
                         {
                             log_info(logger,"## Fin de compactación \n");
-                            sem_post(&sem_hay_block_a_suspReady);
+                            //sem_post(&sem_hay_block_a_suspReady);
                         }
 
                         //
@@ -732,6 +733,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                             sem_post(&sem_esperando_en_ready);
                             sem_post(&sem_listos_para_exec);
+                            if (fin == FIN_COMPACTACION) {
+                                sem_post(&sem_hay_block_a_suspReady);
+                }
                             }
 
                         pthread_mutex_lock(&mutex_compactacion);
@@ -766,7 +770,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         proceso_primero_compactado=NULL;
                         log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado READY \n", cpu->pid_actual);
                         liberar_cpu(cpu);
-                   
+                            
                         }
                     //printf("entrando al elif del MEM ALLOC desde aca en KS\n");
                     else if (solicitud_de_Compactacion_OK==OK){
@@ -793,6 +797,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     }
 
                 }
+                 memoria_reservada_para_alloc_en_curso = false;
                 break;
             case MEM_FREE:
                 int segmento= recibir_entero(conexion);
@@ -1672,7 +1677,7 @@ void* operaciones_de_memoria(){
             sem_post(&sem_termina_kernel);
             break;
         case MEMORIA_DISPONIBLE:
-            sem_post(&sem_hay_block_a_suspReady);
+            //sem_post(&sem_hay_block_a_suspReady);
     
             printf("Operacion de memoria recibida y guardada en r global MEMORIA DISPONIBLE %d \n",respuesta_memoria_global);
             break;     
@@ -2208,7 +2213,9 @@ void *block_process(){
 
               t_paquete* pasar_sus = crear_paquete_op(SUSPECION_DE_PROCESO);
               agregar_entero_a_paquete(pasar_sus, proceso->pid);
+              pthread_mutex_lock(&mutex_comunicacion_memoria);
               enviar_paquete(pasar_sus, conexion_memoria);
+              pthread_mutex_unlock(&mutex_comunicacion_memoria);
               eliminar_paquete(pasar_sus);   
               continue;      
                 }
@@ -2249,6 +2256,13 @@ void* suspReady(){
     while(1){
     sem_wait(&sem_hay_block_a_suspReady);
 
+    /*while(memoria_reservada_para_alloc_en_curso){
+            usleep(10000); // Espera 10ms antes de volver a chequear
+    }*/
+
+
+
+
     pthread_mutex_lock(&mutex_cola_susp_ready);
     list_sort(cola_susp_ready, ordenar_suspendidos);
    
@@ -2259,9 +2273,10 @@ void* suspReady(){
         t_pcb* proceso = list_iterator_next(l_susp);
       //TCAR UTILS agregar HAY_ESPACIO
 
-        pthread_mutex_lock(&mutex_comunicacion_memoria);
+        
         t_paquete* pa=crear_paquete_op(HAY_ESPACIO);
         agregar_entero_a_paquete(pa,proceso->pid);
+        pthread_mutex_lock(&mutex_comunicacion_memoria);
         enviar_paquete(pa,conexion_memoria);
         eliminar_paquete(pa);
 
@@ -2274,9 +2289,10 @@ void* suspReady(){
         if(r==OK){
             list_iterator_remove(l_susp);
 
-            pthread_mutex_lock(&mutex_comunicacion_memoria);
+            
             t_paquete* des_sus=crear_paquete_op(DES_SUSPENCION_DE_PROCESO);
             agregar_entero_a_paquete(des_sus,proceso->pid);
+            pthread_mutex_lock(&mutex_comunicacion_memoria);
             enviar_paquete(des_sus,conexion_memoria);
             eliminar_paquete(des_sus);
 

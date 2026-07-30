@@ -47,7 +47,7 @@ int main(int argc, char* argv[]) {
     int file = open_file(swapy.swap_file_path,tamanio_archivo__);
     printf("antes del while\n");
     while(1){
-        int op = recibir_operacion(conexion_kernel_memory);
+        int op = recibir_operacion(cliente_KM);
         switch (op)
         {
         case READ_BLOCK:{
@@ -56,9 +56,9 @@ int main(int argc, char* argv[]) {
             log_info(logger,"## Lectura del Bloque: < %d >",bloque_r);
 
             void* buffer = malloc(tamanio_bloque__); */
-
-            t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
-            int numero_del_bloque = (int*)list_get(paquetito_de_KM, 0);
+            log_info(logger,"dentro de read_block man \n");
+            t_list* paquetito_de_KM = recibir_paquete(cliente_KM);
+            int numero_del_bloque = *(int*)list_get(paquetito_de_KM, 0);
 
             log_info(logger,"## Lectura del Bloque: %d \n",numero_del_bloque);
 
@@ -72,7 +72,7 @@ int main(int argc, char* argv[]) {
 
             agregar_a_paquete(p,buffer,tamanio_bloque__); 
 
-            enviar_paquete(p,conexion_kernel_memory);
+            enviar_paquete(p,cliente_KM);
 
             eliminar_paquete(p);
             
@@ -85,10 +85,11 @@ int main(int argc, char* argv[]) {
             log_info(logger,"## Escritura del Bloque: < %d >",bloque);
 
             int data_size;
-
+            
             void*data = recibir_buffer(&data_size,conexion_kernel_memory); */
-            t_list* paquetito_de_KM = recibir_paquete(conexion_kernel_memory);
-            int numero_del_bloque = (int*)list_get(paquetito_de_KM, 0);
+            log_info(logger,"dentro de WRITE_BLOCK man \n");
+            t_list* paquetito_de_KM = recibir_paquete(cliente_KM);
+            int numero_del_bloque = *(int*)list_get(paquetito_de_KM, 0);
 
             log_info(logger,"## Escritura del Bloque: %d \n",numero_del_bloque);
 
@@ -98,7 +99,7 @@ int main(int argc, char* argv[]) {
             printf("ya escrito la wea\n");
             t_paquete* p_ = crear_paquete_op(OK);
             
-            enviar_paquete( p_, conexion_kernel_memory);
+            enviar_paquete( p_, cliente_KM);
             
             eliminar_paquete( p_);
             list_destroy_and_destroy_elements(paquetito_de_KM, free);

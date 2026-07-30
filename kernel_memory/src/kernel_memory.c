@@ -17,7 +17,7 @@ estructura_bloques* array_de_bloques;
 int swapito;
 int conexion_KS;
 int cliente_KS;
-int cliente_swap;
+
 //t_list** lista_instrucciones_pid ;
 
 int main(int argc, char* argv[]) {
@@ -36,7 +36,7 @@ int main(int argc, char* argv[]) {
     conexiones_cpu=list_create();
 
     pthread_mutex_init(&mutex_estructuras_memoria, NULL);
-    
+    pthread_mutex_init(&mutex_conexion_swapito, NULL);
 
 
     pthread_t atiende_cpu, atiende_memory_stk, atiende_scheduler, atiende_swap;
@@ -58,6 +58,7 @@ int main(int argc, char* argv[]) {
 
     pthread_mutex_destroy(&mutex_estructuras_memoria);
     pthread_mutex_destroy(&mutex_conexiones_cpu);
+    pthread_mutex_destroy(&mutex_conexion_swapito);
     return 0;
 }
 
@@ -367,31 +368,36 @@ void recibir_KS(){
                
                 break;
             case DES_SUSPENCION_DE_PROCESO:
-                t_list* pid_desuspencion_proceso =recibir_paquete(cliente_KS);
-                int pid_des_suspension=list_get(pid_desuspencion_proceso,0);
-
-                des_suspencion_de_proceso(swapito,pid_des_suspension);
-                list_destroy(pid_desuspencion_proceso);
+                //t_list* pid_desuspencion_proceso =recibir_paquete(cliente_KS);
+                //int pid_des_suspension=*(int*)list_get(pid_desuspencion_proceso,0);
+                log_info(logger, "dentro de desuspender proceso \n");
+                int pid_des_suspension = recibir_entero(cliente_KS);
+                log_info(logger, "el pid para desuspender es: %d\n", pid_des_suspension);
+                des_suspencion_de_proceso(pid_des_suspension);
+                //list_destroy(pid_des_suspension);
                 
                 t_paquete * paquete_okito=crear_paquete_op(OK);
                 enviar_paquete(paquete_okito,cliente_KS);
                 eliminar_paquete(paquete_okito);
-
+                log_info(logger, "Finalizó la des-suspencion de proceso \n");
 
 
                     break;
             case SUSPECION_DE_PROCESO:
-                t_list* pid_dessuspencion_proceso =recibir_paquete(cliente_KS);
-                int pid__suspension=list_get(pid_dessuspencion_proceso,0);
-                suspencion_de_procesos(swapito,pid__suspension);
-                printf("proceso suspendido con exito\n");
-                list_destroy(pid_dessuspencion_proceso);
+                //t_list* pid_dessuspencion_proceso =recibir_paquete(cliente_KS);
+                log_info(logger, "dentro de suspender proceso \n");
+                int pid__suspension = recibir_entero(cliente_KS);
+                //int pid__suspension= *(int*)list_get(pid_dessuspencion_proceso,0);
+                log_info(logger, "el pid para suspender es: %d\n", pid__suspension);
+                suspencion_de_procesos(pid__suspension);
+                log_info(logger, "Finalizó la suspencion de proceso \n");
+                //list_destroy(pid__suspension);
                 break;
 
             case HAY_ESPACIO:
-            
+                log_info(logger, "dentro de HAY ESPACIO WEY\n");
                 int pid_a_verificar = recibir_entero(cliente_KS);
-                
+                log_info(logger, "Lo que me mandaron a chequear weon %d\n", pid_a_verificar);
                 int memoria_necesaria = memoria_necesaria_para_desuspender(pid_a_verificar);
                 // 2. Obtenemos cuánta memoria libre queda en la RAM
                 int memoria_libre = calcular_memoria_libre_total();
@@ -444,8 +450,9 @@ int memoria_necesaria_para_desuspender(int pid_a_verificar){
             }
         }
         pthread_mutex_unlock(&mutex_estructuras_memoria);
-        free(segmentos_ya_sumados);
-        list_destroy(segmentos_ya_sumados);
+        //free(segmentos_ya_sumados);
+        //list_destroy(segmentos_ya_sumados);
+        list_destroy_and_destroy_elements(segmentos_ya_sumados, free);
     return memoria_necesaria;
 }
 /*
@@ -1624,9 +1631,9 @@ int buscar_hueco_en_array(){
 
     return i;
 }
-
-void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
-
+/*
+void suspencion_de_procesos(int swapito, int pidDelProceso){
+    printf("dentro de la funcion de suspencion de proceso\n");
     estructura_del_proceso* proceso = buscar_proceso(pidDelProceso);
     t_list_iterator* iterador = list_iterator_create(proceso->segmentosss);
     estructura_del_segmento* segmento = list_iterator_next(iterador);
@@ -1659,12 +1666,12 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
                 agregar_a_paquete(paquete_a_swap, &indice_donde_guardar_bloque, sizeof(int));
                 agregar_a_paquete(paquete_a_swap, buffer, tamanio_bloque);
 
-                enviar_paquete(paquete_a_swap, conexion_swap);
+                enviar_paquete(paquete_a_swap, swapito);
 
-                int codigo_operacion = recibir_operacion(conexion_swap);
+                int codigo_operacion = recibir_operacion(swapito);
                 while(codigo_operacion != OK){
-                    enviar_paquete(paquete_a_swap, conexion_swap);
-                    codigo_operacion = recibir_operacion(conexion_swap);
+                    enviar_paquete(paquete_a_swap, swapito);
+                    codigo_operacion = recibir_operacion(swapito);
                 }
                 eliminar_paquete(paquete_a_swap);
                 indice_donde_guardar_bloque = buscar_hueco_en_array();
@@ -1678,9 +1685,73 @@ void suspencion_de_procesos(int conexion_swap, int pidDelProceso){
     
     list_iterator_destroy(iterador);
 
-}
+}*/
 
-void des_suspencion_de_proceso(int conexion_swap, int pid){
+void suspencion_de_procesos(int pidDelProceso){
+    estructura_del_proceso* proceso = buscar_proceso(pidDelProceso);
+    if(proceso == NULL || proceso->segmentosss == NULL) return;
+    log_info(logger, "dentro de la funcion de suspencion de procesos \n");
+    while(!list_is_empty(proceso->segmentosss)){
+        // 1. Tomamos siempre el primer segmento de la lista
+        estructura_del_segmento* segmento = list_get(proceso->segmentosss, 0);
+        void* bytes = leer_segmento(segmento);
+
+        int contador_parte_segmento = 0;
+        void* buffer = malloc(tamanio_bloque);
+
+        for(int bytes_leidos = 0; bytes_leidos < segmento->tamanio_segmento; bytes_leidos += tamanio_bloque){
+            int indice_donde_guardar_bloque = buscar_hueco_en_array();
+            if(indice_donde_guardar_bloque == -1){
+                log_error(logger, "No hay más bloques libres en SWAP!");
+                break;
+            }
+
+            // Registramos metadatos en la tabla de bloques de KM
+            array_de_bloques[indice_donde_guardar_bloque].pid_process = pidDelProceso;
+            array_de_bloques[indice_donde_guardar_bloque].id_segmento = segmento->id_segmento;
+            array_de_bloques[indice_donde_guardar_bloque].parte_segmento = contador_parte_segmento;
+            array_de_bloques[indice_donde_guardar_bloque].tamanio_del_segmento = segmento->tamanio_segmento;
+            array_de_bloques[indice_donde_guardar_bloque].numero_de_bloque = indice_donde_guardar_bloque;
+
+            int bytes_restantes = segmento->tamanio_segmento - bytes_leidos;
+            int bytes_a_copiar = (bytes_restantes < tamanio_bloque) ? bytes_restantes : tamanio_bloque;
+
+            memset(buffer, 0, tamanio_bloque);
+            memcpy(buffer, (char*)bytes + bytes_leidos, bytes_a_copiar);
+            log_info(logger, "antes de crear el paquete a swap \n");
+            t_paquete* paquete_a_swap = crear_paquete_op(WRITE_BLOCK);
+            agregar_a_paquete(paquete_a_swap, &indice_donde_guardar_bloque, sizeof(int));
+            agregar_a_paquete(paquete_a_swap, buffer, tamanio_bloque);
+            pthread_mutex_lock(&mutex_conexion_swapito);
+            enviar_paquete(paquete_a_swap, swapito);
+            
+            eliminar_paquete(paquete_a_swap);
+            log_info(logger, "paquete enviado a swap \n");
+
+            // Esperamos confirmación simple sin bucles de reenvío
+            int codigo_operacion = recibir_operacion(swapito);
+            
+            log_info(logger, "recibiendo el cod de operacion de swap %d \n", codigo_operacion);
+            if(codigo_operacion == OK){
+                int size_basura;
+                recv(swapito, &size_basura, sizeof(int), MSG_WAITALL); 
+            } else {
+                log_error(logger, "Error al confirmar escritura en SWAP: %d", codigo_operacion);
+            }
+            pthread_mutex_unlock(&mutex_conexion_swapito);
+            contador_parte_segmento++;
+        }
+
+        free(buffer);
+        free(bytes); 
+
+        int id_seg_a_borrar = segmento->id_segmento;
+        log_info(logger, "listo para borrar el segmento correspondiente \n");
+        eliminar_segmento(pidDelProceso, segmento->id_segmento);
+    }
+}
+/*
+void des_suspencion_de_proceso(int swapito, int pid){
 
     estructura_del_proceso* proceso = buscar_proceso(pid);
     t_list* lista_de_los_bloques = list_create(); 
@@ -1743,13 +1814,13 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
             estructura_bloques* blk=list_iterator_next(it_bloques);
             t_paquete* pa=crear_paquete_op(READ_BLOCK);
             agregar_entero_a_paquete(pa,blk->numero_de_bloque);
-            enviar_paquete(pa,conexion_swap);
+            enviar_paquete(pa,swapito);
             eliminar_paquete(pa);
-            int co=recibir_operacion(conexion_swap);
+            int co=recibir_operacion(swapito);
             if(co==FIN_READ_BLOCK){
                 int size_payload = 0; 
                 // Se pasa la dirección de memoria de size_payload y el socket
-                void* beaf = recibir_buffer(&size_payload, conexion_swap); 
+                void* beaf = recibir_buffer(&size_payload, swapito); 
                 if (beaf != NULL && size_payload > 0) {
                     int bytes_a_copiar = (tam_segm - offset < tamanio_bloque) ? tam_segm - offset : tamanio_bloque;
                     int bytes_reales = (size_payload < bytes_a_copiar) ? size_payload : bytes_a_copiar;
@@ -1763,6 +1834,7 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
             }
             blk->pid_process = -1;
         }
+        list_iterator_destroy(it_bloques);
         estructura_tamanios* hueco=buscar_espacio(tam_segm);
         
         if(hueco==NULL){
@@ -1786,6 +1858,140 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
 
     
 }
+*/
+void destruir_grupo_segmento(void* elemento) {
+    t_grupo_segmento* grupo = (t_grupo_segmento*) elemento;
+    if (grupo->bloques != NULL) {
+        list_destroy(grupo->bloques); // Destruye la cabecera de la sub-lista
+    }
+    free(grupo); // Libera la estructura del grupo
+}
+
+void des_suspencion_de_proceso(int pid){
+    estructura_del_proceso* proceso = buscar_proceso(pid);
+    if (proceso == NULL) {
+        log_error(logger, "Error: Proceso PID %d no encontrado en des-suspensión \n", pid);
+        return;
+    }
+
+    t_list* lista_de_los_bloques = list_create(); 
+    
+    int i = 0;
+    pthread_mutex_lock(&mutex_estructuras_memoria);
+    while(i < cantidad_de_bloques){ 
+        if(array_de_bloques[i].pid_process == proceso->pid_proceso){
+
+            estructura_bloques* copia_bloque = malloc(sizeof(estructura_bloques));
+
+            memcpy(copia_bloque, &(array_de_bloques[i]), sizeof(estructura_bloques));
+            
+            list_add_sorted(lista_de_los_bloques, copia_bloque, ete_va_ante);
+        }
+        i++;
+    }
+    pthread_mutex_unlock(&mutex_estructuras_memoria);
+
+    if(list_is_empty(lista_de_los_bloques)){
+        log_warning(logger, "No hay bloques en SWAP para el PID %d \n", pid);
+        list_destroy_and_destroy_elements(lista_de_los_bloques, free); // <-- Usar free
+        return; 
+    }
+
+    t_list* grupo_de_segmento = list_create();
+    t_list_iterator* it = list_iterator_create(lista_de_los_bloques);
+    
+    while(list_iterator_has_next(it)){
+        estructura_bloques* bloque = list_iterator_next(it);
+       
+        bool mismo_id(void* elem){
+            t_grupo_segmento* g = (t_grupo_segmento*) elem;
+            return g->id_segmento == bloque->id_segmento;
+        }
+        
+        t_grupo_segmento* grupo_seg = list_find(grupo_de_segmento, mismo_id);
+        if(grupo_seg == NULL){
+            grupo_seg = malloc(sizeof(t_grupo_segmento));
+            grupo_seg->id_segmento = bloque->id_segmento;
+            grupo_seg->bloques = list_create();
+            list_add(grupo_de_segmento, grupo_seg);
+        }
+        list_add(grupo_seg->bloques, bloque);
+    }
+    list_iterator_destroy(it);
+
+    t_list_iterator* it_grupo_de_segm = list_iterator_create(grupo_de_segmento);
+    while(list_iterator_has_next(it_grupo_de_segm)){
+        t_grupo_segmento* grupo = list_iterator_next(it_grupo_de_segm);
+        list_sort(grupo->bloques, comparar_por_parte);
+
+        estructura_bloques* f_bloque = list_get(grupo->bloques, 0);
+        int tam_segm = f_bloque->tamanio_del_segmento;
+        void* buffer = malloc(tam_segm);
+        int offset = 0;
+
+        t_list_iterator* it_bloques = list_iterator_create(grupo->bloques);
+        while(list_iterator_has_next(it_bloques)){
+            estructura_bloques* blk = list_iterator_next(it_bloques);
+            t_paquete* pa = crear_paquete_op(READ_BLOCK);
+            //agregar_entero_a_paquete(pa, blk->numero_de_bloque);
+            agregar_a_paquete(pa, &(blk->numero_de_bloque), sizeof(int));
+            pthread_mutex_lock(&mutex_conexion_swapito);
+            enviar_paquete(pa, swapito);
+            log_info(logger, "paquete enviado a swap de lectura wey %d V2\n", blk->numero_de_bloque );
+            eliminar_paquete(pa);
+
+            int co = recibir_operacion(swapito);
+            pthread_mutex_unlock(&mutex_conexion_swapito);
+            log_info(logger, "la operacion recibida de swap V2 %d\n", co);
+            if(co == FIN_READ_BLOCK){
+                int size_payload = 0; 
+                void* beaf = recibir_buffer(&size_payload, swapito); 
+                if (beaf != NULL && size_payload > 0) {
+                    int bytes_a_copiar = (tam_segm - offset < tamanio_bloque) ? tam_segm - offset : tamanio_bloque;
+                    int bytes_reales = (size_payload < bytes_a_copiar) ? size_payload : bytes_a_copiar;
+                    memcpy((char*)buffer + offset, beaf, bytes_reales);
+                    offset += bytes_reales;
+                    free(beaf);
+                } else {
+                    log_error(logger, "Error al recibir payload del bloque \n");
+                }
+            }
+           
+        }
+        list_iterator_destroy(it_bloques); 
+
+        estructura_tamanios* hueco = buscar_espacio(tam_segm);
+        
+        if(hueco == NULL){
+            log_error(logger, "No hay espacio para restaurar segmento %d del PID %d \n", grupo->id_segmento, pid);
+            free(buffer);
+            continue; 
+        }
+
+        agregar_procesos_a_lista(pid, grupo->id_segmento, tam_segm, hueco->direccion_memoria_disp);
+        escribir_segmento_en_memoria(tam_segm, buffer, hueco->direccion_memoria_disp, hueco->tamanio_espacio_disp);
+        
+        hueco->direccion_memoria_disp += tam_segm;
+        hueco->tamanio_espacio_disp -= tam_segm;
+        free(buffer);
+
+
+        pthread_mutex_lock(&mutex_estructuras_memoria);
+        for(int j = 0; j < list_size(grupo->bloques); j++) {
+            estructura_bloques* b_copia = list_get(grupo->bloques, j);
+            // Usamos el índice original guardado en la copia para limpiar el array global
+            int idx = b_copia->numero_de_bloque;
+            array_de_bloques[idx].pid_process = -1;
+        }
+        pthread_mutex_unlock(&mutex_estructuras_memoria);
+    }
+    list_iterator_destroy(it_grupo_de_segm);
+
+
+    list_destroy_and_destroy_elements(grupo_de_segmento, destruir_grupo_segmento);
+    list_destroy_and_destroy_elements(lista_de_los_bloques, free);
+}
+
 bool comparar_por_parte(void* a, void* b) {
     estructura_bloques* blk1 = (estructura_bloques*) a;
     estructura_bloques* blk2 = (estructura_bloques*) b;
