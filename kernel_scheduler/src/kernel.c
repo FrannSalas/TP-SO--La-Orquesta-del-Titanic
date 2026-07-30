@@ -367,9 +367,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 t_pcb* p_ejecutand=list_remove_by_condition(cola_exec,pid_busqueda);
                 pthread_mutex_unlock(&mutex_cola_exec);
                 if(p_ejecutand!=NULL){
-                    agregar_proceso_a_ready(p_ejecutand);
-                    log_info(logger_obligatorio,"## (%d) Pasa del Estado EXEC al estado READY \n",p_ejecutand->pid);
+                    
                     liberar_cpu(cpu);
+                    ejecutar_proceso(p_ejecutand);
                 }
                 break;
         
@@ -394,14 +394,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     mutex->estado=0;
                     mutex->proceso_propietario=proceso_actual;
                     log_info(logger_obligatorio,"## (%d)  Toma el Mutex %s \n",proceso_actual->pid,mutex->nombre);
-                    
-
-                    pthread_mutex_lock(&mutex_cola_exec);
-                    proceso_actual=list_remove_by_condition(cola_exec,es_actual);
-                    pthread_mutex_unlock(&mutex_cola_exec);
-                    agregar_proceso_a_ready(proceso_actual);
-                    log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado READY \n",proceso_actual->pid);
                     liberar_cpu(cpu);
+                    ejecutar_proceso(proceso_actual);
+                    break;
                 }
             
                 else {
@@ -520,15 +515,14 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 }
             }
             
-            }else if(list_is_empty(mutex_paraLiberar->p_blocked)){
-                mutex_paraLiberar->estado=1;
-                mutex_paraLiberar->proceso_propietario=NULL;
-            }
+                 }else if(list_is_empty(mutex_paraLiberar->p_blocked)){
+                    mutex_paraLiberar->estado=1;
+                    mutex_paraLiberar->proceso_propietario=NULL;
+                    }
                 pthread_mutex_unlock(&mutex_lista_mutex);
                 if(proceso_liberador!=NULL){
-                    agregar_proceso_a_ready(proceso_liberador);
-                    log_info(logger_obligatorio,"## (%d) Pasa Del estado EXEC al estado Ready \n",proceso_liberador->pid);
                     liberar_cpu(cpu);
+                    ejecutar_proceso(proceso_liberador);
                 }
                 
                 break;
@@ -801,13 +795,13 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     //printf("entrando al elif del MEM ALLOC desde aca en KS\n");
                     else if (solicitud_de_Compactacion_OK==OK){
                         pthread_mutex_unlock(&mutex_comunicacion_memoria);
-                        agregar_proceso_a_ready(proceso_actual__); 
-                        log_info(logger_obligatorio,"## (%d) Pasa del estado EXECT al estado READY \n",cpu->pid_actual);
+                        
                         /*t_paquete* paquete_para_cpu = crear_paquete_op(OK);
                         enviar_paquete(paquete_para_cpu,conexion);
                         printf("paquete OK enviado a CPU para continuar con las instrucciones :3 \n");
                         eliminar_paquete(paquete_para_cpu);*/
                         liberar_cpu(cpu);
+                        ejecutar_proceso(proceso_actual__);
                         }
                     else{
                         pthread_mutex_unlock(&mutex_comunicacion_memoria);
