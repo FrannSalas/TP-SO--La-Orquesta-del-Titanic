@@ -435,12 +435,14 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     pthread_cond_signal(&cond_block);
 
                     proceso_actual->tiempo_block = temporal_create();
-
-                    if(prop->prioridad_actual<proceso_actual->prioridad_actual){
+                    if(prop!=NULL){
+                        log_info(logger_obligatorio, "DEBUG: dueño PID %d prio %d, solicitante PID %d prio %d",
+                         prop->pid, prop->prioridad_actual, proceso_actual->pid, proceso_actual->prioridad_actual);
+                    if(prop->prioridad_actual>proceso_actual->prioridad_actual){
                         cambiar_prioridad_proceso(prop,proceso_actual->prioridad_actual);
                         reubicar_proceso_en_ready(prop);
                     }
-                  
+                  }
                     
                     log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
                     liberar_cpu(cpu);
@@ -1175,7 +1177,7 @@ uint32_t recalcular_prioridad_propietario(t_pcb* propietario){
                 t_list_iterator* it2=list_iterator_create(m->p_blocked);
                 while(list_iterator_has_next(it2)){
                     t_pcb* p=list_iterator_next(it2);
-                    if(p->prioridad_actual>max_prio){
+                    if(p->prioridad_actual<max_prio){
                         max_prio=p->prioridad_actual;
                     }
                 }
@@ -1906,7 +1908,7 @@ void agregar_proceso_a_ready(t_pcb* pcb){
                 bool es_cpu_de_pid(t_cpu_k* c){return c->pid_actual == proceso_ejecutando->pid;}
                 printf("proceso ejecutando antes del if anidado weon\n");
                 if(proceso_ejecutando!=NULL){
-                    printf("proceso encontrando PID %d y PRIO %d \n",proceso_ejecutando->pid, proceso_ejecutando->prioridad_actual);
+                    printf("proceso encontrando PID %d y PRIO %d menor a la que entra \n",proceso_ejecutando->pid, proceso_ejecutando->prioridad_actual);
                     printf("dentro del while de proceso distinto de null\n");
                    
                     printf("busco cpu de pid weon cpu\n");
@@ -2205,7 +2207,7 @@ void enviar_interrupcion_rr(t_cpu_k * cpu, int pid){
 bool ordenar_suspendidos(t_pcb* p1,t_pcb* p2){
 
     if(p1->prioridad_actual != p2->prioridad_actual){
-        return p1->prioridad_actual > p2->prioridad_actual;
+        return p1->prioridad_actual < p2->prioridad_actual;
     }
 
     return p1->timestamp_susp < p2->timestamp_susp;
