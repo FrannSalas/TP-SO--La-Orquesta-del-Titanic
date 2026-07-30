@@ -132,12 +132,12 @@ t_cpu iniciar_cpu(char* identificador){
 
     c.identificador=atoi(identificador);
     c.ip_kernel_memory=config_get_string_value(config,"IP_KERNEL_MEMORY");
-    c.ip_kernel_scheduler=config_get_string_value(config,"IP_KERNEL_PLANIF");
-    c.ip_mem_stk=config_get_string_value(config,"IP_MEM_STK");
+    c.ip_kernel_scheduler=config_get_string_value(config,"IP_KERNEL_SCHEDULER");
+    c.ip_mem_stk=config_get_string_value(config,"IP_MEMORY_STICK");
     c.puerto_kernel_memory=config_get_string_value(config,"PUERTO_MEMORIA");
     //c.puerto_kernel_scheduler=config_get_string_value(config,"PUERTO_KERNEL_PLANIF");
-    c.puerto_escucha_dispatch=config_get_string_value(config,"PUERTO_KERNEL_PLANIF");
-    c.puerto_mem_stk=config_get_string_value(config,"PUERTO_MEM_STK");
+    c.puerto_escucha_dispatch=config_get_string_value(config,"PUERTO_KERNEL_SCHEDULER");
+    c.puerto_mem_stk=config_get_string_value(config,"PUERTO_MEMORY_STICK");
     
     c.puerto_escucha_interrupt = config_get_string_value(config, "PUERTO_ESCUCHA_INTERRUPT");
 
