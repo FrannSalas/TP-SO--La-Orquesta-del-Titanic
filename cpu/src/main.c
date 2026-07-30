@@ -1002,7 +1002,7 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
     printf("Tam del segmento %d \n",tamanio_segmento);
     int limite_stick_actual = base_stick_actual + tamanio_stick_actual; // Se calcula max limite para el stick
     printf("el limite stcik actual calculado en cpu %d \n", limite_stick_actual);
-    if(desplazamiento + tamanio_operacion > tamanio_segmento){
+    if((desplazamiento + tamanio_operacion) > tamanio_segmento || desplazamiento >= tamanio_segmento){
         printf("para hacer la syscall de segmentation fault\n");
         enviar_syscall_a_kernel(SEG_FAULT, NULL, 0);
         printf("syscall de segmentation fault enviada\n");
@@ -1026,7 +1026,7 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
 }
 
 void ejecutar_MOV_IN(char* registro_datos){
-
+    printf("Dentro de ejecutar MOV IN\n");
     uint32_t dir_logica = contexto_ejecutando->si;
     uint32_t tamanio = tamanio_registro(registro_datos); // para que sea según el tamaño del registro y no uno fijo
 
@@ -1036,22 +1036,29 @@ void ejecutar_MOV_IN(char* registro_datos){
     uint32_t bytes_leidos = 0;
 
     while (bytes_leidos < tamanio) {
+        printf("dentro del while de MOV IN\n");
         int socket_mem_stick;
         uint32_t bytes_disp = 0;
         uint32_t dir_logica_actual = dir_logica + bytes_leidos;
         uint32_t tamanio_parcial = tamanio - bytes_leidos;
 
         uint32_t dir_fisica = mmu_traducir_direccion(dir_logica_actual, tamanio_parcial, &socket_mem_stick, &bytes_disp);
+        printf("posterior a la traducción de direccion de MOV IN\n");
         if(dir_fisica == UINT32_MAX){
             return;
         }
 
         uint32_t leer_ahora = (tamanio_parcial > bytes_disp) ? bytes_disp : tamanio_parcial;
-
+        
         t_paquete* paquete = crear_paquete_op(LECTURA_DE_DATOS);
-        agregar_entero_a_paquete(paquete, (int)dir_fisica);
-        agregar_entero_a_paquete(paquete, (int)leer_ahora);
+        agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+        //agregar_entero_a_paquete(paquete, (int)dir_fisica);
+        printf("la direccion fisica que se está enviando %d\n", dir_fisica);
+        agregar_a_paquete(paquete, &leer_ahora, sizeof(uint32_t));
+        //agregar_entero_a_paquete(paquete, (int)leer_ahora);
+        printf("lo que se quiere leer %d\n", leer_ahora);
         enviar_paquete(paquete, socket_mem_stick);
+        printf("paquete enviado\n");
         eliminar_paquete(paquete);
 
         int op = recibir_operacion(socket_mem_stick);

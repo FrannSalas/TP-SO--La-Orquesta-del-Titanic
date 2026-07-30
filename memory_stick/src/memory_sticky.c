@@ -13,17 +13,21 @@ pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
 //falta chequear el como alojar los procesos acá al final
 int main(int argc, char* argv[]) {
     saludar("memory_stick");
-    logger = iniciar_logger(MEMORY_STK);
     config = iniciar_config(argv[1]);
     tamanio_stk = argv[2];
     memory_stk = iniciar_memory_stc();
 
+    char nombre_log[60];
+    snprintf(nombre_log, sizeof(nombre_log), "memory_stick_%s.log", memory_stk.puerto_cpu);
+
+    char nombre_proceso[30];
+    snprintf(nombre_proceso, sizeof(nombre_proceso), "STICK_%s", memory_stk.puerto_cpu);
     // int socket_cpu = iniciar_servidor(memory_stk.puerto_cpu);
     // int esperar_cpu = esperar_cliente(socket_cpu);
     // int conexion_cpu = realizar_handshake(memory_stk.ip_cpu, memory_stk.puerto_cpu, "MEME_STICKY","CPU");
 
     // int socket_memoria = iniciar_servidor(memory_stk.puerto_memoria);
-
+    logger = log_create(nombre_log, nombre_proceso, true, LOG_LEVEL_INFO);
     printf("El tamaño es: <%s>\n", tamanio_stk);
     printf("El tamaño con atoi es: <%d>\n", atoi(tamanio_stk));
     buffer_de_la_memoria = malloc(atoi(tamanio_stk));
@@ -61,12 +65,12 @@ int main(int argc, char* argv[]) {
    
     pthread_create(&hilo_servidor_cpu, NULL, esperar_conexiones_cpu, (void*)(intptr_t)socket_servidor_cpu);
     pthread_create(&atiende_memoria_stk, NULL, (void*) recibir_instrucciones_de_kernel_memory, (void*)(intptr_t)conexion_memoria_main);
-    pthread_join(&hilo_servidor_cpu, NULL);
+    pthread_join(hilo_servidor_cpu, NULL);
     
     //pthread_detach(&hilo_servidor_cpu);
 
     
-    pthread_join(&atiende_memoria_stk,NULL);
+    pthread_join(atiende_memoria_stk,NULL);
     printf("post crear hilo memoria\n");
     //Por que hay un join yluego un detach? 
 
@@ -145,8 +149,8 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
                 printf("caso lectura_de_datos");
                 lista = recibir_paquete(conexion);
                 //int pid_lectura_datos = (int)(uintptr_t)list_get(lista,0);
-                posicion =*(int*)list_get(lista, 2);
-                tamanio = *(int*)list_get(lista, 3);
+                posicion =*(int*)list_get(lista, 0);
+                tamanio = *(int*)list_get(lista, 1);
 
                 log_info(logger, "Me llegaron los siguientes valores: posicion: %d y Tamanio: %d\n", posicion, tamanio);
                 //list_iterate(lista, (void*) iterator);

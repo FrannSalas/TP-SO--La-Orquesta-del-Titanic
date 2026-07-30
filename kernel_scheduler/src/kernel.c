@@ -280,7 +280,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 list_add(cola_exit, proceso_a_exit);
                 pthread_mutex_unlock(&mutex_cola_exit);
                 log_info(logger_obligatorio,"## (%d) Proceso pasa del estado EXEC al estado EXIT \n",proceso_a_exit->pid);
-                
+                /*
                 t_paquete* paquete_fin_proceso = crear_paquete_op(FINALIZACION_DE_PROCESO);
                 printf("Paquete fin proceso creado\n");    
                 agregar_entero_a_paquete(paquete_fin_proceso,numero_pid);
@@ -288,7 +288,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 enviar_paquete(paquete_fin_proceso, conexion_memoria);
                 printf("ACABO DE ENVIAR %d \n", conexion_memoria);
                     
-                eliminar_paquete(paquete_fin_proceso);
+                eliminar_paquete(paquete_fin_proceso);*/
                     
                 sem_post(&sem_listos_para_exit);
                     
@@ -1131,7 +1131,7 @@ t_mutex_k* buscar_mutex_n(char* nombre){
 
 uint32_t recalcular_prioridad_propietario(t_pcb* propietario){
     uint32_t max_prio=propietario->prioridad_base;
-    pthread_mutex_lock(&mutex_lista_mutex);
+    //pthread_mutex_lock(&mutex_lista_mutex);
     t_list_iterator* it=list_iterator_create(lista_mutex);
     while(list_iterator_has_next(it)){
         t_mutex_k* m = list_iterator_next(it);
@@ -1149,7 +1149,7 @@ uint32_t recalcular_prioridad_propietario(t_pcb* propietario){
         } 
     }
     list_iterator_destroy(it);
-    pthread_mutex_unlock(&mutex_lista_mutex);
+    //pthread_mutex_unlock(&mutex_lista_mutex);
 
     return max_prio;
 }
@@ -2349,7 +2349,7 @@ void* suspReady(){
     }
         return NULL;
 }
-
+/*
 void* exit_process(){
    
     while(1){
@@ -2361,6 +2361,15 @@ void* exit_process(){
              pthread_mutex_unlock(&mutex_cola_exit);
             if (p) {
                 log_info(logger_obligatorio, "## (%d) Finalizó su ejecución con motivo de EXIT \n", p->pid);
+
+                t_paquete* paquete_fin_proceso = crear_paquete_op(FINALIZACION_DE_PROCESO);
+                printf("Paquete fin proceso creado\n");    
+                agregar_entero_a_paquete(paquete_fin_proceso,p->pid);
+                printf("Entero agregado al paquete\n");    
+                enviar_paquete(paquete_fin_proceso, conexion_memoria);
+                printf("ACABO DE ENVIAR %d \n", conexion_memoria);
+                    
+                eliminar_paquete(paquete_fin_proceso);
                 free(p->archivo);
                 printf("Entre a la funcion exit \n");
                 if (p->tiempo_block){
@@ -2433,6 +2442,88 @@ void* exit_process(){
     }
     return NULL;
 }
+*/
+void* exit_process(){
+    while(1){
+        sem_wait(&sem_listos_para_exit);
+        
+        pthread_mutex_lock(&mutex_cola_exit);
+        t_pcb* p = NULL;
+        if (!list_is_empty(cola_exit)) {
+            p = list_remove(cola_exit, 0);
+        }
+        pthread_mutex_unlock(&mutex_cola_exit);
+
+        if (p != NULL) {
+            log_info(logger_obligatorio, "## (%d) Finalizó su ejecución \n", p->pid);
+
+            // Notificación a Kernel Memory
+            t_paquete* paquete_fin_proceso = crear_paquete_op(FINALIZACION_DE_PROCESO);
+            agregar_entero_a_paquete(paquete_fin_proceso, p->pid);
+
+            pthread_mutex_lock(&mutex_comunicacion_memoria);
+            enviar_paquete(paquete_fin_proceso, conexion_memoria);
+            pthread_mutex_unlock(&mutex_comunicacion_memoria);
+
+            eliminar_paquete(paquete_fin_proceso);
+
+            free(p->archivo);
+            if (p->tiempo_block){
+                temporal_destroy(p->tiempo_block);
+            }
+
+            // Gestión de Mutexes retenidos por el proceso
+            pthread_mutex_lock(&mutex_lista_mutex);
+            for(int i = 0; i < list_size(lista_mutex); i++){
+                t_mutex_k* m = list_get(lista_mutex, i);
+                if(m->proceso_propietario == p){
+                    m->proceso_propietario = NULL;
+                    if(!list_is_empty(m->p_blocked)){
+                        t_pcb* despertando = list_remove(m->p_blocked, 0);
+                        bool es_despertado(t_pcb* x){ return x->pid == despertando->pid; }
+                        
+                        pthread_mutex_lock(&mutex_cola_block);
+                        t_pcb* proceso_a_despertar = list_remove_by_condition(cola_block, es_despertado);
+                        pthread_mutex_unlock(&mutex_cola_block);
+
+                        if (proceso_a_despertar != NULL) {
+                            uint32_t nueva_prio = recalcular_prioridad_propietario(proceso_a_despertar);
+                            if(nueva_prio != proceso_a_despertar->prioridad_actual){
+                                cambiar_prioridad_proceso(proceso_a_despertar, nueva_prio);
+                            }
+                            m->proceso_propietario = proceso_a_despertar;
+                            m->estado = 0;
+                            agregar_proceso_a_ready(proceso_a_despertar);
+                            log_info(logger_obligatorio,"## (%d) Finalizó espera de mutex y pasa a READY \n", proceso_a_despertar->pid);
+                            log_info(logger_obligatorio,"## (%d) Pasa del estado BLOCK al estado READY \n", proceso_a_despertar->pid);
+                        } else {
+                            pthread_mutex_lock(&mutex_cola_susp_block);
+                            proceso_a_despertar = list_remove_by_condition(cola_susp_block, es_despertado);
+                            pthread_mutex_unlock(&mutex_cola_susp_block);
+
+                            if (proceso_a_despertar != NULL) {
+                                pthread_mutex_lock(&mutex_cola_susp_ready);
+                                list_add(cola_susp_ready, proceso_a_despertar);
+                                pthread_mutex_unlock(&mutex_cola_susp_ready);
+
+                                log_info(logger_obligatorio,"## (%d) Finalizó espera de mutex y pasa a SUSP READY \n", proceso_a_despertar->pid);
+                                log_info(logger_obligatorio,"## (%d) Pasa del estado SUSP BLOCK al estado SUSP READY \n", proceso_a_despertar->pid);
+
+                                m->proceso_propietario = proceso_a_despertar;
+                                m->estado = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            pthread_mutex_unlock(&mutex_lista_mutex);
+
+            free(p);
+        }
+    }
+    return NULL;
+}
+
 void reubicar_proceso_en_ready(t_pcb* p){
     if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")!=0) return;
     bool encontrado=false;

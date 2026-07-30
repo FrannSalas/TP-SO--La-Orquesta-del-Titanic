@@ -228,7 +228,13 @@ void recibir_KS(){
                     }
 
                 }
-
+                log_info(logger, "ALOCACIÓN (%s): Seg %d | Req: %dB | Hueco elegido -> Dir: %d (Capacidad: %dB | Sobrante: %dB)\n",
+                         kernel_memory.estrategia_alocacion,
+                         idDelSegmento,
+                         tamanioDelNuevoSegmento,
+                         espacio_disponible->direccion_memoria_disp,
+                         espacio_disponible->tamanio_espacio_disp,
+                         espacio_disponible->tamanio_espacio_disp - tamanioDelNuevoSegmento);
                 void* bytes_a_escribir = malloc(tamanioDelNuevoSegmento);
                 printf("bytes a escribir \n");
                 memset(bytes_a_escribir, 0, tamanioDelNuevoSegmento);
@@ -1080,10 +1086,11 @@ void escritura_datos(int direccion_fisica, int tamanio, void* contenido) {
 estructura_tamanios* buscar_espacio(int tamanio){
     printf("dentro de buscar espacio\n");
     if(strcmp(kernel_memory.estrategia_alocacion, "BEST") == 0){
-
+        log_info(logger,"SE USO BEST FIT ACA\n");
         return buscar_menor_espacio(tamanio, estructura_de_tamanios);
     }
     else{
+        log_info(logger,"SE USO WORST FIT ACA\n");
         return buscar_mayor_espacio(tamanio, estructura_de_tamanios);
     }
 }
@@ -1100,6 +1107,7 @@ estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios){
         if(el_tamanio->tamanio_espacio_disp >= tamanio){ // el_tamanio menor que el tamaño minimo y mayor igual al tamaño (más que el minimo y suficiente para alojar el segmento)
             if(menor_tamanio == NULL || el_tamanio->tamanio_espacio_disp < menor_tamanio->tamanio_espacio_disp ){
                 menor_tamanio = el_tamanio; 
+                
             }           
         } 
     }
@@ -1756,6 +1764,7 @@ void des_suspencion_de_proceso(int conexion_swap, int pid){
             blk->pid_process = -1;
         }
         estructura_tamanios* hueco=buscar_espacio(tam_segm);
+        
         if(hueco==NULL){
             log_info(logger,"No hay espacio para restaurar segmento %d del PID %d \n",grupo->id_segmento,pid);
             free(buffer);
