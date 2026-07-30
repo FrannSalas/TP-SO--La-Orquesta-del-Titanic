@@ -181,6 +181,23 @@ void* aceptar_cpu(void* sockete){
 
 //====================Atender CPU=====
 
+
+void reasignar_misma_cpu(t_cpu_k* cpu, t_pcb* proceso) {
+    cpu->pid_actual = proceso->pid;
+    t_paquete* paquete = crear_paquete_op(EXEC);
+    agregar_entero_a_paquete(paquete, proceso->pid);
+    enviar_paquete(paquete, cpu->conexion_ks);
+    eliminar_paquete(paquete);
+     if(strcmp(kernel_scheduler.algoritmo_planificador,"RR")==0){
+            iniciar_q_x_cpu(cpu,proceso->pid);
+        }
+        else if(strcmp(kernel_scheduler.algoritmo_planificador,"CMN")==0 && strcmp(colas_cmn[proceso->prioridad_actual]->algorit,"RR")==0){
+            printf("INICIO EL CLOCK \n");
+             iniciar_q_x_cpu(cpu,(int*)proceso->pid);
+            }
+}
+
+
 void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
     printf("entro a recibir cpu dispatch \n");
     t_cpu_k* cpu=(t_cpu_k*) arg;
@@ -364,14 +381,14 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     return p_mc->pid == cpu->pid_actual;
                 }
                 pthread_mutex_lock(&mutex_cola_exec);
-                t_pcb* p_ejecutand=list_remove_by_condition(cola_exec,pid_busqueda);
+                t_pcb* p_ejecutand=list_find(cola_exec,pid_busqueda);
                 pthread_mutex_unlock(&mutex_cola_exec);
                 if(p_ejecutand!=NULL){
-                    
-                    liberar_cpu(cpu);
-                    ejecutar_proceso(p_ejecutand);
+                
+                    reasignar_misma_cpu(cpu,p_ejecutand);
+                   
                 }
-                break;
+            break; 
         
             case MUTEX_LOCK:
                 t_list* recurso__pid=recibir_string_entero(conexion);
@@ -394,8 +411,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     mutex->estado=0;
                     mutex->proceso_propietario=proceso_actual;
                     log_info(logger_obligatorio,"## (%d)  Toma el Mutex %s \n",proceso_actual->pid,mutex->nombre);
-                    liberar_cpu(cpu);
-                    ejecutar_proceso(proceso_actual);
+                    reasignar_misma_cpu(cpu,proceso_actual);
                     break;
                 }
             
@@ -425,9 +441,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         reubicar_proceso_en_ready(prop);
                     }
                   
-                    liberar_cpu(cpu);
+                    
                     log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",cpu->pid_actual);
-                
+                    liberar_cpu(cpu);
                 // pthread_mutex_unlock(&mutex_lista_mutex);
                 }
                 }
@@ -521,10 +537,9 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     }
                 pthread_mutex_unlock(&mutex_lista_mutex);
                 if(proceso_liberador!=NULL){
-                    liberar_cpu(cpu);
-                    ejecutar_proceso(proceso_liberador);
+                    reasignar_misma_cpu(cpu,proceso_liberador);
                 }
-                
+               
                 break;
             /*case MEM_ALLOC:
                 printf("entro al caso MEM_ALLOC \n");
@@ -617,7 +632,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 bool es_estePID(t_pcb* p){return p->pid== cpu->pid_actual;}
                 printf("antes del mutex \n");   
                 pthread_mutex_lock(&mutex_cola_exec);
-                t_pcb * proceso_actual__ =list_remove_by_condition(cola_exec,es_estePID);
+                t_pcb * proceso_actual__ =list_find(cola_exec,es_estePID);
                 printf("proceso_actual");
                 pthread_mutex_unlock(&mutex_cola_exec);
                 printf("despues del mutex \n");
@@ -800,8 +815,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         enviar_paquete(paquete_para_cpu,conexion);
                         printf("paquete OK enviado a CPU para continuar con las instrucciones :3 \n");
                         eliminar_paquete(paquete_para_cpu);*/
-                        liberar_cpu(cpu);
-                        ejecutar_proceso(proceso_actual__);
+                         reasignar_misma_cpu(cpu,proceso_actual__);
+                        
                         }
                     else{
                         pthread_mutex_unlock(&mutex_comunicacion_memoria);
@@ -1091,25 +1106,20 @@ void liberar_cpu(t_cpu_k* cpu){
     cpu->pid_actual = -1;
     printf("cpu %d liberada \n",cpu->id);
     bool pendiente_de_compactacion=cpu->pendiente_compactacion;
-    printf("pendiente de compactacion \n");
     cpu->pendiente_compactacion=false;
     pthread_mutex_unlock(&mutex_cpu);
-    printf("salgo del mutex\n");
-    
     sem_post(&sem_cpu_libre);
     pthread_mutex_lock(&mutex_compactacion);
-    printf("entro al mutex de compactacion\n");
 
     if(se_compacto&&pendiente_de_compactacion){
-        printf("entro al if de compactacion v2\n");
         pthread_mutex_unlock(&mutex_compactacion);
         sem_post(&sem_compactacion);
-        printf("salgo del if de compactacion v2\n");
+        
     }
     else{
-        printf("entro al else de compactacion v3\n");
+        
         pthread_mutex_unlock(&mutex_compactacion);
-        printf("salgo del else de compactacion v3\n");
+    
     }
 
 
@@ -1156,7 +1166,7 @@ t_mutex_k* buscar_mutex_n(char* nombre){
 
 uint32_t recalcular_prioridad_propietario(t_pcb* propietario){
     uint32_t max_prio=propietario->prioridad_base;
-    //pthread_mutex_lock(&mutex_lista_mutex);
+    pthread_mutex_lock(&mutex_lista_mutex);
     t_list_iterator* it=list_iterator_create(lista_mutex);
     while(list_iterator_has_next(it)){
         t_mutex_k* m = list_iterator_next(it);
@@ -1174,7 +1184,7 @@ uint32_t recalcular_prioridad_propietario(t_pcb* propietario){
         } 
     }
     list_iterator_destroy(it);
-    //pthread_mutex_unlock(&mutex_lista_mutex);
+    pthread_mutex_unlock(&mutex_lista_mutex);
 
     return max_prio;
 }
@@ -2127,7 +2137,11 @@ void ejecutar_proceso(t_pcb* proceso){
             printf("INICIO EL CLOCK \n");
              iniciar_q_x_cpu(cpu_libre,(int*)proceso->pid);
             }
-        }//   }else{
+        }else{
+            log_error(logger, "No hay CPU libre para ejecutar proceso %d", proceso->pid);
+        }
+        
+        //   }else{
     //     agregar_proceso_a_ready(proceso);
     //    }
 }

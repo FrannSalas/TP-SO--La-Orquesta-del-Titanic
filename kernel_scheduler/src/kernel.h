@@ -118,7 +118,7 @@ int conexion_memoria;
 t_list * lista_de_cpu;
 pthread_mutex_t mutex_cpu;
 sem_t sem_cpu_libre;
-
+void reasignar_misma_cpu(t_cpu_k* cpu, t_pcb* proceso) ;
 void iniciar_serv_cpu();
 t_contexto_ejecucion iniciar_registro();
 t_kernel iniciar_kernel();
