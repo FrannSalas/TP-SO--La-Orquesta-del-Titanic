@@ -2253,7 +2253,7 @@ t_kernel_memory  iniciar_kernel_memory(){
     k.intruccion_delay=atoi(config_get_string_value(config,"INSTRUCTION_DELAY"));
     k.puerto_cpu=config_get_string_value(config,"PUERTO_CPU");
     k.ip_cpu=config_get_string_value(config,"IP_CPU");
-    k.puerto_scheduler=config_get_string_value(config, "PUERTO_SCHEDULER");
+    k.puerto_scheduler=config_get_string_value(config, "PUERTO_KERNEL_SCHEDULER");
 
     return k;
 }
