@@ -91,7 +91,7 @@ int main(int argc, char* argv[]) {
     if (conexion_memoria_main >= 0) close(conexion_memoria_main);
 
     // Destruir listas o diccionarios
-    if (mi_lista != NULL) list_destroy(mi_lista);
+  
     return 0;
 }
 
@@ -190,7 +190,7 @@ void recibir_instrucciones_de_cpu(int conexion){ //aca estuvo el zorro
 void recibir_instrucciones_de_kernel_memory(int conexion){ //aca estuvo el zorro
     printf("recibir instrucciones de kernel memory\n");
     int codigo_operacion =0;
-    t_list* lista;
+   
     int n=0;
      int posicion;
     while (1) {
