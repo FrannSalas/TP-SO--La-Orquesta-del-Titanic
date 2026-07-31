@@ -134,18 +134,19 @@ int exect_request_kernel_sch(int conexion){
             break;
         case STDOUT:
             log_info(logger," ENTRE AL STDOUT AL FIN\n");  
-            t_list* imprimir_pid= recibir_2enteros(conexion);
+            t_list* imprimir_pid= recibir_string_entero(conexion);
 
-            uint32_t cadena_aImprimir = (uint32_t)list_get(imprimir_pid, 0);
+            //uint32_t cadena_aImprimir = (uint32_t)list_get(imprimir_pid, 0);
+            char* cadena_aImprimir = (char*)list_get(imprimir_pid, 0);
             printf("a ver que traje aqui %s\n", cadena_aImprimir);
-            pid = (uint32_t)list_get(imprimir_pid, 1);
-
+            //pid = *(int*)list_get(imprimir_pid, 1);
+            pid = (uint32_t)(uintptr_t)list_get(imprimir_pid, 1);
             
             log_info(logger,"## PID: %d - Inicio de IO \n",pid);            
 
             printf("%s\n", cadena_aImprimir);
 
-            log_info(logger,"## PID: %d - <%d> \n",pid,cadena_aImprimir);
+            log_info(logger,"## PID: %d - <%s> \n",pid,cadena_aImprimir);
 
             t_paquete* fin_iosto = crear_paquete_op(FIN_IO_STDOUT);
 
@@ -155,7 +156,9 @@ int exect_request_kernel_sch(int conexion){
 
             eliminar_paquete(fin_iosto);
 
+            free(cadena_aImprimir);
             list_destroy(imprimir_pid);
+            //list_destroy_and_destroy_elements(imprimir_pid, free);
 
             log_info(logger,"## PID: %d - Fin de IO \n",pid);
             

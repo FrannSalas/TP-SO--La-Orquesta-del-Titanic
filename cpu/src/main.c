@@ -876,21 +876,25 @@ void ejecutar_SLEEP(char* tiempo){
 }
 
 void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){
-    
+    log_info(logger, "dentro de ejecutar STDOUT \n");
     uint32_t dir_logica = obtener_valor_registro(dir_logica_reg);
     uint32_t tamanio = obtener_valor_registro(tamanio_reg);
 
     int socket_mem_stick;
     uint32_t bytes_disp = 0;
     uint32_t dir_fisica = mmu_traducir_direccion(dir_logica, tamanio, &socket_mem_stick, &bytes_disp);
-    if (dir_fisica = UINT32_MAX) {
+    if (dir_fisica == UINT32_MAX) {
         return;
     }
+    log_info(logger, "Armando el paquete de  STDOUT \n");
     t_paquete* buffer = crear_paquete_op(STDOUT);
+    //agregar_enterou32_a_paquete(buffer, tamanio);
+    //agregar_enterou32_a_paquete(buffer, dir_fisica);
     agregar_entero_a_paquete(buffer, (int)tamanio);
     agregar_entero_a_paquete(buffer, (int)dir_fisica);
     agregar_entero_a_paquete(buffer, pid_ejecutando);
     enviar_paquete(buffer, conexion_kernel_scheduler_dispatch);
+    log_info(logger,"enviando paquete de STDOUT a KS \n");
     //agregar_a_paquete(buffer, dir_fisica, strlen(dir_fisica)+1);
     //agregar_a_paquete(buffer, tamanio, strlen(tamanio)+1);
 

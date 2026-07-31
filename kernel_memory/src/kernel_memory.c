@@ -330,8 +330,8 @@ void recibir_KS(){
                     eliminar_paquete(p_lectura);
                     
                     free(buf);    
-                    list_destroy_and_destroy_elements(pid_dr_fis_tam_leer,free);
-                    
+                    //list_destroy_and_destroy_elements(pid_dr_fis_tam_leer,free);
+                    list_destroy(pid_dr_fis_tam_leer);
                     break;
             case ESCRITURA_DE_DATOS:
                     t_list* elementos_a_escribir = recibir_string_3enteros(cliente_KS);
@@ -1987,12 +1987,31 @@ void des_suspencion_de_proceso(int pid){
             pthread_mutex_unlock(&mutex_conexion_swapito);
             log_info(logger, "la operacion recibida de swap V2 %d\n", co);
             if(co == FIN_READ_BLOCK){
-                int size_payload = 0; 
+                /*int size_payload = 0; 
                 void* beaf = recibir_buffer(&size_payload, swapito); 
                 if (beaf != NULL && size_payload > 0) {
                     int bytes_a_copiar = (tam_segm - offset < tamanio_bloque) ? tam_segm - offset : tamanio_bloque;
                     int bytes_reales = (size_payload < bytes_a_copiar) ? size_payload : bytes_a_copiar;
                     memcpy((char*)buffer + offset, beaf, bytes_reales);
+                    offset += bytes_reales;
+                    free(beaf);*/
+                int size_payload = 0; 
+                void* beaf = recibir_buffer(&size_payload, swapito); 
+                
+                // Verificamos que el payload recibido tenga al menos los 4 bytes de cabecera
+                if (beaf != NULL && size_payload > (int)sizeof(int)) {
+                    int bytes_a_copiar = (tam_segm - offset < tamanio_bloque) ? tam_segm - offset : tamanio_bloque;
+                    
+                    // 1. Desplazamos el puntero de lectura 4 bytes (sizeof(int)) para esquivar 
+                    //    el entero de tamaño que insertó agregar_a_paquete() en SWAP.
+                    void* datos_reales = (char*)beaf + sizeof(int); 
+                    
+                    // 2. Calculamos los bytes útiles reales del bloque
+                    int bytes_utiles = size_payload - sizeof(int);
+                    int bytes_reales = (bytes_utiles < bytes_a_copiar) ? bytes_utiles : bytes_a_copiar;
+                    
+                    // 3. Copiamos únicamente el contenido limpio al buffer de restauración
+                    memcpy((char*)buffer + offset, datos_reales, bytes_reales);
                     offset += bytes_reales;
                     free(beaf);
                 } else {

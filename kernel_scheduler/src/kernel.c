@@ -1014,15 +1014,21 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 break;
             case STDOUT:
+                log_info(logger_obligatorio,"Dentro del case de STDOUT \n");
                 t_list*  tam_leer_y_dr_fis_= recibir_3enteros(conexion);
                 
-                uint32_t tam_leer_= *(uint32_t*)list_get(tam_leer_y_dr_fis_,0);
-                uint32_t dr_fis_= *(uint32_t*)list_get(tam_leer_y_dr_fis_,1);
-                uint32_t __= *(uint32_t*)list_get(tam_leer_y_dr_fis_,2);
+                uint32_t tam_leer_= list_get(tam_leer_y_dr_fis_,0);
+                log_info(logger_obligatorio,"Tamanio a leer de STDOUT %d \n",tam_leer_);
+                uint32_t dr_fis_= list_get(tam_leer_y_dr_fis_,1);
+                log_info(logger_obligatorio,"direccion fisica a leer de STDOUT %d\n",dr_fis_);
+                uint32_t __= list_get(tam_leer_y_dr_fis_,2);
+                log_info(logger_obligatorio,"PID a leer de STDOUT %d\n",__);
                 ///PROCESO DE EXECT TO BOLOCK
                 list_destroy(tam_leer_y_dr_fis_);
 
                 //BUSCA el procseso a parti de la cpu
+
+                t_io_k* io_stdout = buscar_io("STDOUT");
 
                 bool buscar_pcb_x_pid___(t_pcb* p1){
                     return p1->pid==cpu->pid_actual;
@@ -1033,78 +1039,91 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 pthread_mutex_unlock(&mutex_cola_exec);
 
                 if(proceso_a_bloquear__!=NULL){
-                log_info(logger_obligatorio,"## (%d) - Solicitó syscall: STDOUT \n",cpu->pid_actual);
+                    log_info(logger_obligatorio,"## (%d) - Solicitó syscall: STDOUT \n",cpu->pid_actual);
 
-                proceso_a_bloquear__->tiempo_block=temporal_create();
-                pthread_mutex_lock(&mutex_cola_block);
-                list_add(cola_block,proceso_a_bloquear__);
-                pthread_mutex_unlock(&mutex_cola_block);
-                pthread_cond_signal(&cond_block);
-                
+                    proceso_a_bloquear__->tiempo_block=temporal_create();
+                    pthread_mutex_lock(&mutex_cola_block);
+                    list_add(cola_block,proceso_a_bloquear__);
+                    pthread_mutex_unlock(&mutex_cola_block);
+                    pthread_cond_signal(&cond_block);
+                    
 
-                log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",proceso_a_bloquear__->pid);
-                
-                t_paquete* paquete_mem=crear_paquete_op(LECTURA_DE_DATOS);
-                agregar_entero_a_paquete( paquete_mem,proceso_a_bloquear__->pid);
-                agregar_enterou32_a_paquete(paquete_mem,dr_fis_);
-                agregar_enterou32_a_paquete(paquete_mem,tam_leer_);
-                pthread_mutex_lock(&mutex_comunicacion_memoria);
-                enviar_paquete(paquete_mem,conexion_memoria);
-                eliminar_paquete(paquete_mem);
-                sem_wait(&sem_respuesta_memoria);
-                int r =respuesta_memoria_global;
-                //printf("en stdout esperando OK de KM\n");
-                if(r==OK){
-                    //int tam_x=0;
-                    void* dir_f = payload_memoria_global;
-                    pthread_mutex_unlock(&mutex_comunicacion_memoria);
-                //GESTION IO
-                
-                
-                    t_io_k* io___ = buscar_io("STDOUT");
+                    log_info(logger_obligatorio,"## (%d) Pasa del estado EXEC al estado BLOCK \n",proceso_a_bloquear__->pid);
+                    
+                    t_paquete* paquete_mem=crear_paquete_op(LECTURA_DE_DATOS);
+                    agregar_entero_a_paquete( paquete_mem,proceso_a_bloquear__->pid);
+                    agregar_enterou32_a_paquete(paquete_mem,dr_fis_);
+                    agregar_enterou32_a_paquete(paquete_mem,tam_leer_);
+                    pthread_mutex_lock(&mutex_comunicacion_memoria);
+                    enviar_paquete(paquete_mem,conexion_memoria);
+                    log_info(logger_obligatorio,"Se envió el paquete de lectura de datos a KM \n");
+                    eliminar_paquete(paquete_mem);
+                    sem_wait(&sem_respuesta_memoria);
+                    
+                    int r =respuesta_memoria_global;
+                    log_info(logger_obligatorio,"respuesta recibida para seguir el STDOUT %d \n", r);
+                    //printf("en stdout esperando OK de KM\n");
+                    if(r==OK){
+                        //int tam_x=0;
+                        void* dir_f = payload_memoria_global;
+                        pthread_mutex_unlock(&mutex_comunicacion_memoria);
+                    //GESTION IO
+                    
+                    
+                    
 
-                    //Verificar que el IO está conectado
-                    if(io___==NULL){
-                        log_error(logger, "No hay IO de tipo STDOUT conectado \n");
+                        //Verificar que el IO está conectado
+                        if(io_stdout==NULL){
+                            log_error(logger, "No hay IO de tipo STDOUT conectado \n");
+                            pthread_mutex_lock(&mutex_cola_exit);
+                            list_add(cola_exit, proceso_a_bloquear__);
+                            pthread_mutex_unlock(&mutex_cola_exit);
+                            
+                            sem_post(&sem_listos_para_exit);
+                            liberar_cpu(cpu);
+                            free(dir_f);
+                            break;
+                        }
+
+                        char* string_seguro = calloc(1, tam_leer_ + 1);
+                        memcpy(string_seguro, dir_f, tam_leer_);
+
+                        log_info(logger_obligatorio,"enviando a IO el STDOUT\n");
+                        t_paquete* paquete_io_stdout= crear_paquete_op(STDOUT);
+                        //agregar_a_paquete(paquete_io_stdout,tam_leer,sizeof(int));
+                        agregar_a_paquete(paquete_io_stdout, string_seguro, tam_leer_ + 1);
+                        //agregar_a_paquete(paquete_io_stdout,dir_f,tam_leer);
+                        log_info(logger_obligatorio,"cargando la dir_f \n");
+                        agregar_entero_a_paquete(paquete_io_stdout,cpu->pid_actual);
+                        log_info(logger_obligatorio,"cargando el pid_actual %d \n", cpu->pid_actual);
+                        enviar_paquete(paquete_io_stdout,io_stdout->conexion_io_k);
+                        log_info(logger_obligatorio,"paquete enviado a IO para STDOUT \n");           
+                        eliminar_paquete(paquete_io_stdout);   
+                        free(string_seguro);
+                        free(dir_f);
+                        liberar_cpu(cpu);
+                        
+                        }
+                    else if(r==SEG_FAULT) {
+                        pthread_mutex_unlock(&mutex_comunicacion_memoria);
+                        log_error(logger,"Error al leer memoria para STDOUT, Finalizando Proceso %d \n",proceso_a_bloquear__->pid);
+                        log_info(logger_obligatorio,"## (%d) Finalizo su ejecucion con movito de SEGFAULT \n",cpu->pid_actual);
+                        pthread_mutex_lock(&mutex_cola_exit);
+                        list_add(cola_exit,proceso_a_bloquear__);
+                        pthread_mutex_unlock(&mutex_cola_exit);
+                        sem_post(&sem_listos_para_exit);
+                        liberar_cpu(cpu);
+                    }
+                    else {
+                        //printf("Liberamos mutex porque nos llego algo raro \n");
+                        pthread_mutex_unlock(&mutex_comunicacion_memoria);
+                        log_error(logger, "Respuesta inesperada de Kernel Memory para STDOUT: %d", r);
                         pthread_mutex_lock(&mutex_cola_exit);
                         list_add(cola_exit, proceso_a_bloquear__);
                         pthread_mutex_unlock(&mutex_cola_exit);
-                        
                         sem_post(&sem_listos_para_exit);
                         liberar_cpu(cpu);
-                        free(dir_f);
-                        break;
-                    }
-
-                    t_paquete* paquete_io = crear_paquete_op(STDOUT);
-                    agregar_a_paquete(paquete_io,dir_f,tam_leer);
-                    agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
-                    enviar_paquete(paquete_io,io___->conexion_io_k);           
-                    eliminar_paquete(paquete_io);   
-                    
-                    free(dir_f);
-                    liberar_cpu(cpu);
-                    }
-                else if(r==SEG_FAULT) {
-                    pthread_mutex_unlock(&mutex_comunicacion_memoria);
-                    log_error(logger,"Error al leer memoria para STDOUT, Finalizando Proceso %d \n",proceso_a_bloquear__->pid);
-                    log_info(logger_obligatorio,"## (%d) Finalizo su ejecucion con movito de SEGFAULT \n",cpu->pid_actual);
-                    pthread_mutex_lock(&mutex_cola_exit);
-                    list_add(cola_exit,proceso_a_bloquear__);
-                    pthread_mutex_unlock(&mutex_cola_exit);
-                    sem_post(&sem_listos_para_exit);
-                    liberar_cpu(cpu);
-                }
-                else {
-                    //printf("Liberamos mutex porque nos llego algo raro \n");
-                    pthread_mutex_unlock(&mutex_comunicacion_memoria);
-                    log_error(logger, "Respuesta inesperada de Kernel Memory para STDOUT: %d", r);
-                    pthread_mutex_lock(&mutex_cola_exit);
-                    list_add(cola_exit, proceso_a_bloquear__);
-                    pthread_mutex_unlock(&mutex_cola_exit);
-                    sem_post(&sem_listos_para_exit);
-                    liberar_cpu(cpu);
-                    }
+                        }
                 }
 
                 break;
@@ -1469,7 +1488,8 @@ void* ejecutar_entrada_salida(void* arg){
                t_paquete * p_meme=crear_paquete_op(ESCRITURA_DE_DATOS);
             
                agregar_a_paquete(p_meme,caracter_leer, strlen(caracter_leer)+1);
-               
+               //agregar_a_paquete(p_meme, caracter_leer, proceso_a_quitar_->max_stdin);
+
                agregar_entero_a_paquete(p_meme,pid_fios);
 
                agregar_enterou32_a_paquete(p_meme,proceso_a_quitar_->dir_fisica);
@@ -2529,7 +2549,9 @@ void* exit_process(){
 
             eliminar_paquete(paquete_fin_proceso);
 
-            free(p->archivo);
+            if (p->archivo != NULL) {
+                free(p->archivo);
+            }
             if (temporal_gettime(p->tiempo_block) > 0){
                 temporal_destroy(p->tiempo_block);
             }
@@ -2556,6 +2578,7 @@ void* exit_process(){
                             }
                             m->proceso_propietario = proceso_a_despertar;
                             m->estado = 0;
+                            
                             agregar_proceso_a_ready(proceso_a_despertar);
                             log_info(logger_obligatorio,"## (%d) Finalizó espera de mutex y pasa a READY \n", proceso_a_despertar->pid);
                             log_info(logger_obligatorio,"## (%d) Pasa del estado BLOCK al estado READY \n", proceso_a_despertar->pid);
