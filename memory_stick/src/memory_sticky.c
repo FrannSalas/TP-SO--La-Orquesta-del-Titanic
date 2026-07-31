@@ -81,10 +81,17 @@ int main(int argc, char* argv[]) {
     //int basura;
     //recv(control_de_vivo, &basura, sizeof(int), MSG_WAITALL);
 
-    
+    log_destroy(logger);
+    config_destroy(config);
     printf("antes de destruir el mutex de memoria\n");
     pthread_mutex_destroy(&mutex_memoria);
     printf("fin del juego\n");
+     // Cerrar sockets
+    if (socket_servidor_cpu >= 0) close(socket_servidor_cpu);
+    if (conexion_memoria_main >= 0) close(conexion_memoria_main);
+
+    // Destruir listas o diccionarios
+    if (mi_lista != NULL) list_destroy(mi_lista);
     return 0;
 }
 

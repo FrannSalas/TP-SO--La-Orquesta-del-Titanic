@@ -35,7 +35,10 @@ int main(int argc, char* argv[]) {
     printf("Hilo JOINEADO. Cerrando conexion \n");
     close(conexion_kernel_sche);
     printf("Mandamos a ejecutar a KS \n");
-
+    free((io.tipo_io));
+    free(io.ip_kernel_sche);
+    log_destroy(logger);
+    config_destroy(config);
 
     return 0;
 }

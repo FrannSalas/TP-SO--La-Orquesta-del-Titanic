@@ -121,7 +121,9 @@ int main(int argc, char* argv[]) {
     // close(conexion_kernel_memory);
 
     dictionary_destroy_and_destroy_elements(conexiones_mem_sticks, (void*)close);
-
+    log_destroy(logger);
+    config_destroy(config);
+    list_destroy(puertos_sticks_activos);
     printf ("Cerre todo y soy libre al fin \n");
 
     return 0;
@@ -1010,7 +1012,7 @@ uint32_t mmu_traducir_direccion(uint32_t dir_logica, uint32_t tamanio_operacion,
     int tamanio_segmento = list_get(kekito,2);
     int base_stick_actual = list_get(kekito,3); // KM debe enviar base de stick y tamanio para calcular el limite
     int tamanio_stick_actual = list_get(kekito,4);
-
+    list_destroy(kekito);
     printf("Puerto del stick %d y Base del stick es %d",puerto_id_stick,base_stick_actual);
     printf("Base de dir %d y tamanio es %d \n",base_direccion,tamanio_stick_actual);
     printf("Tam del segmento %d \n",tamanio_segmento);
