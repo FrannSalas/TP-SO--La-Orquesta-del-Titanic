@@ -143,7 +143,7 @@ int exect_request_kernel_sch(int conexion){
             
             log_info(logger,"## PID: %d - Inicio de IO \n",pid);            
 
-            printf("%s\n",cadena_aImprimir);
+            printf("%s\n", cadena_aImprimir);
 
             log_info(logger,"## PID: %d - <%s> \n",pid,cadena_aImprimir);
 

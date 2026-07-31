@@ -847,9 +847,18 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 printf("proceso: %d\n",cpu->pid_actual );
                 agregar_entero_a_paquete(paquete_mem,segmento);
                 printf("id del segmento a borrar es: %d\n", segmento);
-                enviar_paquete(paquete_mem,conexion_memoria);
-                printf("paquete eliminado :3\n");
+
+                pthread_mutex_lock(&mutex_comunicacion_memoria);
+                enviar_paquete(paquete_mem, conexion_memoria);
                 eliminar_paquete(paquete_mem);
+
+                sem_wait(&sem_respuesta_memoria);
+                int r_free = respuesta_memoria_global;
+                pthread_mutex_unlock(&mutex_comunicacion_memoria);
+
+                if (r_free != OK) {
+                    log_error(logger, "Error al eliminar segmento %d en KM para PID %d\n", segmento, cpu->pid_actual);
+                }
 
                 sem_post(&sem_hay_block_a_suspReady);
                 break;    
@@ -1001,8 +1010,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             case STDOUT:
                 t_list*  tam_leer_y_dr_fis_= recibir_3enteros(conexion);
                 
-                uint32_t tam_leer_= *(uint32_t*)list_get(tam_leer_y_dr_fis_,1);
-                uint32_t dr_fis_= *(uint32_t*)list_get(tam_leer_y_dr_fis_,0);
+                uint32_t tam_leer_= *(uint32_t*)list_get(tam_leer_y_dr_fis_,0);
+                uint32_t dr_fis_= *(uint32_t*)list_get(tam_leer_y_dr_fis_,1);
                 uint32_t __= *(uint32_t*)list_get(tam_leer_y_dr_fis_,2);
                 ///PROCESO DE EXECT TO BOLOCK
                 list_destroy(tam_leer_y_dr_fis_);
@@ -2524,6 +2533,7 @@ void* exit_process(){
                 t_mutex_k* m = list_get(lista_mutex, i);
                 if(m->proceso_propietario == p){
                     m->proceso_propietario = NULL;
+                    //m->estado = 1;
                     if(!list_is_empty(m->p_blocked)){
                         t_pcb* despertando = list_remove(m->p_blocked, 0);
                         bool es_despertado(t_pcb* x){ return x->pid == despertando->pid; }

@@ -232,9 +232,13 @@ int obtener_socket_mem_stick(int puerto_id){
     pthread_mutex_lock(&mutex_sticks);
     if (dictionary_has_key(conexiones_mem_sticks, key)) {
         printf("dentro del if de dictionary has key\n");
+        //pthread_mutex_unlock(&mutex_sticks);
+        
+        int socket_encontrado = (int)(intptr_t)dictionary_get(conexiones_mem_sticks, puerto_str);
         pthread_mutex_unlock(&mutex_sticks);
         printf("post mutex de obtener mem stick\n");
-        return (int)(intptr_t)dictionary_get(conexiones_mem_sticks, key);
+        //return (int)(intptr_t)dictionary_get(conexiones_mem_sticks, key);
+        return socket_encontrado;
     } 
 
     else {
