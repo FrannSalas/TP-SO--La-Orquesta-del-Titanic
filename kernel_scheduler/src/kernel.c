@@ -533,20 +533,27 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 }
             }
             
-                 }else if(list_is_empty(mutex_paraLiberar->p_blocked)){
+                 }else{
                     mutex_paraLiberar->estado=1;
                     mutex_paraLiberar->proceso_propietario=NULL;
                     }
-                pthread_mutex_unlock(&mutex_lista_mutex);
-                if(proceso_liberador!=NULL){
-                    uint32_t prioridad_de_pepe=recalcular_prioridad_propietario(proceso_liberador);
-                    if(prioridad_de_pepe!= proceso_liberador->prioridad_actual){
+                
+             pthread_mutex_unlock(&mutex_lista_mutex);
+            if(proceso_liberador!=NULL){
+                uint32_t prioridad_de_pepe=recalcular_prioridad_propietario(proceso_liberador);
+                log_info(logger_obligatorio, "LIBERADOR: PID %d, prioridad ANTES %d, DESPUES %d, BASE %d \n",
+                proceso_liberador->pid,
+                proceso_liberador->prioridad_actual,
+                prioridad_de_pepe,
+                proceso_liberador->prioridad_base);
+                if(prioridad_de_pepe!= proceso_liberador->prioridad_actual){
                         
                         cambiar_prioridad_proceso(proceso_liberador, prioridad_de_pepe);
                         reubicar_proceso_en_ready(proceso_liberador);
-                    }
-                    reasignar_misma_cpu(cpu,proceso_liberador);
                 }
+               
+                reasignar_misma_cpu(cpu,proceso_liberador);
+            }
                
                 break;
             /*case MEM_ALLOC:
@@ -1151,11 +1158,13 @@ void liberar_cpu(t_cpu_k* cpu){
     if(se_compacto&&pendiente_de_compactacion){
         pthread_mutex_unlock(&mutex_compactacion);
         sem_post(&sem_compactacion);
+        return;
         
     }
     else{
         
         pthread_mutex_unlock(&mutex_compactacion);
+        return;
     
     }
 
@@ -2538,24 +2547,29 @@ void* exit_process(){
 
         if (p != NULL) {
             log_info(logger_obligatorio, "## (%d) Finalizó su ejecución \n", p->pid);
-
+            printf("MUERO EN ENVIAR PAQUETE DE FIN empaquete el pid %d\n",p->pid);
             // Notificación a Kernel Memory
             t_paquete* paquete_fin_proceso = crear_paquete_op(FINALIZACION_DE_PROCESO);
-            agregar_entero_a_paquete(paquete_fin_proceso, p->pid);
 
+            agregar_entero_a_paquete(paquete_fin_proceso, p->pid);
+            printf("MUERO EN pre mutex_comunicacion\n");
             pthread_mutex_lock(&mutex_comunicacion_memoria);
+        
             enviar_paquete(paquete_fin_proceso, conexion_memoria);
-            pthread_mutex_unlock(&mutex_comunicacion_memoria);
+           pthread_mutex_unlock(&mutex_comunicacion_memoria);
 
             eliminar_paquete(paquete_fin_proceso);
-
+              printf("MUERO EN ARCHIVO\n");
             if (p->archivo != NULL) {
                 free(p->archivo);
+                p->archivo=NULL;
             }
-            if (temporal_gettime(p->tiempo_block) > 0){
+           printf("MUERO EN TEMPORAL\n");
+            if (p->tiempo_block){
                 temporal_destroy(p->tiempo_block);
+                p->tiempo_block=NULL;
             }
-
+             printf("MUERO EN PRE GESTION DE MUTEX\n");
             // Gestión de Mutexes retenidos por el proceso
             pthread_mutex_lock(&mutex_lista_mutex);
             for(int i = 0; i < list_size(lista_mutex); i++){
@@ -2565,7 +2579,8 @@ void* exit_process(){
                     //m->estado = 1;
                     if(!list_is_empty(m->p_blocked)){
                         t_pcb* despertando = list_remove(m->p_blocked, 0);
-                        bool es_despertado(t_pcb* x){ return x->pid == despertando->pid; }
+                        int pid_despertado=despertando->pid;
+                        bool es_despertado(t_pcb* x){ return x->pid == pid_despertado; }
                         
                         pthread_mutex_lock(&mutex_cola_block);
                         t_pcb* proceso_a_despertar = list_remove_by_condition(cola_block, es_despertado);
@@ -2578,8 +2593,8 @@ void* exit_process(){
                             }
                             m->proceso_propietario = proceso_a_despertar;
                             m->estado = 0;
-                            
-                            agregar_proceso_a_ready(proceso_a_despertar);
+                            reubicar_proceso_en_ready(proceso_a_despertar);
+                            // agregar_proceso_a_ready(proceso_a_despertar);
                             log_info(logger_obligatorio,"## (%d) Finalizó espera de mutex y pasa a READY \n", proceso_a_despertar->pid);
                             log_info(logger_obligatorio,"## (%d) Pasa del estado BLOCK al estado READY \n", proceso_a_despertar->pid);
                         } else {
@@ -2597,14 +2612,18 @@ void* exit_process(){
 
                                 m->proceso_propietario = proceso_a_despertar;
                                 m->estado = 0;
+                            }else{
+                                m->estado=1;
+                                m->proceso_propietario=NULL;
                             }
                         }
                     }
                 }
             }
             pthread_mutex_unlock(&mutex_lista_mutex);
-
+             printf("MUERO EN DESPUES DE LA GESTION\n");
             sem_post(&sem_hay_block_a_suspReady);
+             printf("MUERO EN HACER EL FREE A P\n");
             free(p);
         }
     }
