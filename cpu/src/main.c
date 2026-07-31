@@ -886,6 +886,12 @@ void ejecutar_STDOUT(char* dir_logica_reg, char* tamanio_reg){
     if (dir_fisica == UINT32_MAX) {
         return;
     }
+	printf("ENVIE A MEMORIA ACTUALIZAR CONTEXTO desde STDOUT\n");
+    t_paquete* paquete_memoria = crear_paquete_op(ACTUALIZAR_CONTEXTO);
+    agregar_entero_a_paquete(paquete_memoria, pid_ejecutando);
+    agregar_contexto(paquete_memoria, contexto_ejecutando);
+    enviar_paquete(paquete_memoria, conexion_kernel_memory);
+    eliminar_paquete(paquete_memoria);
     log_info(logger, "Armando el paquete de  STDOUT \n");
     t_paquete* buffer = crear_paquete_op(STDOUT);
     //agregar_enterou32_a_paquete(buffer, tamanio);
