@@ -408,7 +408,7 @@ void recibir_KS(){
                     p_respuesta = crear_paquete_op(OK);
                     log_info(logger, "Sí hay espacio para des-suspender al PID %d (Necesita %d, Libre %d)\n", pid_a_verificar, memoria_necesaria, memoria_libre);
                 } else {
-                    p_respuesta = crear_paquete_op(-1); // Código de error genérico para que KS lo ignore
+                    p_respuesta = crear_paquete_op(SIN_ESPACIO); // Código de error genérico para que KS lo ignore
                     log_info(logger, "No hay espacio para des-suspender al PID %d (Necesita %d, Libre %d)\n", pid_a_verificar, memoria_necesaria, memoria_libre);
                 }
                 
@@ -706,7 +706,7 @@ void recibir_peticiones_de_cpu(void* arg){
                 log_info(logger,"%s instruccion",instruccion_->parametros1);
                 printf("fuera de los ifs, antes del usleep\n");
                 int delay = kernel_memory.intruccion_delay;   // con 'r' extra
-                usleep((useconds_t)(delay*100));
+                usleep((useconds_t)delay * 1000);
                 printf("paquete de pedir instruccione dentro de pedir instruccion\n");
                 t_paquete* paquete_instruccion_cpu= crear_paquete_op(PEDIR_INSTRUCCION);
                 printf("despues de crear paquete de pedir instruccion\n");
@@ -1102,8 +1102,10 @@ void escritura_datos(int direccion_fisica, int tamanio, void* contenido) {
                             : bytes_restantes_por_escribir;
                             
         void* contenido_parcial = (char*)contenido + bytes_escritos;
-        
-        escribir_dato(dir_actual, bytes_a_escribir, el_estick->socket, contenido_parcial);
+
+        int offset_interno = dir_actual - suma_sticks;
+        log_info(logger, "el offset interno real a escribir es de : %d\n", offset_interno);
+        escribir_dato(offset_interno, bytes_a_escribir, el_estick->socket, contenido_parcial);
 
         bytes_escritos += bytes_a_escribir;
 
@@ -1436,7 +1438,9 @@ void* leer_datos(int direccion_fisica, int tamanio) {
                             ? bytes_disponibles_en_stick 
                             : bytes_restantes_por_leer;
 
-        void* datos_stick = auxiliar_leer_datos(dir_actual, bytes_a_leer, el_estick->socket);
+        int offset_interno = dir_actual - suma_sticks;
+        log_info(logger, "el offset interno real a leer es de : %d\n", offset_interno);
+        void* datos_stick = auxiliar_leer_datos(offset_interno, bytes_a_leer, el_estick->socket);
         
         memcpy((char*)en_la_bolsa_de_doraemon + bytes_leidos, datos_stick, bytes_a_leer);
         free(datos_stick);

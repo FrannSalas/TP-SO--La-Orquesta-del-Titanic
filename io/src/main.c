@@ -71,7 +71,7 @@ int exect_request_kernel_sch(int conexion){
 
                 log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos \n",pid,ejecutar_sleep);
 
-                usleep(ejecutar_sleep);
+                usleep((useconds_t)ejecutar_sleep * 1000);
                 
                 log_info(logger,"## PID: %d - Fin de IO \n",pid);
 
@@ -136,9 +136,9 @@ int exect_request_kernel_sch(int conexion){
             
             t_list* imprimir_pid= recibir_string_entero(conexion);
 
-            char* cadena_aImprimir = (char*)list_get(imprimir_pid,0);
+            char* cadena_aImprimir = (char*)list_get(imprimir_pid, 0);
                 //HOLA
-            pid = (uint32_t)list_get(imprimir_pid,1);
+            pid = (uint32_t)(uintptr_t)list_get(imprimir_pid, 1);
 
             
             log_info(logger,"## PID: %d - Inicio de IO \n",pid);            

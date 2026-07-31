@@ -266,11 +266,11 @@ void escribir_datos(int posicion, int tamanio_del_dato, void* dato){
     //buffer_de_la_memoria+=posicion;
     
     memcpy((char*)buffer_de_la_memoria + posicion, dato, tamanio_del_dato);
+    usleep((useconds_t)atoi(memory_stk.memory_delay) * 1000);
+    printf("Sali del SLEEP sticky\n");
     pthread_mutex_unlock(&mutex_memoria);
     log_info(logger,"se escribió con tanto tamnio de dato: %d\n",tamanio_del_dato);
     printf("escrito en memoria sticky\n");
-    usleep(atoi(memory_stk.memory_delay));
-    printf("Sali del SLEEP sticky\n");
     
     
     log_info(logger,"##Escritura de %d bytes\n", tamanio_del_dato);
@@ -285,7 +285,7 @@ void* leer_dato(int posicion, int tamanio_de_lectura){
     log_info(logger,"se leerá en la siguiente direccion: %d\n",posicion);
     memcpy(dato, (char*)buffer_de_la_memoria + posicion, tamanio_de_lectura);
     log_info(logger,"se leyó tanto tamanio de lectura: %d\n",tamanio_de_lectura);
-    usleep(atoi(memory_stk.memory_delay));
+    usleep((useconds_t)atoi(memory_stk.memory_delay) * 1000);
     printf("desbloqueando mutex memoria sticky\n");
     pthread_mutex_unlock(&mutex_memoria);
 

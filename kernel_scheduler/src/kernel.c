@@ -851,6 +851,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 printf("paquete eliminado :3\n");
                 eliminar_paquete(paquete_mem);
 
+                sem_post(&sem_hay_block_a_suspReady);
                 break;    
             case SLEEP:
                 
@@ -864,10 +865,10 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 
                 list_destroy(tiempo_pid);
                 //t_pcb* proceso_a_bloquear;
-//                bool es_estePID(t_pcb* p){return p->pid== cpu->pid_actual;};
+                bool es_estePID___(t_pcb* p){return p->pid== cpu->pid_actual;};
 
                 pthread_mutex_lock(&mutex_cola_exec);
-                t_pcb* proceso_a_bloquear = list_remove_by_condition(cola_exec, es_estePID);
+                t_pcb* proceso_a_bloquear = list_remove_by_condition(cola_exec, es_estePID___);
                 pthread_mutex_unlock(&mutex_cola_exec);
                 proceso_a_bloquear->tiempo_block = temporal_create();
 
@@ -1061,8 +1062,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     }
 
                     t_paquete* paquete_io = crear_paquete_op(STDOUT);
-                    agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
                     agregar_a_paquete(paquete_io,dir_f,tam_leer);
+                    agregar_entero_a_paquete(paquete_io,cpu->pid_actual);
                     enviar_paquete(paquete_io,io___->conexion_io_k);           
                     eliminar_paquete(paquete_io);   
                     
@@ -1712,6 +1713,7 @@ void* operaciones_de_memoria(){
             //sem_post(&sem_hay_block_a_suspReady);
     
             printf("Operacion de memoria recibida y guardada en r global MEMORIA DISPONIBLE %d \n",respuesta_memoria_global);
+            sem_post(&sem_hay_block_a_suspReady);
             break;     
        
         case -1:
@@ -2177,7 +2179,7 @@ void* timer_quantum(void* arg){
     //Liberar el "arg" dado que copiamos los valores que nos servian
     free(cpu_pid);
 
-    usleep(kernel_scheduler.quantum*1000);
+    usleep((useconds_t)kernel_scheduler.quantum * 1000);
 
     // Si la CPU sigue ocupada y el PID actual es el mismo que empezó el quantum,
     // significa que no hizo I/O ni terminó. Hay que interrumpirlo.
@@ -2292,13 +2294,6 @@ void* suspReady(){
     while(1){
     sem_wait(&sem_hay_block_a_suspReady);
 
-    /*while(memoria_reservada_para_alloc_en_curso){
-            usleep(10000); // Espera 10ms antes de volver a chequear
-    }*/
-
-
-
-
     pthread_mutex_lock(&mutex_cola_susp_ready);
     list_sort(cola_susp_ready, ordenar_suspendidos);
    
@@ -2342,11 +2337,14 @@ void* suspReady(){
                 //LOGGER
             }
         }
+        else if(r == SIN_ESPACIO){
+            log_info(logger_obligatorio,"Sin espacio para desuspender un proceso \n");
+        }
 
     }
     list_iterator_destroy(l_susp);
     pthread_mutex_unlock(&mutex_cola_susp_ready);
-   
+   /*
     pthread_mutex_lock(&mutex_cola_susp_block);
     list_sort(cola_susp_block, ordenar_suspendidos);
    
@@ -2388,16 +2386,12 @@ void* suspReady(){
                 pthread_cond_signal(&cond_block);
                 log_info(logger_obligatorio,"## %d Finalizo suspension y pasa a Block \n",proceso->pid);
                 log_info(logger_obligatorio,"## (%d) Pasa del estado SUSP_BLOCK al Estado BLOCK \n",proceso->pid);
-                
-
+    
             }
-         
-
         }
-        
         } 
         list_iterator_destroy(l_susp_block);
-        pthread_mutex_unlock(&mutex_cola_susp_block);
+        pthread_mutex_unlock(&mutex_cola_susp_block);*/
     }
         return NULL;
 }
@@ -2570,6 +2564,7 @@ void* exit_process(){
             }
             pthread_mutex_unlock(&mutex_lista_mutex);
 
+            sem_post(&sem_hay_block_a_suspReady);
             free(p);
         }
     }
