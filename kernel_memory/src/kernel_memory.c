@@ -365,7 +365,12 @@ void recibir_KS(){
                 printf("el segmento a eliminar tiene el siguiente ID: %d\n",id_seg);
                 eliminar_segmento(pid_eliminacion_segmento,id_seg);
                 list_destroy(pid_id_segmento);
-               
+
+                t_paquete* p_okas_weon =crear_paquete_op(OK);
+                enviar_paquete(p_okas_weon ,cliente_KS);
+                eliminar_paquete(p_okas_weon );
+                printf("se envió a KS el OK post mem free\n");
+
                 break;
             case DES_SUSPENCION_DE_PROCESO:
                 //t_list* pid_desuspencion_proceso =recibir_paquete(cliente_KS);

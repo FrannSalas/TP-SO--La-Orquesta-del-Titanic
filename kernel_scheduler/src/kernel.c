@@ -852,16 +852,10 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 agregar_entero_a_paquete(paquete_mem,cpu->pid_actual);
                 //printf("proceso: %d\n",cpu->pid_actual );
                 agregar_entero_a_paquete(paquete_mem,segmento);
-<<<<<<< HEAD
                 printf("id del segmento a borrar es: %d\n", segmento);
 
                 pthread_mutex_lock(&mutex_comunicacion_memoria);
                 enviar_paquete(paquete_mem, conexion_memoria);
-=======
-                //printf("id del segmento a borrar es: %d\n", segmento);
-                enviar_paquete(paquete_mem,conexion_memoria);
-                //printf("paquete eliminado :3\n");
->>>>>>> 1d090e3b4ca3e00a8ec68d97f4be2e58330ae76f
                 eliminar_paquete(paquete_mem);
 
                 sem_wait(&sem_respuesta_memoria);
@@ -1737,12 +1731,8 @@ void* operaciones_de_memoria(){
         case MEMORIA_DISPONIBLE:
             //sem_post(&sem_hay_block_a_suspReady);
     
-<<<<<<< HEAD
             printf("Operacion de memoria recibida y guardada en r global MEMORIA DISPONIBLE %d \n",respuesta_memoria_global);
             sem_post(&sem_hay_block_a_suspReady);
-=======
-            //printf("Operacion de memoria recibida y guardada en r global MEMORIA DISPONIBLE %d \n",respuesta_memoria_global);
->>>>>>> 1d090e3b4ca3e00a8ec68d97f4be2e58330ae76f
             break;     
        
         case -1:
@@ -2540,7 +2530,7 @@ void* exit_process(){
             eliminar_paquete(paquete_fin_proceso);
 
             free(p->archivo);
-            if (p->tiempo_block){
+            if (temporal_gettime(p->tiempo_block) > 0){
                 temporal_destroy(p->tiempo_block);
             }
 

@@ -71,11 +71,7 @@ int exect_request_kernel_sch(int conexion){
 
                 log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos \n",pid,ejecutar_sleep);
 
-<<<<<<< HEAD
                 usleep((useconds_t)ejecutar_sleep * 1000);
-=======
-                usleep(ejecutar_sleep*100);
->>>>>>> 1d090e3b4ca3e00a8ec68d97f4be2e58330ae76f
                 
                 log_info(logger,"## PID: %d - Fin de IO \n",pid);
 
@@ -137,19 +133,19 @@ int exect_request_kernel_sch(int conexion){
 
             break;
         case STDOUT:
-            
-            t_list* imprimir_pid= recibir_string_entero(conexion);
+            log_info(logger," ENTRE AL STDOUT AL FIN\n");  
+            t_list* imprimir_pid= recibir_2enteros(conexion);
 
-            char* cadena_aImprimir = (char*)list_get(imprimir_pid, 0);
-                //HOLA
-            pid = (uint32_t)(uintptr_t)list_get(imprimir_pid, 1);
+            uint32_t cadena_aImprimir = (uint32_t)list_get(imprimir_pid, 0);
+            printf("a ver que traje aqui %s\n", cadena_aImprimir);
+            pid = (uint32_t)list_get(imprimir_pid, 1);
 
             
             log_info(logger,"## PID: %d - Inicio de IO \n",pid);            
 
             printf("%s\n", cadena_aImprimir);
 
-            log_info(logger,"## PID: %d - <%s> \n",pid,cadena_aImprimir);
+            log_info(logger,"## PID: %d - <%d> \n",pid,cadena_aImprimir);
 
             t_paquete* fin_iosto = crear_paquete_op(FIN_IO_STDOUT);
 
@@ -159,11 +155,7 @@ int exect_request_kernel_sch(int conexion){
 
             eliminar_paquete(fin_iosto);
 
-            free(cadena_aImprimir);
-
             list_destroy(imprimir_pid);
-
-            fflush(stdout);
 
             log_info(logger,"## PID: %d - Fin de IO \n",pid);
             
