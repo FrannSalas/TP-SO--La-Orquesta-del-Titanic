@@ -71,7 +71,11 @@ int exect_request_kernel_sch(int conexion){
 
                 log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos \n",pid,ejecutar_sleep);
 
+<<<<<<< HEAD
                 usleep((useconds_t)ejecutar_sleep * 1000);
+=======
+                usleep(ejecutar_sleep*100);
+>>>>>>> 1d090e3b4ca3e00a8ec68d97f4be2e58330ae76f
                 
                 log_info(logger,"## PID: %d - Fin de IO \n",pid);
 
