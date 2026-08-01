@@ -88,7 +88,9 @@ typedef enum
 	STDIN,
 	STDOUT,
 	SLEEP,
-	MEMORIA_INSUFICIENTE
+	MEMORIA_INSUFICIENTE,
+	CPU_OPERACION,
+    CPU_NOTIFICACION
 }op_code;
 
 typedef enum 
@@ -163,4 +165,9 @@ t_list* recibir_5enteros(int socket);
 int realizar_handshake(char* ip, char* puerto, char* quien_realiza_solicitud, char* con_quien_se_conecta);
 int realizar_handshake_persistente(char* ip, char* puerto, char* nombre_emisor, char* nombre_receptor);
 char* recibir_string(int socket);
+void destruir_lista_solo_enteros(t_list* lista);
+void destruir_lista_string_enteros(t_list* lista);
+void destruir_lista_entero_contexto(t_list* lista);
+void destruir_lista_string_entero_contexto(t_list* lista);
+
 #endif

@@ -60,7 +60,7 @@ int main(int argc, char* argv[]) {
 
     conexion_kernel_memory=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU","Kenrel_Memory");
     printf("CONEXION KERNEL MEMORY HECHO");
-    t_paquete* paquete_inicial_KM = crear_paquete_op(MENSAJE);
+    t_paquete* paquete_inicial_KM = crear_paquete_op(CPU_OPERACION);
     agregar_entero_a_paquete(paquete_inicial_KM, cpu.identificador); // CPU envia cpu.identificador a KM
     enviar_paquete(paquete_inicial_KM, conexion_kernel_memory);
     eliminar_paquete(paquete_inicial_KM);
@@ -77,7 +77,7 @@ int main(int argc, char* argv[]) {
 
     //TESTEO DEEP
     int conexion_km_notif=realizar_handshake(cpu.ip_kernel_memory,cpu.puerto_kernel_memory,"CPU notif", "Kernel_MEME");
-    t_paquete* p_testeo = crear_paquete_op(MENSAJE);
+    t_paquete* p_testeo = crear_paquete_op(CPU_NOTIFICACION);
     agregar_entero_a_paquete(p_testeo, cpu.identificador); // CPU envia cpu.identificador a KM
     enviar_paquete(p_testeo, conexion_km_notif);
     eliminar_paquete(p_testeo);
@@ -339,8 +339,9 @@ void* recibir_kernel_interrupt(void* args) {
             case FIN_QUANTUM:
                 pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = 1;
-                log_info(logger,"## Interrupción recibida %d\n",pid_ejecutando);//LOGGER OBLIGATORIO
+                log_info(logger,"FIN DE QUANTUM PROCESO: %d\n",pid_ejecutando);
                 pid_interrupcion = recibir_entero(SOCKET_CLIENTE_KERNEL_INTERRUPT);
+                log_info(logger,"## Interrupción recibida %d\n",pid_interrupcion);//LOGGER OBLIGATORIO
                 pthread_mutex_unlock(&mutex_interrupcion);
 			    break;
             

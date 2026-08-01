@@ -13,7 +13,7 @@ typedef struct
 {
     int identificador_cpu;
     int conexion_cpu;
-
+    pthread_mutex_t mutex_envio;
 }t_cpu_km;
 
 typedef struct 
@@ -89,6 +89,7 @@ void manejo_de_stick();
 void recibir_swap();
 void recibir_KS();
 void manejo_de_cpu();
+void* vigilar_conexion_notif(void* arg);
 void recibir_peticiones_de_cpu(void* arg);
 estructura_tamanios* buscar_mayor_espacio(int tamanio, t_list* lista_tamanios);
 estructura_tamanios* buscar_menor_espacio(int tamanio, t_list* lista_tamanios);

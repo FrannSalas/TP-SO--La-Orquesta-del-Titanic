@@ -99,7 +99,7 @@ int exect_request_kernel_sch(int conexion){
 
             log_info(logger,"## PID: %d - Inicio de IO \n",pid);
 
-            list_destroy(pid_conTam);
+            destruir_lista_solo_enteros(pid_conTam);
 
             log_info(logger,"## PID: %d - Ingrese %d caracteres: \n",pid,tamanio);
 

@@ -407,6 +407,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 t_mutex_k*mutex = buscar_mutex_n(recurso);
                 pthread_mutex_unlock(&mutex_lista_mutex);
                 free(recurso);
+                list_destroy(recurso__pid);
                 if(mutex->estado){
                     mutex->estado=0;
                     mutex->proceso_propietario=proceso_actual;
@@ -493,6 +494,11 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                     pthread_mutex_unlock(&mutex_cola_block);
 
             if (p_va_despertarse) {
+
+                if (p_va_despertarse->tiempo_block != NULL) {
+                    temporal_destroy(p_va_despertarse->tiempo_block);
+                    p_va_despertarse->tiempo_block = NULL;
+                }
                 uint32_t nueva_prioridad=recalcular_prioridad_propietario(p_va_despertarse);
                 if(p_va_despertarse->prioridad_actual!=nueva_prioridad){
                     cambiar_prioridad_proceso(p_va_despertarse,nueva_prioridad);
@@ -644,6 +650,8 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
 
                 int tam = (int)(uintptr_t)list_get(id_seg_tam,1);
                 //printf("id %d tam %d \n",id,tam);
+
+                list_destroy(id_seg_tam);
                 bool es_estePID(t_pcb* p){return p->pid== cpu->pid_actual;}
                 //printf("antes del mutex \n");   
                 pthread_mutex_lock(&mutex_cola_exec);
@@ -653,7 +661,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                 //printf("despues del mutex \n");
                 if(proceso_actual__){
                     //printf("hay proceso actual \n");
-                    list_destroy(id_seg_tam);
+                    
 
                     proceso_primero_compactado=proceso_actual__;
                     //printf("armando paquete de creacion de segmento \n");
@@ -1424,11 +1432,14 @@ void* ejecutar_entrada_salida(void* arg){
             pthread_mutex_unlock(&mutex_cola_block);
             
             if(proceso_a_quitar!=NULL){
-             
-               log_info(logger_obligatorio,"##(%d) Pasa del estado BLOCK al estado READY \n",proceso_a_quitar->pid);
-               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar->pid);
+                if(proceso_a_quitar->tiempo_block != NULL){
+                    temporal_destroy(proceso_a_quitar->tiempo_block);
+                    proceso_a_quitar->tiempo_block = NULL;
+                }
+                log_info(logger_obligatorio,"##(%d) Pasa del estado BLOCK al estado READY \n",proceso_a_quitar->pid);
+                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar->pid);
             
-               agregar_proceso_a_ready(proceso_a_quitar);
+                agregar_proceso_a_ready(proceso_a_quitar);
 
             }
             else if(proceso_a_quitar==NULL){
@@ -1485,36 +1496,40 @@ void* ejecutar_entrada_salida(void* arg){
           
             //printf("Pre If !NULL\n");
             if(proceso_a_quitar_!=NULL){
-               
-               agregar_proceso_a_ready(proceso_a_quitar_);
-               //printf("pid %d desde el FIN_STDIN  \n",proceso_a_quitar_->pid);
-               log_info(logger_obligatorio,"## (%d) Proceso pasa de BLOCK al estado  READY \n",proceso_a_quitar_->pid);
-               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar_->pid);
-              
-
-               //printf("ENVIANDO EL OPCODE %d \n",ESCRITURA_DE_DATOS);
-                
-               t_paquete * p_meme=crear_paquete_op(ESCRITURA_DE_DATOS);
             
-               agregar_a_paquete(p_meme,caracter_leer, strlen(caracter_leer)+1);
-               //agregar_a_paquete(p_meme, caracter_leer, proceso_a_quitar_->max_stdin);
+                if(proceso_a_quitar_->tiempo_block != NULL){
+                    temporal_destroy(proceso_a_quitar_->tiempo_block);
+                    proceso_a_quitar_->tiempo_block = NULL;
+                }
+                agregar_proceso_a_ready(proceso_a_quitar_);
+                //printf("pid %d desde el FIN_STDIN  \n",proceso_a_quitar_->pid);
+                log_info(logger_obligatorio,"## (%d) Proceso pasa de BLOCK al estado  READY \n",proceso_a_quitar_->pid);
+                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar_->pid);
+                
 
-               agregar_entero_a_paquete(p_meme,pid_fios);
+                //printf("ENVIANDO EL OPCODE %d \n",ESCRITURA_DE_DATOS);
+                    
+                t_paquete * p_meme=crear_paquete_op(ESCRITURA_DE_DATOS);
+                
+                agregar_a_paquete(p_meme,caracter_leer, strlen(caracter_leer)+1);
+                //agregar_a_paquete(p_meme, caracter_leer, proceso_a_quitar_->max_stdin);
 
-               agregar_enterou32_a_paquete(p_meme,proceso_a_quitar_->dir_fisica);
+                agregar_entero_a_paquete(p_meme,pid_fios);
 
-               agregar_enterou32_a_paquete(p_meme,proceso_a_quitar_->max_stdin);
+                agregar_enterou32_a_paquete(p_meme,proceso_a_quitar_->dir_fisica);
 
-               pthread_mutex_lock(&mutex_comunicacion_memoria);
+                agregar_enterou32_a_paquete(p_meme,proceso_a_quitar_->max_stdin);
 
-               enviar_paquete(p_meme,conexion_memoria);
+                pthread_mutex_lock(&mutex_comunicacion_memoria);
 
-               eliminar_paquete(p_meme);
-                ////printf("ESPERO EL OK DE MEM\n");
-               free(caracter_leer);
-               sem_wait(&sem_respuesta_memoria);
-               int r_keke=respuesta_memoria_global;
-               //printf("ESPERO EL OK DE MEM %d\n",r_keke);
+                enviar_paquete(p_meme,conexion_memoria);
+
+                eliminar_paquete(p_meme);
+                    ////printf("ESPERO EL OK DE MEM\n");
+                free(caracter_leer);
+                sem_wait(&sem_respuesta_memoria);
+                int r_keke=respuesta_memoria_global;
+                //printf("ESPERO EL OK DE MEM %d\n",r_keke);
                 pthread_mutex_unlock(&mutex_comunicacion_memoria);
               
               
@@ -1573,11 +1588,16 @@ void* ejecutar_entrada_salida(void* arg){
             pthread_mutex_unlock(&mutex_cola_block);
             
             if(proceso_a_quitar__!=NULL){
-             
-               log_info(logger_obligatorio,"## (%d) Proceso pasa de BLOCK al estado READY \n",proceso_a_quitar__->pid);
-               log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar__->pid);
-            
-               agregar_proceso_a_ready(proceso_a_quitar__);
+                
+                if(proceso_a_quitar__->tiempo_block != NULL){
+                    temporal_destroy(proceso_a_quitar__->tiempo_block);
+                    proceso_a_quitar__->tiempo_block = NULL;
+                }
+
+                log_info(logger_obligatorio,"## (%d) Proceso pasa de BLOCK al estado READY \n",proceso_a_quitar__->pid);
+                log_info(logger_obligatorio,"## (%d) Finalizo IO y pasa a READY \n",proceso_a_quitar__->pid);
+
+                agregar_proceso_a_ready(proceso_a_quitar__);
 
             }
             else if(proceso_a_quitar__==NULL){

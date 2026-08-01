@@ -263,10 +263,10 @@ int recibir_entero(int socket)
 int recibir_tamanio_stk(int socket)
 {
 
-    int *size = malloc(sizeof(int));
-	recv(socket, size, sizeof(int), MSG_WAITALL);
+    int size = 0;
+	recv(socket, &size, sizeof(int), MSG_WAITALL);
     
-    return *size;
+    return size;
 }
 
 int recibir_entero_crudo(int socket) {
@@ -675,4 +675,40 @@ t_list *recibir_string_entero_contexto(int socket)
 
     free(buffer);
     return lista;
+}
+
+// --- DESTRUCTORES SEGUROS PARA LISTAS MIXTAS ---
+
+void destruir_lista_solo_enteros(t_list* lista) {
+    // Para listas de 2, 3, 4 o 5 enteros. Como son valores por casting, no llevan free.
+    list_destroy(lista);
+}
+
+void destruir_lista_string_enteros(t_list* lista) {
+    // Para listas creadas con recibir_string_2enteros o recibir_string_3enteros
+    if (lista != NULL && !list_is_empty(lista)) {
+        char* string = (char*)list_get(lista, 0);
+        free(string); // El string se alojó con malloc en leer_string()
+    }
+    list_destroy(lista); // Destruye los nodos y descarta los enteros (valores)
+}
+
+void destruir_lista_entero_contexto(t_list* lista) {
+    // Para listas creadas con recibir_entero_contexto
+    if (lista != NULL && list_size(lista) >= 2) {
+        t_contexto_ejecucion* contexto = (t_contexto_ejecucion*)list_get(lista, 1);
+        free(contexto); // El contexto se alojó con malloc()
+    }
+    list_destroy(lista);
+}
+
+void destruir_lista_string_entero_contexto(t_list* lista) {
+    // Para listas creadas con recibir_string_entero_contexto
+    if (lista != NULL && list_size(lista) >= 3) {
+        char* string = (char*)list_get(lista, 0);
+        t_contexto_ejecucion* contexto = (t_contexto_ejecucion*)list_get(lista, 2);
+        free(string);
+        free(contexto);
+    }
+    list_destroy(lista);
 }
