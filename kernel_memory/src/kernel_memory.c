@@ -59,6 +59,48 @@ int main(int argc, char* argv[]) {
     pthread_mutex_destroy(&mutex_estructuras_memoria);
     pthread_mutex_destroy(&mutex_conexiones_cpu);
     pthread_mutex_destroy(&mutex_conexion_swapito);
+    log_destroy(logger);
+    config_destroy(config);
+     if (sticks) {
+        while (!list_is_empty(sticks)) {
+            stk_estructura* s = list_remove(sticks, 0);
+            if (s) {
+                close(s->socket);
+                close(s->socket_vivo);
+                free(s);
+            }
+        }
+        list_destroy(sticks);
+    }
+    if (lista_de_procesos) {
+        while (!list_is_empty(lista_de_procesos)) {
+            estructura_del_proceso* p = list_remove(lista_de_procesos, 0);
+            // liberar segmentos, instrucciones, etc. (puedes usar la función borrar_proceso)
+            borrar_proceso(p);
+        }
+        list_destroy(lista_de_procesos);
+    }
+
+    // 4. Liberar estructura_de_tamanios
+    if (estructura_de_tamanios) {
+        list_destroy_and_destroy_elements(estructura_de_tamanios, free);
+    }
+
+    // 5. Liberar conexiones_cpu
+    if (conexiones_cpu) {
+        while (!list_is_empty(conexiones_cpu)) {
+            t_cpu_km* c = list_remove(conexiones_cpu, 0);
+            if (c) {
+                close(c->conexion_cpu);
+                free(c);
+            }
+        }
+        list_destroy(conexiones_cpu);
+    }
+
+    // 6. Liberar array_de_bloques
+    if (array_de_bloques) free(array_de_bloques);
+    close(cliente_KS);
     return 0;
 }
 
@@ -704,9 +746,8 @@ void recibir_peticiones_de_cpu(void* arg){
                 log_info(logger,"## CPU %d - PID: %d - PC: %d \n", cpu->identificador_cpu, pid, pc);
                 list_destroy(prg_counter_pid);
                 printf("luego de liberar\n");
-                t_instruccion* instruccion_ = malloc(sizeof(t_instruccion));
+                t_instruccion* instruccion_ = buscar_instruccion(pc,pid);
                 printf("pre buscar instruccion\n");
-                instruccion_= buscar_instruccion(pc,pid);
                 printf("antes de los if's de Pedir instruccion\n");
                 log_info(logger,"%s instruccion",instruccion_->parametros1);
                 printf("fuera de los ifs, antes del usleep\n");
@@ -730,6 +771,8 @@ void recibir_peticiones_de_cpu(void* arg){
                     printf("pid_actualizar_contexto pid : %d \n",pid_actualizar_contexo);
                     t_contexto_ejecucion* context=list_get(pid_contexto_actualizada,1);
                     actualizar_contexto(pid_actualizar_contexo,context);
+                    free(context);
+                    list_destroy(pid_contexto_actualizada);
                 break;
             case CONTEXTO_EJECUCION:
                     printf("dentro de contexto de ejecución\n");
@@ -829,6 +872,7 @@ void recibir_peticiones_de_cpu(void* arg){
             }
         if (cod_op==-1){
             log_info(logger, "se rompió la conexion de cpu che, corta cortá x2\n");
+            free(cpu);
             break;
         }
     }
