@@ -548,7 +548,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
             if(proceso_liberador!=NULL){
                 uint32_t prioridad_de_pepe=recalcular_prioridad_propietario(proceso_liberador);
                 log_info(logger_obligatorio, "LIBERADOR: PID %d, prioridad ANTES %d, DESPUES %d, BASE %d \n",
-                proceso_liberador->pid,
+                /*proceso_liberador->pid,
                 proceso_liberador->prioridad_actual,
                 prioridad_de_pepe,
                 proceso_liberador->prioridad_base);
@@ -556,7 +556,7 @@ void* recibir_cpu_dispatch(void* arg){ //esto es el servidor
                         
                         cambiar_prioridad_proceso(proceso_liberador, prioridad_de_pepe);
                         reubicar_proceso_en_ready(proceso_liberador);
-                }
+                }*/
                
                 reasignar_misma_cpu(cpu,proceso_liberador);
             }
